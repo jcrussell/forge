@@ -23,8 +23,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import time
+from collections import Counter
 from pathlib import Path
 
 from framework.constants import APP_PALETTE, DEFAULT_TEST_APP, FORGE_UUID, Timeout, Timing
@@ -84,6 +86,10 @@ LOG_ERROR_MARKERS = (
     "St-CRITICAL",
 )
 
+# Any g_critical: "(gnome-shell:329): libmutter-CRITICAL **: 06:49:37.806: <message>".
+# Counted for the run summary whether or not it is a finding (Mutter's carry no GJS stack).
+CRITICAL_RE = re.compile(r"([\w-]+-CRITICAL) \*\*: [\d:.]+: (.*)")
+
 # A GJS stack frame referencing the Forge extension. A *-CRITICAL whose trailing stack has no
 # such frame is GNOME-shell-core noise (not a Forge bug) — see LogScanner.new_errors.
 FORGE_FRAME_MARKER = FORGE_UUID
@@ -96,6 +102,8 @@ class LogScanner:
         self.path = Path(path)
         self.markers = markers
         self._offset = self._size()
+        # Every critical read so far, by "<domain>: <message>", findings or not.
+        self.criticals = Counter()
 
     def _size(self):
         try:
@@ -133,6 +141,9 @@ class LogScanner:
         lines = chunk.splitlines()
         hits = []
         for i, line in enumerate(lines):
+            critical = CRITICAL_RE.search(line)
+            if critical:
+                self.criticals["%s: %s" % critical.groups()] += 1
             if not any(m in line for m in self.markers):
                 continue
             # Inspect the stack block (if any) immediately after this critical.
@@ -215,6 +226,7 @@ class FuzzEngine:
         self.ext_cycle_weight = ext_cycle_weight
         self._ext_cycle_hit = None  # post-disable finding from the last ext_cycle step
         self.log = LogScanner(log_path)
+        self._criticals_start = Counter()  # log.criticals when the session started
         self._session_stats = {}  # peak {maxDepth,nodes,cons,maxSplitFanout} for the current session
         self._monitor_count = None  # cached per session (headless monitor set is static)
         self._last_steps = []  # last run_session's executed step list (reused by the diff test)
@@ -552,6 +564,18 @@ class FuzzEngine:
             f.get("previewHints"),
         )
 
+    def criticals_summary_str(self):
+        """The session's criticals, findings or not, e.g. 'criticals=2 [libmutter-CRITICAL: ...]'.
+
+        LOGGED, never a failure: a Mutter critical carries no GJS stack, so it can't be
+        attributed to Forge here. A run summary that shows them makes them visible.
+        """
+        new = self.log.criticals - self._criticals_start
+        if not new:
+            return "criticals=0"
+        top = "; ".join("%dx %s" % (n, msg) for msg, n in new.most_common(3))
+        return "criticals=%d [%s]" % (sum(new.values()), top)
+
     # --- high-level ---------------------------------------------------------------------------
 
     def run_session(self, seed, n_steps, initial_windows=2, on_step=None):
@@ -573,6 +597,7 @@ class FuzzEngine:
         # log scanner so teardown noise isn't mis-read as a finding.
         self._reset_workspace()
         self.log.reset()
+        self._criticals_start = Counter(self.log.criticals)
         self._res_final = None  # end-of-session resource sample (Angle 3)
         executed = []
         self._last_steps = executed  # same list object, mutated in place; reused by the diff test

@@ -35,6 +35,21 @@ _E2E_ROOT = Path(__file__).resolve().parents[1]
 _RESULTS_DIR = Path(os.environ.get("FORGE_E2E_RESULTS_DIR") or (_E2E_ROOT / "e2e-results")) / "fuzz"
 
 
+def _summary_writer():
+    """print() plus a copy in <results>/fuzz/summary.txt, so the uploaded results show
+    what a run did (seeds, tree shape, criticals) even when every session is clean."""
+    _RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = _RESULTS_DIR / "summary.txt"
+    path.write_text("")
+
+    def report(msg):
+        print(msg)
+        with path.open("a") as fh:
+            fh.write(msg.lstrip("\n") + "\n")
+
+    return report
+
+
 def _env_int(name, default):
     try:
         return int(os.environ.get(name, default))
@@ -97,28 +112,42 @@ def test_fuzz_session(fuzz_engine):
     continue_mode = _env_int("FORGE_FUZZ_CONTINUE", 0) == 1
 
     found = []  # (seed, rule, step_index, detail) for the end-of-run summary.
+    report = _summary_writer()
 
     for i in range(sessions):
         seed = base_seed + i
-        print("\n[fuzz] session %d/%d seed=%d steps=%d" % (i + 1, sessions, seed, steps))
+        report("\n[fuzz] session %d/%d seed=%d steps=%d" % (i + 1, sessions, seed, steps))
         failure = fuzz_engine.run_session(seed, steps, initial_windows=initial_windows)
         # Peak achieved tree shape this session (depth instrumentation) — the proof a run is
         # actually building deep/nested trees rather than a shallow fan (forge-cnrc).
         stats = fuzz_engine.session_stats_str()
         if failure is None:
             # Leak metric is a LOGGED line (Angle 3), never a session failure (see engine).
-            print(
-                "[fuzz] session seed=%d: clean (%s) [%s]"
-                % (seed, stats, fuzz_engine.resource_summary_str())
+            report(
+                "[fuzz] session seed=%d: clean (%s) [%s] %s"
+                % (
+                    seed,
+                    stats,
+                    fuzz_engine.resource_summary_str(),
+                    fuzz_engine.criticals_summary_str(),
+                )
             )
             continue
 
         # Found a violation. Persist the raw repro immediately (before any shrink work
         # that could itself wedge the shell), then try to minimise.
         raw_path = fuzz_engine.persist(failure)
-        print(
-            "[fuzz] FAILURE seed=%d rule=%s @step %d (%s)\n  %s\n  raw repro: %s"
-            % (seed, failure.rule, failure.step_index, stats, failure.detail, raw_path)
+        report(
+            "[fuzz] FAILURE seed=%d rule=%s @step %d (%s) %s\n  %s\n  raw repro: %s"
+            % (
+                seed,
+                failure.rule,
+                failure.step_index,
+                stats,
+                fuzz_engine.criticals_summary_str(),
+                failure.detail,
+                raw_path,
+            )
         )
 
         min_steps = failure.steps
@@ -136,7 +165,7 @@ def test_fuzz_session(fuzz_engine):
             )
             failure.steps = min_steps
             min_path = fuzz_engine.persist(failure, suffix=".min")
-            print(
+            report(
                 "[fuzz] shrank %d -> %d steps (%s); min repro: %s"
                 % (orig_len, len(min_steps), info, min_path)
             )
@@ -162,8 +191,9 @@ def test_fuzz_session(fuzz_engine):
         for seed, rule, step_index, detail in found:
             lines.append("  seed=%d rule=%s @step %d: %s" % (seed, rule, step_index, detail))
         summary = "\n".join(lines)
-        print("\n" + summary)
+        report("\n" + summary)
         pytest.fail(summary, pytrace=False)
+    report("\n[fuzz] %d session(s), all clean" % sessions)
 
 
 @pytest.mark.fuzz
