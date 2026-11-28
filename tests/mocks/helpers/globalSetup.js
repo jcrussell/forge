@@ -52,10 +52,15 @@ export function createMockDisplay(options = {}) {
     // by move() to resolve the target monitor's work area for the off-screen
     // clamp. Defaults to 0 when the rect sits outside every monitor.
     get_monitor_index_for_rect: vi.fn((rect) => {
+      // GJS rejects a plain object where GI takes a boxed Mtk.Rectangle.
+      if (!(rect instanceof Rectangle)) {
+        throw new TypeError("Object is not a subclass of GObject_Boxed, it's a Object");
+      }
       const cx = rect.x + rect.width / 2;
       const cy = rect.y + rect.height / 2;
-      const idx = geometries.findIndex(
-        (g) => cx >= g.x && cx < g.x + g.width && cy >= g.y && cy < g.y + g.height
+      // monitorGeometries may be an array or an object keyed by index.
+      const idx = Object.values(geometries).findIndex(
+        (g) => g && cx >= g.x && cx < g.x + g.width && cy >= g.y && cy < g.y + g.height
       );
       return idx === -1 ? 0 : idx;
     }),

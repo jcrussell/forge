@@ -11,6 +11,7 @@ vi.mock("gi://Shell", () => GnomeMocks.Shell);
 vi.mock("gi://St", () => GnomeMocks.St);
 vi.mock("gi://Clutter", () => GnomeMocks.Clutter);
 vi.mock("gi://GObject", () => GnomeMocks.GObject);
+vi.mock("gi://Mtk", () => GnomeMocks.Mtk);
 
 // Create shared mock objects that tests can modify
 // Using vi.hoisted() ensures these are created before mocks and are mutable.

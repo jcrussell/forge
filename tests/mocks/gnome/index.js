@@ -7,6 +7,7 @@ import * as ShellMock from "./Shell.js";
 import * as StMock from "./St.js";
 import * as ClutterMock from "./Clutter.js";
 import * as GObjectMock from "./GObject.js";
+import * as MtkMock from "./Mtk.js";
 
 export const Meta = MetaMock;
 export const GLib = GLibMock;
@@ -15,6 +16,7 @@ export const Shell = ShellMock;
 export const St = StMock;
 export const Clutter = ClutterMock;
 export const GObject = GObjectMock;
+export const Mtk = MtkMock;
 
 export default {
   Meta,
@@ -24,4 +26,5 @@ export default {
   St,
   Clutter,
   GObject,
+  Mtk,
 };
