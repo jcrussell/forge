@@ -254,6 +254,25 @@ describe("stBoxOrientation", () => {
   });
 });
 
+describe("setScrollViewChild", () => {
+  it("adds the child with add_actor() on GNOME 45, where the child property leaves the view empty", async () => {
+    const Compat = await loadCompat("45.5");
+    const view = { add_actor: vi.fn(), set_child: vi.fn() };
+    const child = {};
+    Compat.setScrollViewChild(view, child);
+    expect(view.add_actor).toHaveBeenCalledWith(child);
+    expect(view.set_child).not.toHaveBeenCalled();
+  });
+
+  it.each(["46.0", "51.0"])("sets the child on GNOME %s, which has no add_actor()", async (v) => {
+    const Compat = await loadCompat(v);
+    const view = { set_child: vi.fn() };
+    const child = {};
+    Compat.setScrollViewChild(view, child);
+    expect(view.set_child).toHaveBeenCalledWith(child);
+  });
+});
+
 describe("getClutterBackend", () => {
   afterEach(() => {
     delete global.stage;

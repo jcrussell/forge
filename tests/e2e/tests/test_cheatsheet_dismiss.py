@@ -181,3 +181,63 @@ def test_cheatsheet_rapid_toggle_never_strands_input(shell_proxy, animations):
     assert final["panels"] == 0 and final["backdrops"] == 0, final
     assert final["reactiveOrphans"] == 0, final
     assert final["overlayHasKeyFocus"] is False, final
+
+
+def test_cheatsheet_fits_the_work_area(shell_proxy):
+    """A sheet taller than the work area is capped to it, and its rows scroll
+    (forge-5kb9). A 500 px strut (as a dock would add) appears while the sheet
+    is shown, so the sheet must follow the work area as well."""
+    opened = _run(
+        shell_proxy,
+        r"""
+        if (!sheet) return 'no-sheet';
+        sheet.show();
+        const mon = Main.layoutManager.primaryMonitor;
+        const strut = new imports.gi.St.Widget({ name: 'forge-test-strut', x: mon.x, y: mon.y, width: mon.width, height: 500 });
+        Main.layoutManager.addChrome(strut, { affectsStruts: true });
+        globalThis._forgeTestStrut = strut;
+        return 'ok';
+        """,
+    )
+    assert opened == "ok", opened
+    try:
+        # Let the work area and the sheet's layout settle (sets the scroll range).
+        time.sleep(1.0)
+        shown = _run(
+            shell_proxy,
+            r"""
+            const o = sheet._overlay;
+            const wa = Main.layoutManager.getWorkAreaForMonitor(global.display.get_current_monitor());
+            const sv = o.get_children().find((c) => c instanceof imports.gi.St.ScrollView);
+            if (!sv) return JSON.stringify({err: 'no-scroll-view'});
+            const rows = sv.get_child ? sv.get_child() : sv.child;
+            const adj = sv.vadjustment ?? sv.vscroll.adjustment;
+            return JSON.stringify({
+              x: o.x, y: o.y, height: o.height,
+              wa: {x: wa.x, y: wa.y, width: wa.width, height: wa.height},
+              rowsHeight: rows ? rows.get_preferred_height(-1)[1] : 0,
+              upper: adj.upper, page: adj.page_size,
+            });
+            """,
+        )
+    finally:
+        _run(
+            shell_proxy,
+            r"""
+            const strut = globalThis._forgeTestStrut;
+            if (strut) { Main.layoutManager.removeChrome(strut); strut.destroy(); }
+            delete globalThis._forgeTestStrut;
+            sheet.hide();
+            return 'ok';
+            """,
+        )
+        time.sleep(FADE_SETTLE)
+    print("\nshown:", json.dumps(shown, indent=2))
+    assert isinstance(shown, dict) and "err" not in shown, shown
+    wa = shown["wa"]
+    assert shown["rowsHeight"] > wa["height"], f"the rows should not fit this work area: {shown}"
+    assert shown["y"] >= wa["y"], f"sheet starts above the work area: {shown}"
+    assert shown["y"] + shown["height"] <= wa["y"] + wa["height"], (
+        f"sheet runs past the work area: {shown}"
+    )
+    assert shown["upper"] > shown["page"] > 0, f"the rows do not scroll: {shown}"
