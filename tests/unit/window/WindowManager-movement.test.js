@@ -171,7 +171,7 @@ describe("WindowManager - Movement & Positioning", () => {
       wm().move(metaWindow, rect);
 
       expect(moveFrameSpy).not.toHaveBeenCalled();
-      expect(moveResizeSpy).toHaveBeenCalledWith(true, 100, 200, 800, 600);
+      expect(moveResizeSpy).toHaveBeenCalledWith(false, 100, 200, 800, 600);
     });
 
     it("should call move_resize_frame with complete rect", () => {
@@ -181,7 +181,7 @@ describe("WindowManager - Movement & Positioning", () => {
 
       wm().move(metaWindow, rect);
 
-      expect(moveResizeSpy).toHaveBeenCalledWith(true, 150, 250, 1024, 768);
+      expect(moveResizeSpy).toHaveBeenCalledWith(false, 150, 250, 1024, 768);
     });
 
     it("should handle window without compositor actor", () => {
@@ -204,7 +204,7 @@ describe("WindowManager - Movement & Positioning", () => {
 
       wm().move(metaWindow, { x: 0, y: 0, width: 640, height: 1080 });
       wm().move(metaWindow, b); // frame still at b, but the app is about to commit the 640
-      expect(moveResizeSpy).toHaveBeenLastCalledWith(true, 0, 0, 960, 1080);
+      expect(moveResizeSpy).toHaveBeenLastCalledWith(false, 0, 0, 960, 1080);
 
       moveResizeSpy.mockClear();
       wm().move(metaWindow, b);
@@ -230,15 +230,15 @@ describe("WindowManager - Movement & Positioning", () => {
 
       // Small window
       wm().move(metaWindow, { x: 0, y: 0, width: 200, height: 150 });
-      expect(moveResizeSpy).toHaveBeenCalledWith(true, 0, 0, 200, 150);
+      expect(moveResizeSpy).toHaveBeenCalledWith(false, 0, 0, 200, 150);
 
       // Large window
       wm().move(metaWindow, { x: 0, y: 0, width: 1920, height: 1080 });
-      expect(moveResizeSpy).toHaveBeenCalledWith(true, 0, 0, 1920, 1080);
+      expect(moveResizeSpy).toHaveBeenCalledWith(false, 0, 0, 1920, 1080);
 
       // Positioned window
       wm().move(metaWindow, { x: 500, y: 300, width: 640, height: 480 });
-      expect(moveResizeSpy).toHaveBeenCalledWith(true, 500, 300, 640, 480);
+      expect(moveResizeSpy).toHaveBeenCalledWith(false, 500, 300, 640, 480);
     });
   });
 

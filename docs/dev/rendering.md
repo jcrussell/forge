@@ -65,6 +65,14 @@ window with a resize pair (`node.grabLaidOut`, cleared in `_grabCleanup`):
 that window with its neighbours, so a held key stops at a neighbour's minimum
 size. A float or a lone window is moved directly and the render leaves it alone.
 
+`move()` asks Mutter for a program move (`move_resize_frame(false, …)`). When
+Mutter clamps a user action's size to the window's size hints, it resizes from
+the old rect and drops the move, so a window with a minimum larger than its slot
+stayed where it was (forge-kf27). Only a keyboard resize passes `userAction:
+true`. Mutter records a window's monitor, where it returns it after a monitor
+change, only for a user action or `move_to_monitor()`, so `move()` calls
+`move_to_monitor()` first when the target lands on another monitor.
+
 `move()` records the rect it asked for in `_forgeRequestedRect`. On Wayland the
 frame only changes when the app commits, and GNOME 45-48 drop a request that
 matches the current frame, so an app can commit an older request afterwards.

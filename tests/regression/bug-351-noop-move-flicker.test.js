@@ -74,7 +74,7 @@ describe("Bug #351/#454: move() skips windows already in place", () => {
 
     wm().move(meta, { x: 0, y: 0, width: 960, height: 540 });
 
-    expect(spies.moveResize).toHaveBeenCalledWith(true, 0, 0, 960, 540);
+    expect(spies.moveResize).toHaveBeenCalledWith(false, 0, 0, 960, 540);
   });
 
   it("a maximized window at the target rect is still unmaximized and moved", () => {

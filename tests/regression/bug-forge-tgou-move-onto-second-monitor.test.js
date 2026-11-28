@@ -32,6 +32,6 @@ describe("move() onto another monitor keeps that monitor's position (forge-tgou)
 
     ctx.windowManager.move(b, { x: 1928, y: 8, width: 1904, height: 1064 });
 
-    expect(moveResize).toHaveBeenCalledWith(true, 1928, 8, 1904, 1064);
+    expect(moveResize).toHaveBeenCalledWith(false, 1928, 8, 1904, 1064);
   });
 });

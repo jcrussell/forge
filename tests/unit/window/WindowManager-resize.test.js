@@ -377,9 +377,11 @@ describe("WindowManager - Resize Operations", () => {
       // Bug #6: resize() passes skipOffscreenClamp so move() resizes only.
       // forge-t7qh: and commitDuringGrab so the just-set grabMode doesn't make
       // move() bail before committing the frame (keyboard resize would no-op).
+      // A keyboard resize is the user's, so Mutter treats it as a user action.
       expect(moveSpy).toHaveBeenCalledWith(metaWindow, expect.any(Object), null, {
         skipOffscreenClamp: true,
         commitDuringGrab: true,
+        userAction: true,
       });
     });
 

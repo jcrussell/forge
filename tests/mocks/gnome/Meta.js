@@ -297,6 +297,8 @@ export class Window extends withSignals() {
   }
 
   move_to_monitor(monitorIndex) {
+    // Mutter reads window->monitor unchecked here; without one the shell crashes.
+    if (this._monitor < 0) throw new Error("libmutter crash: move_to_monitor without a monitor");
     this._monitor = monitorIndex;
   }
 
