@@ -118,44 +118,59 @@
 
 /* Keybindings Cheatsheet Overlay */
 .forge-cheatsheet {
-  background-color: #2d2d2d;
-  border-radius: 16px;
-  padding: 24px 32px;
-  border: 1px solid #4d4d4d;
+  background-color: #242424;
+  border-radius: 12px;
+  padding: 16px 24px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   /* No box-shadow: mutter#4973 (see .window-tabbed-tab). Restore
    * 0 4px 16px rgba(0, 0, 0, 0.4) once that is fixed. */
 }
 
+.forge-cheatsheet-header {
+  margin-bottom: 16px;
+}
+
 .forge-cheatsheet-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: bold;
   color: #ffffff;
-  margin-bottom: 20px;
-  text-align: center;
+}
+
+.forge-cheatsheet-close {
+  color: #cccccc;
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+
+.forge-cheatsheet-columns {
+  spacing: 40px;
+}
+
+.forge-cheatsheet-section {
+  margin-bottom: 16px;
 }
 
 .forge-cheatsheet-category {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: bold;
+  letter-spacing: 1px;
   color: #78aeed;
-  margin-top: 16px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .forge-cheatsheet-row {
+  spacing: 16px;
   font-size: 12px;
-  color: #eeeeec;
-  margin: 4px 0;
-  padding: 2px 0;
+  padding: 3px 0;
 }
 
 .forge-cheatsheet-key {
   font-family: monospace;
-  font-weight: bold;
-  color: #f5c211;
-  min-width: 180px;
+  color: #f8e45c;
 }
 
 .forge-cheatsheet-desc {
-  color: #d0cfcc;
+  color: #deddda;
 }

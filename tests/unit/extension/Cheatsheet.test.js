@@ -195,13 +195,71 @@ describe("Cheatsheet", () => {
 
       // Prefix "window-focus" -> "Focus" category; description from schema summary.
       expect(groups.get("Focus")).toEqual([
-        { shortcut: "Super+x", description: "Focus window left" },
+        { shortcut: "Super+X", description: "Focus window left" },
       ]);
-      expect(groups.get("Snap")).toEqual([{ shortcut: "Super+x", description: "Snap center" }]);
+      expect(groups.get("Snap")).toEqual([{ shortcut: "Super+X", description: "Snap center" }]);
       // Unknown prefix -> "Other"; empty summary -> _keyToDescription fallback.
       expect(groups.get("Other")).toEqual([
-        { shortcut: "Super+x", description: "Totally Made Up Key" },
+        { shortcut: "Super+X", description: "Totally Made Up Key" },
       ]);
+    });
+
+    it("names keys the way the keyboard labels them", () => {
+      expect(cheatsheet._formatShortcut("<Super>h")).toBe("Super+H");
+      expect(cheatsheet._formatShortcut("<Shift><Super>slash")).toBe("Shift+Super+/");
+      expect(cheatsheet._formatShortcut("<Primary><Super>bracketright")).toBe("Ctrl+Super+]");
+      expect(cheatsheet._formatShortcut("<Ctrl><Super><Shift>plus")).toBe("Ctrl+Super+Shift+Plus");
+      expect(cheatsheet._formatShortcut("<Ctrl><Super>KP_Subtract")).toBe("Ctrl+Super+Num\u00a0-");
+      // The default preferences binding, and Mutter's other spellings.
+      expect(cheatsheet._formatShortcut("<Super>Period")).toBe("Super+.");
+      expect(cheatsheet._formatShortcut("<control><shft><mod1>comma")).toBe("Ctrl+Shift+Alt+,");
+      expect(cheatsheet._formatShortcut("<Super>Left")).toBe("Super+\u2190");
+      expect(cheatsheet._formatShortcut("<Super>Return")).toBe("Super+Enter");
+    });
+
+    it("gives every shortcut in a column the width of the widest, up to a cap", () => {
+      mockExt.kbdSettings.list_keys = vi.fn(() => ["window-focus-left", "window-focus-right"]);
+      mockExt.kbdSettings.get_strv = vi.fn(() => ["<Super>x"]);
+      cheatsheet._buildOverlay();
+      const [column] = cheatsheet._keyColumns;
+      expect(column).toHaveLength(2);
+      column[0].width = 120;
+      column[1].width = 180;
+
+      cheatsheet.show();
+      expect(column.map((l) => l.get_preferred_width(-1)[1])).toEqual([180, 180]);
+      expect(column.every((l) => l.clutter_text.line_wrap && l.clutter_text.ellipsize === 0)).toBe(
+        true
+      );
+
+      // A list wider than the cap wraps at the cap.
+      cheatsheet.hide();
+      cheatsheet._buildOverlay();
+      const [wide] = cheatsheet._keyColumns;
+      wide[0].width = 120;
+      wide[1].width = 500;
+      cheatsheet.show();
+      expect(wide.map((l) => l.get_preferred_width(-1)[1])).toEqual([240, 240]);
+    });
+
+    it("caps the column in physical pixels and follows a new scale factor", () => {
+      mockExt.kbdSettings.list_keys = vi.fn(() => ["window-focus-left", "window-focus-right"]);
+      mockExt.kbdSettings.get_strv = vi.fn(() => ["<Super>x"]);
+      St.__setScaleFactor(2);
+      try {
+        cheatsheet._buildOverlay();
+        const [column] = cheatsheet._keyColumns;
+        column[0].width = 120;
+        column[1].width = 1000;
+        cheatsheet.show();
+        expect(column[0].get_preferred_width(-1)[1]).toBe(480);
+
+        St.__setScaleFactor(1);
+        Main.layoutManager.emit("monitors-changed");
+        expect(column[0].get_preferred_width(-1)[1]).toBe(240);
+      } finally {
+        St.__resetScaleFactor();
+      }
     });
 
     it("skips non-'as' keys so get_strv never trips a GLib CRITICAL (forge-u7t0)", () => {
@@ -221,7 +279,7 @@ describe("Cheatsheet", () => {
       // ...and it does not appear in any rendered group.
       const allShortcuts = [...groups.values()].flat();
       expect(allShortcuts).toEqual([
-        { shortcut: "Super+x", description: "summary:window-focus-left" },
+        { shortcut: "Super+X", description: "summary:window-focus-left" },
       ]);
     });
   });
