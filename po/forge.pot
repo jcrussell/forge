@@ -81,6 +81,10 @@ msgid "Preferences"
 msgstr ""
 
 #: lib/extension/cheatsheet.js
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: lib/extension/cheatsheet.js
 msgid "Other"
 msgstr ""
 

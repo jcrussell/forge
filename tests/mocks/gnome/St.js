@@ -74,6 +74,12 @@ export class Widget extends withSignals(class {}, { destroySignal: true }) {
     this.y = y;
   }
 
+  // Clutter.Actor.set_width: a fixed width overrides the preferred width; -1
+  // unsets it. `width` stays the natural width tests assign.
+  set_width(width) {
+    this.fixedWidth = width < 0 ? null : width;
+  }
+
   // Clutter.Actor.set_height: a fixed height overrides the preferred height;
   // -1 unsets it. `height` stays the natural height tests assign.
   set_height(height) {
@@ -82,7 +88,7 @@ export class Widget extends withSignals(class {}, { destroySignal: true }) {
 
   // Clutter.Actor preferred-size queries: return [min, natural].
   get_preferred_width(_forHeight) {
-    return [0, this.width || 0];
+    return [0, this.fixedWidth ?? this.width ?? 0];
   }
 
   get_preferred_height(_forWidth) {
@@ -200,6 +206,7 @@ export class Label extends Widget {
   constructor(params = {}) {
     super(params);
     this.text = params.text || "";
+    this.clutter_text = { line_wrap: false, ellipsize: 3 };
   }
 
   get_text() {
