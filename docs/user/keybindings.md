@@ -1,8 +1,9 @@
 # Keybindings
 
 **`Super+Shift+/`** toggles a cheatsheet of every bound shortcut, read live from
-your settings. It is the authoritative list; the tables below are the common
-defaults and the actions it can't show.
+your settings. When it is taller than the screen, scroll it with the mouse
+wheel or touchpad. It is the authoritative list; the tables below are the
+common defaults and the actions it can't show.
 
 ## Common defaults
 

@@ -74,13 +74,20 @@ export class Widget extends withSignals(class {}, { destroySignal: true }) {
     this.y = y;
   }
 
+  // Clutter.Actor.set_height: a fixed height overrides the preferred height;
+  // -1 unsets it. `height` stays the natural height tests assign.
+  set_height(height) {
+    this.fixedHeight = height < 0 ? null : height;
+  }
+
   // Clutter.Actor preferred-size queries: return [min, natural].
   get_preferred_width(_forHeight) {
     return [0, this.width || 0];
   }
 
   get_preferred_height(_forWidth) {
-    return [0, this.height || 0];
+    const height = this.fixedHeight ?? this.height ?? 0;
+    return [0, height];
   }
 
   // Clutter.Actor.ease: apply final values immediately and run onComplete
@@ -130,6 +137,16 @@ export class Bin extends Widget {
 
   contains(child) {
     return this.children.includes(child);
+  }
+}
+
+export const PolicyType = { ALWAYS: 0, AUTOMATIC: 1, NEVER: 2, EXTERNAL: 3 };
+
+// GNOME 46+ sets the child with set_child() (from Bin here); GNOME 45 with
+// add_actor() (ClutterContainer).
+export class ScrollView extends Bin {
+  add_actor(child) {
+    this.child = child;
   }
 }
 
@@ -243,6 +260,8 @@ export default {
   Widget,
   Bin,
   BoxLayout,
+  ScrollView,
+  PolicyType,
   Label,
   Button,
   ThemeContext,

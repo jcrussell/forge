@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Cheatsheet } from "../../../lib/extension/cheatsheet.js";
 import Clutter from "gi://Clutter";
+import St from "gi://St";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { installGnomeGlobals, addSignalSupport } from "../../mocks/helpers/index.js";
 
@@ -43,7 +44,12 @@ describe("Cheatsheet", () => {
     };
     // Main.layoutManager emits monitors-changed (the real source the cheatsheet
     // connects to), so give it signal support alongside the uiGroup.
-    Main.layoutManager = addSignalSupport({ uiGroup });
+    // The work area defaults to the whole monitor; a test overrides it to
+    // model the top bar.
+    Main.layoutManager = addSignalSupport({
+      uiGroup,
+      getWorkAreaForMonitor: vi.fn((index) => global.display.get_monitor_geometry(index)),
+    });
 
     mockExt = {
       kbdSettings: {
@@ -248,6 +254,107 @@ describe("Cheatsheet", () => {
       expect(overlay.x).not.toBe(beforeX);
     });
 
+    it("caps a sheet taller than the work area to it and lets the rows scroll (forge-5kb9)", () => {
+      global.display.get_monitor_geometry.mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+      });
+      Main.layoutManager.getWorkAreaForMonitor.mockReturnValue({
+        x: 0,
+        y: 32,
+        width: 1920,
+        height: 1048,
+      });
+      cheatsheet._buildOverlay();
+      const overlay = cheatsheet._overlay;
+      // The natural size with the default keybindings on GNOME 48.
+      overlay.width = 912;
+      overlay.height = 1488;
+
+      cheatsheet.show();
+
+      expect(overlay.get_preferred_height(-1)[1]).toBe(1048);
+      expect(overlay.x).toBe(504);
+      expect(overlay.y).toBe(32);
+      const scroll = overlay.children.find((c) => c instanceof St.ScrollView);
+      expect(scroll?.child).toBeInstanceOf(St.BoxLayout);
+    });
+
+    it("drops the cap when the sheet fits a new work area", () => {
+      global.display.get_monitor_geometry.mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+      });
+      Main.layoutManager.getWorkAreaForMonitor.mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+      });
+      cheatsheet._buildOverlay();
+      const overlay = cheatsheet._overlay;
+      overlay.width = 912;
+      overlay.height = 1488;
+      cheatsheet.show();
+      expect(overlay.get_preferred_height(-1)[1]).toBe(1080);
+
+      global.display.get_monitor_geometry.mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 2560,
+        height: 1600,
+      });
+      Main.layoutManager.getWorkAreaForMonitor.mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 2560,
+        height: 1600,
+      });
+      Main.layoutManager.emit("monitors-changed");
+
+      expect(overlay.get_preferred_height(-1)[1]).toBe(1488);
+      expect(overlay.y).toBe(56);
+    });
+
+    it("recentres in a work area that changes while it is shown", () => {
+      global.display.get_monitor_geometry.mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+      });
+      Main.layoutManager.getWorkAreaForMonitor.mockReturnValue({
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+      });
+      cheatsheet._buildOverlay();
+      const overlay = cheatsheet._overlay;
+      overlay.width = 912;
+      overlay.height = 1488;
+      cheatsheet.show();
+
+      // A top bar appears.
+      Main.layoutManager.getWorkAreaForMonitor.mockReturnValue({
+        x: 0,
+        y: 32,
+        width: 1920,
+        height: 1048,
+      });
+      global.display.emit("workareas-changed");
+
+      expect(overlay.get_preferred_height(-1)[1]).toBe(1048);
+      expect(overlay.y).toBe(32);
+
+      cheatsheet.hide();
+      expect(global.display.hasHandlers("workareas-changed")).toBe(false);
+    });
+
     it("does not throw or move the overlay when geometry is unavailable (forge-fhen.10)", () => {
       cheatsheet.show();
       const overlay = cheatsheet._overlay;
@@ -339,7 +446,8 @@ describe("Cheatsheet layout orientation per GNOME version", () => {
 
   function boxLayouts(actor, out = []) {
     if (actor?.constructParams) out.push(actor);
-    for (const child of actor?.children ?? []) boxLayouts(child, out);
+    for (const child of [...(actor?.children ?? []), actor?.child])
+      if (child) boxLayouts(child, out);
     return out;
   }
 
@@ -350,7 +458,7 @@ describe("Cheatsheet layout orientation per GNOME version", () => {
     expect(boxes.length).toBeGreaterThanOrEqual(6);
     for (const box of boxes) expect(box.constructParams).not.toHaveProperty("vertical");
 
-    const [headerRow, contentBox] = overlay.children;
+    const [headerRow, { child: contentBox }] = overlay.children;
     const [leftColumn, rightColumn] = contentBox.children;
     expect(overlay.orientation).toBe(Clutter.Orientation.VERTICAL);
     expect(headerRow.orientation).toBe(Clutter.Orientation.HORIZONTAL);
@@ -362,7 +470,7 @@ describe("Cheatsheet layout orientation per GNOME version", () => {
 
   it("GNOME 47: keeps the legacy `vertical` prop (orientation not available yet)", async () => {
     const overlay = await buildOverlay("47.0");
-    const [, contentBox] = overlay.children;
+    const [, { child: contentBox }] = overlay.children;
     expect(overlay.constructParams).toMatchObject({ vertical: true });
     expect(overlay.constructParams).not.toHaveProperty("orientation");
     expect(contentBox.constructParams).toMatchObject({ vertical: false });
