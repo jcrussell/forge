@@ -43,6 +43,7 @@ describe("Bug forge-dvce: focus restore skips finalized siblings", () => {
     // Dead sibling is visited first — before the fix its throw aborts the loop.
     const restore = {
       closedNodeWindow: { nodeValue: createMockWindow({ id: 9400 }) },
+      transientAncestors: [],
       siblings: [{ nodeValue: dead }, { nodeValue: live }],
       workspaceNode: ctx.tree.findAncestor(monitor, NODE_TYPES.WORKSPACE),
     };

@@ -135,6 +135,23 @@ class TestDialogCloseBehavior:
             f"width {width} vs {workspace['width']}"
         )
 
+    def test_closing_dialog_focuses_its_parent(self, shell_proxy, window_helper, three_windows):
+        """Closing a dialog gives focus back to its parent, not the first tile
+        (forge-bmmt). Mutter does the same with Forge off."""
+        _, middle, _ = sorted(three_windows, key=lambda w: _main_window_rect(shell_proxy, w)["x"])
+        shell_proxy.activate_window(middle["title"])
+        _open_dialog(shell_proxy, window_helper, middle)
+        wait_for(
+            lambda: shell_proxy.get_focused_window().get("title"),
+            predicate=lambda title: title == _dialog_title(middle),
+            message="the dialog did not take focus",
+        )
+
+        _close_dialog(shell_proxy, window_helper, middle)
+
+        focused = wait_for_stable(lambda: shell_proxy.get_focused_window().get("title"))
+        assert focused == middle["title"], f"focus went to {focused}, not the dialog's parent"
+
 
 def _assert_centred_over_parent(shell_proxy, window):
     px, py, pw, ph = as_rect(_main_window_rect(shell_proxy, window))
