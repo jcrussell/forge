@@ -13,9 +13,11 @@ We then assert from the rendered frames that the constrained window grew past
 its equal share AND that the two windows do not overlap.
 """
 
+import json
+
 import pytest
-from framework.constants import Tolerance
-from framework.wait import wait_for_window_count
+from framework.constants import FORGE_UUID, Tolerance
+from framework.wait import wait_for, wait_for_window_count
 
 
 class TestMinSizeTiling:
@@ -122,3 +124,52 @@ class TestMinSizeTiling:
                 f"GNOME {major} has get_size_hints(): reading the minimum through it worked "
                 "here, so get_min_size-only is a regression on this version"
             )
+
+    def test_window_wider_than_its_slot_moves_into_it(
+        self, shell_proxy, window_helper, two_windows, launch_window
+    ):
+        """A window whose minimum is wider than its slot still moves into the slot
+        (forge-kf27). Mutter clamps the size of a move it treats as a user action
+        and then drops the move, so the window stayed where it was mapped, over
+        its neighbours. Before GNOME 50 Forge cannot read the minimum, so the
+        frame may be wider than the slot there. It starts at the slot, moved
+        back only as far as it takes to stay in the work area, as move() does
+        with a minimum it knows."""
+        window = launch_window("forge-test-min-size")
+        shell_proxy.wait_for_forge_settled()
+
+        def frame_and_slot():
+            return shell_proxy.eval(
+                """JSON.stringify((() => {
+                    const wm = Main.extensionManager.lookup('%s').stateObj.extWm;
+                    const w = global.get_window_actors().map((a) => a.meta_window)
+                        .find((m) => m.get_title() === %s);
+                    const node = w && wm.findNodeWindow(w);
+                    if (!node || !node.renderRect) return null;
+                    const f = w.get_frame_rect();
+                    const a = w.get_work_area_current_monitor();
+                    return {
+                        frame: [f.x, f.y, f.width, f.height],
+                        slot: node.renderRect,
+                        area: [a.x, a.y, a.width, a.height],
+                    };
+                })())"""
+                % (FORGE_UUID, json.dumps(window["title"]))
+            )
+
+        def at_slot(res):
+            if not isinstance(res, dict):
+                return False
+            fx, fy, fw, fh = res["frame"]
+            ax, ay, aw, ah = res["area"]
+            slot = res["slot"]
+            want_x = max(ax, min(slot["x"], ax + aw - fw))
+            want_y = max(ay, min(slot["y"], ay + ah - fh))
+            return abs(fx - want_x) <= Tolerance.POSITION and abs(fy - want_y) <= Tolerance.POSITION
+
+        res = wait_for(
+            frame_and_slot,
+            predicate=at_slot,
+            message="the min-size window did not move into its slot",
+        )
+        assert at_slot(res), res
