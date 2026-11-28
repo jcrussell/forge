@@ -173,6 +173,43 @@ class TestTilingModeToggle:
 
         window_helper.assert_windows_fill_workspace()
 
+    def test_writing_the_key_floats_and_retiles(
+        self, shell_proxy, window_helper, restore_settings, two_windows
+    ):
+        """The quick-settings Tiling switch writes the key, as gsettings does.
+        Turning it off floats every window, as Super+w does, and turning it on
+        re-tiles them (forge-twym)."""
+        wait_for_stable(lambda: window_helper.get_windows_sorted_by_position("x"))
+        shell_proxy.wait_for_forge_settled()
+
+        restore_settings.set_tiling_mode_enabled(False)
+        wait_for(
+            lambda: _window_modes(shell_proxy),
+            timeout=5,
+            message="every window floats once tiling is turned off",
+            predicate=lambda modes: len(modes) >= 2 and set(modes) == {"FLOAT"},
+        )
+
+        restore_settings.set_tiling_mode_enabled(True)
+        wait_for(
+            lambda: _window_modes(shell_proxy),
+            timeout=5,
+            message="every window tiles again once tiling is turned on",
+            predicate=lambda modes: len(modes) >= 2 and set(modes) == {"TILE"},
+        )
+        wait_for_stable(lambda: window_helper.get_windows_sorted_by_position("x"))
+        window_helper.assert_windows_fill_workspace()
+
+
+def _window_modes(shell_proxy):
+    """The mode of every window node in Forge's tree."""
+    return shell_proxy.eval(
+        """(() => {
+          const wm = Main.extensionManager.lookup('forge@jcrussell.github.io').stateObj.extWm;
+          return JSON.stringify(wm.tree.getNodeByType('WINDOW').map((n) => n.mode));
+        })()"""
+    )
+
 
 class TestStackedTabbedSettings:
     """Test stacked/tabbed mode enable/disable settings."""

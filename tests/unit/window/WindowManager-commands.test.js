@@ -381,43 +381,22 @@ describe("WindowManager - Command System", () => {
   });
 
   describe("TilingModeToggle Command", () => {
-    it("should toggle tiling mode off and float all windows", () => {
-      ctx.settings.get_boolean.mockImplementation((key) => {
-        if (key === "tiling-mode-enabled") return true;
-        return false;
-      });
+    // Floating and re-tiling follow the key's changed signal
+    // (bug-forge-twym-tiling-key-floats-windows.test.js).
+    it("turns tiling mode off", () => {
+      ctx.settings.get_boolean.mockImplementation((key) => key === "tiling-mode-enabled");
 
-      const action = { name: "TilingModeToggle" };
-      const floatSpy = vi.spyOn(wm(), "floatAllWindows").mockImplementation(() => {});
-
-      wm().command(action);
+      wm().command({ name: "TilingModeToggle" });
 
       expect(ctx.settings.set_boolean).toHaveBeenCalledWith("tiling-mode-enabled", false);
-      expect(floatSpy).toHaveBeenCalled();
     });
 
-    it("should toggle tiling mode on and unfloat all windows", () => {
-      ctx.settings.get_boolean.mockImplementation((key) => {
-        if (key === "tiling-mode-enabled") return false;
-        return false;
-      });
+    it("turns tiling mode on", () => {
+      ctx.settings.get_boolean.mockImplementation(() => false);
 
-      const action = { name: "TilingModeToggle" };
-      const unfloatSpy = vi.spyOn(wm(), "unfloatAllWindows").mockImplementation(() => {});
-
-      wm().command(action);
+      wm().command({ name: "TilingModeToggle" });
 
       expect(ctx.settings.set_boolean).toHaveBeenCalledWith("tiling-mode-enabled", true);
-      expect(unfloatSpy).toHaveBeenCalled();
-    });
-
-    it("should render tree after toggle", () => {
-      const action = { name: "TilingModeToggle" };
-      vi.spyOn(wm(), "floatAllWindows").mockImplementation(() => {});
-
-      wm().command(action);
-
-      expect(wm().renderTree).toHaveBeenCalled();
     });
   });
 

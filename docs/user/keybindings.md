@@ -53,7 +53,11 @@ the value Forge uses (e.g. clear the minimize binding or turn edge tiling off):
 then disable puts the original back.
 
 To keep GNOME's edge tiling, turn off **Disable GNOME edge-tiling** in Preferences →
-Tiling. Turning Forge tiling off (`Super+w`) also restores it.
+Tiling. Turning Forge tiling off also restores it.
+
+Turning tiling off (`Super+w`, the **Tiling** switch in the top-bar menu, or
+`tiling-mode-enabled`) floats every window where it is; turning it back on
+tiles them again, except the ones you floated yourself.
 
 Forge leaves workspace switching to GNOME; bind those shortcuts in GNOME Settings.
 
