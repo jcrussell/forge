@@ -118,7 +118,7 @@ describe("CommandHandler", () => {
 
     mockMetaWindow = createMockWindow({ wm_class: "TestApp", title: "Test Window" });
     ctx.display.get_current_time.mockReturnValue(12345);
-    ctx.display.get_tab_next = vi.fn(() => mockMetaWindow);
+    ctx.display.get_tab_list = vi.fn(() => [mockMetaWindow]);
 
     mockSettings = createMockSettings({
       "focus-border-toggle": true,
@@ -334,25 +334,53 @@ describe("CommandHandler", () => {
   });
 
   describe("WindowSwapLastActive command", () => {
+    const onActiveWorkspace = (overrides = {}) =>
+      createMockWindow({
+        ...overrides,
+        workspace: ctx.display.get_workspace_manager().get_active_workspace(),
+      });
+
     it("should swap with last active window", () => {
-      const lastActiveWindow = createMockWindow({ title: "Last Active" });
+      const lastActiveWindow = onActiveWorkspace({ title: "Last Active" });
       const lastActiveNode = { nodeValue: lastActiveWindow };
 
-      ctx.display.get_tab_next.mockReturnValue(lastActiveWindow);
+      // Most recently used first: the focused window, then the last active one.
+      ctx.display.get_tab_list.mockReturnValue([mockMetaWindow, lastActiveWindow]);
       mockTree.findNode.mockReturnValue(lastActiveNode);
 
       commandHandler.execute({ name: "WindowSwapLastActive" });
 
+      expect(mockTree.findNode).toHaveBeenCalledWith(lastActiveWindow);
       expect(mockTree.swapPairs).toHaveBeenCalledWith(lastActiveNode, mockNodeWindow);
     });
 
+    // Mutter's tab list leads with other workspaces' windows that demand attention.
+    it("should skip a window on another workspace", () => {
+      const elsewhere = createMockWindow({ title: "Urgent", workspace: {} });
+      const lastActiveWindow = onActiveWorkspace({ title: "Last Active" });
+      ctx.display.get_tab_list.mockReturnValue([elsewhere, mockMetaWindow, lastActiveWindow]);
+
+      commandHandler.execute({ name: "WindowSwapLastActive" });
+
+      expect(mockTree.findNode).toHaveBeenCalledWith(lastActiveWindow);
+      expect(mockTree.findNode).not.toHaveBeenCalledWith(elsewhere);
+    });
+
+    it("should not swap when the focused window is the only one", () => {
+      commandHandler.execute({ name: "WindowSwapLastActive" });
+
+      expect(mockTree.swapPairs).not.toHaveBeenCalled();
+    });
+
     it("should move pointer after swap", () => {
+      ctx.display.get_tab_list.mockReturnValue([mockMetaWindow, onActiveWorkspace()]);
       commandHandler.execute({ name: "WindowSwapLastActive" });
 
       expect(mockWm.movePointerWith).toHaveBeenCalledWith(mockNodeWindow);
     });
 
     it("should render tree after swap", () => {
+      ctx.display.get_tab_list.mockReturnValue([mockMetaWindow, onActiveWorkspace()]);
       commandHandler.execute({ name: "WindowSwapLastActive" });
 
       expect(mockWm.renderTree).toHaveBeenCalledWith("swap-last-active");
