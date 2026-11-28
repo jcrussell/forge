@@ -20,6 +20,7 @@ import "@girs/gio-2.0/ambient";
 // Shell-side GI namespaces (Clutter/Meta/Shell/St) used by the extension.
 import "@girs/clutter-13/ambient";
 import "@girs/meta-13/ambient";
+import "@girs/mtk-13/ambient";
 import "@girs/shell-13/ambient";
 import "@girs/st-13/ambient";
 

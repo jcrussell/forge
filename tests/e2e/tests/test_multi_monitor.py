@@ -75,6 +75,33 @@ class TestMultiMonitorTiling:
         # Proves Forge tiles the two monitors independently rather than sharing one.
         assert on0["rect"]["width"] > 1700 and on1["rect"]["width"] > 1700
 
+    def test_move_right_crosses_to_the_second_monitor(self, shell_proxy, two_windows):
+        """Move Right from the rightmost tile puts it on monitor 1, filling it, and
+        leaves the other window alone on monitor 0 (forge-tgou)."""
+        if shell_proxy.get_monitor_count() < 2:
+            pytest.skip("requires 2 virtual monitors (FORGE_E2E_VIRTUAL_MONITORS=2)")
+
+        right = max(two_windows, key=lambda w: w.get("rect", {}).get("x", 0))
+        shell_proxy.activate_window(right["title"])
+        shell_proxy.invoke_forge_action({"name": "Move", "direction": "Right"})
+
+        def moved():
+            wins = {w["title"]: w for w in shell_proxy.get_windows()}
+            moved_win = wins.get(right["title"])
+            if not moved_win:
+                return None
+            r = moved_win["rect"]
+            on1 = r["x"] >= MONITOR_1_X and r["width"] > 1700 and moved_win.get("monitor", 1) == 1
+            others = [w for t, w in wins.items() if t != right["title"]]
+            alone = all(w["rect"]["x"] < MONITOR_1_X and w["rect"]["width"] > 1700 for w in others)
+            return (moved_win, others) if on1 and alone else None
+
+        wait_for(
+            moved,
+            predicate=lambda r: r is not None,
+            message=f"{right['title']} should fill monitor 1 and the other window monitor 0",
+        )
+
     def test_focus_reaches_sticky_monitor_after_workspace_switch(
         self, shell_proxy, two_windows, input_sim
     ):
