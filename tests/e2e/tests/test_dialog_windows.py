@@ -136,6 +136,17 @@ class TestDialogCloseBehavior:
         )
 
 
+def _assert_centred_over_parent(shell_proxy, window):
+    px, py, pw, ph = as_rect(_main_window_rect(shell_proxy, window))
+    dx, dy, dw, dh = wait_for(
+        lambda: _rect_of(shell_proxy, _dialog_title(window)),
+        predicate=lambda r: abs(r[0] + r[2] / 2 - (px + pw / 2)) <= Tolerance.POSITION,
+        message=f"{window['title']}'s dialog is not centred over it",
+    )
+    assert abs(dx + dw / 2 - (px + pw / 2)) <= Tolerance.POSITION, (dx, dy, dw, dh, px, pw)
+    assert py <= dy + dh / 2 <= py + ph, f"dialog {(dx, dy, dw, dh)} not over {(px, py, pw, ph)}"
+
+
 def _rect_of(shell_proxy, title):
     return next(as_rect(w["rect"]) for w in shell_proxy.get_windows() if w.get("title") == title)
 
@@ -157,7 +168,7 @@ def detached_dialogs(shell_proxy):
 
 class TestDialogPlacement:
     """A dialog that lands on its parent's tiled neighbour is moved back over its
-    parent (forge-2ew, _repositionOccludedDialog in processFloats)."""
+    parent (forge-2ew, _placeDialog in processFloats)."""
 
     def test_dialog_on_neighbour_moves_over_parent(
         self, shell_proxy, window_helper, detached_dialogs, two_windows
@@ -191,3 +202,14 @@ class TestDialogPlacement:
         assert px <= cx <= px + pw and py <= cy <= py + ph, (
             f"dialog {moved} should be centred over its parent {(px, py, pw, ph)}"
         )
+
+    def test_dialog_of_leftmost_tile_opens_over_it(self, shell_proxy, window_helper, two_windows):
+        """Mutter cascades this normal-typed transient to the work area's corner on
+        X11, which overlaps only the leftmost tile, its own parent (forge-wnjh)."""
+        left, _ = sorted(two_windows, key=lambda w: _main_window_rect(shell_proxy, w)["x"])
+        _open_dialog(shell_proxy, window_helper, left)
+        _assert_centred_over_parent(shell_proxy, left)
+
+    def test_dialog_of_lone_tile_opens_over_it(self, shell_proxy, window_helper, test_window):
+        _open_dialog(shell_proxy, window_helper, test_window)
+        _assert_centred_over_parent(shell_proxy, test_window)

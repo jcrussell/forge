@@ -18,7 +18,7 @@ import {
  * sites never ran: the call never returns, it kills the process.
  *
  * Repro from the user crash: a browser file-chooser dialog open while the
- * extension (re)loaded ran the processFloats -> _repositionOccludedDialog render
+ * extension (re)loaded ran the processFloats -> _placeDialog render
  * path and called get_work_area_current_monitor() on the monitor-less dialog.
  *
  * Fix: Utils.getWorkAreaSafe() gates on get_monitor() >= 0 before calling, so a

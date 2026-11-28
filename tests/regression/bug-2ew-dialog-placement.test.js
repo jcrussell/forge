@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { WINDOW_MODES } from "../../lib/extension/window.js";
 import { NODE_TYPES } from "../../lib/extension/tree.js";
-import { GrabOp, WindowType } from "../mocks/gnome/Meta.js";
+import { GrabOp, Rectangle, WindowType } from "../mocks/gnome/Meta.js";
 import * as Utils from "../../lib/extension/utils.js";
 import {
   createMockWindow,
@@ -126,6 +126,81 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     const dRect = dialog.get_frame_rect();
     expect(dRect.x).toBe(1100);
     expect(dRect.y).toBe(200);
+  });
+
+  // forge-wnjh: Mutter cascades a normal-typed transient on X11 (a GTK4 window
+  // with a transient parent) to the work area's corner. That overlaps only the
+  // leftmost tile, its own parent, so it was never centred.
+  function dialogOf(owner, id, rect) {
+    const dialog = createMockWindow({ id, title: `${id}`, transient_for: owner, rect });
+    ctx.tree.createNode(
+      ctx.tree.getNodeByType(NODE_TYPES.MONITOR)[0].nodeValue,
+      NODE_TYPES.WINDOW,
+      dialog
+    );
+    return dialog;
+  }
+
+  it("centres a new dialog over its parent when Mutter did not", () => {
+    // Where Mutter cascades it on X11: it overlaps only its own parent.
+    const dialog = dialogOf(parent, 3007, { x: 0, y: 32, width: 400, height: 300 });
+    dialog.forgeNewDialog = true;
+
+    ctx.windowManager.processFloats();
+
+    expect(dialog.get_frame_rect().x).toBe(280);
+    expect(dialog.get_frame_rect().y).toBe(390);
+
+    // Once placed, the app or user may move it over its parent.
+    dialog.move_frame(true, 10, 10);
+    ctx.windowManager.processFloats();
+    expect(dialog.get_frame_rect().x).toBe(10);
+  });
+
+  it("leaves a new dialog Mutter centred over its parent where Mutter put it", () => {
+    // Mutter's placement: centred across, a third of the way down.
+    const dialog = dialogOf(parent, 3008, { x: 280, y: 260, width: 400, height: 300 });
+    dialog.forgeNewDialog = true;
+
+    ctx.windowManager.processFloats();
+
+    expect(dialog.get_frame_rect().y).toBe(260);
+  });
+
+  it("does not move a dialog tracked again on a tree reload", () => {
+    // Not created while Forge ran: the user may have put it here.
+    const dialog = dialogOf(parent, 3009, { x: 10, y: 10, width: 400, height: 300 });
+    dialog.firstRender = true;
+
+    ctx.windowManager.processFloats();
+
+    expect(dialog.get_frame_rect().x).toBe(10);
+  });
+
+  it("waits for the first frame, where Mutter has placed the dialog", () => {
+    const dialog = dialogOf(parent, 3010, { x: 0, y: 32, width: 400, height: 300 });
+    dialog.forgeNewDialog = true;
+    dialog.forgeAwaitingFirstFrame = true;
+    ctx.windowManager.processFloats();
+    expect(dialog.get_frame_rect().x).toBe(0);
+
+    dialog.forgeAwaitingFirstFrame = false;
+    ctx.windowManager.processFloats();
+    expect(dialog.get_frame_rect().x).toBe(280);
+  });
+
+  it("keeps the dialog in its parent's work area", () => {
+    // The parent's monitor has a 100 px top bar; the dialog's does not.
+    parent.get_work_area_current_monitor = () =>
+      new Rectangle({ x: 0, y: 100, width: 1920, height: 980 });
+    parent.move_resize_frame(false, 0, 100, 960, 200);
+    const dialog = dialogOf(parent, 3011, { x: 1000, y: 0, width: 400, height: 300 });
+    dialog.forgeNewDialog = true;
+
+    ctx.windowManager.processFloats();
+
+    // Centred over the parent would start at y 50, above its work area.
+    expect(dialog.get_frame_rect().y).toBe(100);
   });
 
   it("does not move a non-transient float even if it overlaps a tiled window", () => {

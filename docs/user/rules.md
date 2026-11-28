@@ -40,6 +40,9 @@ before it next writes one.
    transient windows still float.
 4. Otherwise dialogs, fixed-size windows and class `float` rules float.
 
+A dialog opens centred over the window it belongs to. If a tile later covers it,
+Forge moves it back over that window, unless you have moved it yourself.
+
 The toggles add and remove only single-class and per-window rules; edit comma-list
 and title rules in the file. To tile an app a comma-list rule floats (Steam,
 Blender), `Super+Shift+c` adds a class `tile` rule, and pressing it again removes it.
