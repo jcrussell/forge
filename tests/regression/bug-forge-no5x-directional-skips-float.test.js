@@ -82,7 +82,7 @@ describe("Bug forge-no5x: directional ops skip floating tree siblings", () => {
 
   it("WindowSwapLastActive with a floating last-active window leaves both in place", () => {
     ctx.display.get_focus_window.mockReturnValue(a.nodeValue);
-    ctx.display.get_tab_next = vi.fn(() => f.nodeValue);
+    ctx.display.get_tab_list = vi.fn(() => [a.nodeValue, f.nodeValue, b.nodeValue]);
 
     ctx.windowManager.command({ name: "WindowSwapLastActive" });
 
