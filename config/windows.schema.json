@@ -35,6 +35,11 @@
         },
         "additionalProperties": false
       }
+    },
+    "disabledDefaults": {
+      "type": "array",
+      "description": "Forge's default rules (config/windows.json in the extension) you turned off. Written by Preferences and the toggles when you remove a default rule.",
+      "items": { "$ref": "#/properties/overrides/items" }
     }
   },
   "required": ["overrides"],

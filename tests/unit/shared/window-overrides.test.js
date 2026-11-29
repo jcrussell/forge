@@ -3,7 +3,7 @@ import {
   removeOverride,
   sortFloatOverrides,
   floatRowSubtitle,
-} from "../../../lib/prefs/floating-overrides.js";
+} from "../../../lib/shared/window-overrides.js";
 
 describe("removeOverride (forge-fov0)", () => {
   // Two same-class firefox float rules differing only by wmTitle, a same-class

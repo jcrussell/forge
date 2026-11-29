@@ -395,7 +395,7 @@ class ShellProxy:
         Reads ext.extWm.windowProps.overrides — the in-memory copy refreshed only
         by ConfigReload / the prefs reload trigger / startup (window.js
         reloadWindowOverrides). This is distinct from get_float_overrides (which
-        reads configMgr.windowProps and re-parses windows.json every access), so
+        reads configMgr.windowProps and re-parses window-rules.json every access), so
         it's the right probe for "did config reload re-read the file?".
         """
         self._ensure_bridge()
@@ -405,10 +405,10 @@ class ShellProxy:
         """Return the live window-property overrides array from the extension.
 
         Reads forge.stateObj.configMgr.windowProps.overrides — the getter
-        re-parses windows.json on each access (settings.js) and
+        re-parses window-rules.json on each access (settings.js) and
         addFloatOverride/removeFloatOverride save synchronously, so this
         reflects current state right after invoke_forge_action returns. NOTE:
-        windows.json ships ~40 default overrides, so callers MUST scope
+        the bundled config/windows.json has ~40 default rules, so callers MUST scope
         assertions to a specific wm_class, never to the total count.
         """
         self._ensure_bridge()
@@ -421,7 +421,7 @@ class ShellProxy:
         Teardown helper for class-float tests: a class-wide override is never
         removed by windowDestroy (it calls removeWindowOverrides, matching
         only per-instance wmId entries) and clean_workspace never
-        touches windows.json — so a test that floats the editor class and then
+        touches window-rules.json — so a test that floats the editor class and then
         fails mid-run would leak a persistent float into every later test.
         Returns the number of overrides removed.
         """

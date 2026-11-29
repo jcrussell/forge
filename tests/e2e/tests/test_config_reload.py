@@ -1,6 +1,6 @@
 """Config sync E2E tests: ConfigReload (forge-a34.5) and ConfigExport (forge-og5).
 
-ConfigReload re-reads windows.json overrides into the WindowManager's cached
+ConfigReload re-reads window-rules.json into the WindowManager's cached
 windowProps; ConfigExport writes the current GSettings to portable config files.
 """
 
@@ -8,28 +8,29 @@ import contextlib
 import json
 import os
 
+from framework.constants import FORGE_UUID, Timeout
 from framework.wait import wait_for
+from fuzz.engine import EXT_STATE_ACTIVE, EXT_STATE_INACTIVE
 
-# A wmClass that does not exist in the bundled default windows.json, so its
+# A wmClass that does not exist in the bundled config/windows.json, so its
 # presence in the WM's overrides is unambiguous proof the file was re-read.
 PROBE_CLASS = "ForgeReloadProbe"
 
 
 @contextlib.contextmanager
-def _float_rule_in_windows_json(shell_proxy, wm_class):
-    """Add a class float rule to the user's windows.json; restore the file and
-    reload afterwards so the rule does not leak into later tests."""
+def _windows_json(shell_proxy, edit):
+    """Rewrite the user's window-rules.json with edit(data); restore the file and
+    reload afterwards so the change does not leak into later tests."""
     config_dir = shell_proxy.get_config_dir()
     assert config_dir, "could not resolve Forge config dir from the extension"
-    win_json = os.path.join(config_dir, "config", "windows.json")
+    win_json = os.path.join(config_dir, "config", "window-rules.json")
     original = None
     if os.path.exists(win_json):
         with open(win_json, encoding="utf-8") as f:
             original = f.read()
     try:
         os.makedirs(os.path.dirname(win_json), exist_ok=True)
-        data = json.loads(original) if original else {"overrides": []}
-        data.setdefault("overrides", []).append({"wmClass": wm_class, "mode": "float"})
+        data = edit(json.loads(original) if original else {"overrides": []})
         with open(win_json, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
         yield
@@ -42,13 +43,44 @@ def _float_rule_in_windows_json(shell_proxy, wm_class):
         shell_proxy.invoke_forge_action({"name": "ConfigReload"})
 
 
+def _read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _write(path, content):
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(content)
+
+
+def _set_forge_enabled(shell_proxy, enabled):
+    shell_proxy.fuzz_ext_set_enabled(enabled)
+    state = EXT_STATE_ACTIVE if enabled else EXT_STATE_INACTIVE
+    wait_for(
+        shell_proxy.fuzz_ext_state,
+        predicate=lambda s: s == state,
+        timeout=Timeout.DEFAULT,
+        message=f"Forge did not reach extension state {state}",
+    )
+
+
+def _float_rule_in_windows_json(shell_proxy, wm_class):
+    """Add a class float rule to the user's window-rules.json for the duration."""
+
+    def edit(data):
+        data.setdefault("overrides", []).append({"wmClass": wm_class, "mode": "float"})
+        return data
+
+    return _windows_json(shell_proxy, edit)
+
+
 class TestConfigReload:
     def test_reload_reapplies_windows_json(self, shell_proxy):
-        """ConfigReload should refresh the WM's cached overrides from windows.json.
+        """ConfigReload should refresh the WM's cached overrides from window-rules.json.
 
         configMgr.windowProps re-parses the file on every read, but the WM keeps a
         cached copy (ext.extWm.windowProps) that only refreshes on reload. So we
-        edit the user windows.json, confirm the WM hasn't picked it up yet, trigger
+        edit the user's window-rules.json, confirm the WM hasn't picked it up yet, trigger
         ConfigReload, and confirm it has.
         """
         # Baseline: the probe override is absent from the WM's cached overrides.
@@ -67,12 +99,12 @@ class TestConfigReload:
             classes = wait_for(
                 shell_proxy.get_wm_override_classes,
                 predicate=lambda cs: PROBE_CLASS in cs,
-                message="ConfigReload should re-read windows.json into the WM cache",
+                message="ConfigReload should re-read window-rules.json into the WM cache",
             )
             assert PROBE_CLASS in classes
 
     def test_reload_applies_a_new_rule_to_open_windows(self, shell_proxy, two_windows):
-        """A rule added to windows.json floats the app's open windows on reload,
+        """A rule added to window-rules.json floats the app's open windows on reload,
         not only at the next unrelated render."""
         wm_class = two_windows[0].get("wmClass")
         assert shell_proxy.count_tiled_windows_of_class(wm_class) == 2
@@ -125,3 +157,70 @@ class TestConfigExport:
                 else:
                     with open(path, "w", encoding="utf-8") as f:
                         f.write(content)
+
+    def test_bundled_rules_apply_under_the_users_file(self, shell_proxy):
+        """forge-2rpc: window-rules.json holds only the user's side: their rules apply,
+        every bundled rule applies too, and one listed in disabledDefaults doesn't."""
+        user_side = {
+            "overrides": [{"wmClass": PROBE_CLASS, "mode": "float"}],
+            "disabledDefaults": [{"wmClass": "zoom", "mode": "float"}],
+        }
+        with _windows_json(shell_proxy, lambda _data: user_side):
+            shell_proxy.invoke_forge_action({"name": "ConfigReload"})
+            classes = wait_for(
+                shell_proxy.get_wm_override_classes,
+                predicate=lambda cs: PROBE_CLASS in cs,
+                message="ConfigReload did not apply window-rules.json",
+            )
+            assert "Conky" in classes, "a bundled rule was not applied"
+            assert "zoom" not in classes, "a disabled bundled rule still applies"
+
+    def test_legacy_windows_json_migrates_on_enable(self, shell_proxy):
+        """forge-2rpc: a pre-v2026.12 windows.json (a full copy of the bundled rules
+        of its release) moves to window-rules.json on the next start. Here a v48 copy:
+        a default the user deleted from it stays off, their own rule stays, and the
+        rules bundled since v48 (the Brave tile rule among them) apply."""
+        folder = os.path.join(shell_proxy.get_config_dir(), "config")
+        paths = {n: os.path.join(folder, n) for n in ("window-rules.json", "windows.json")}
+        paths["migrated"] = paths["windows.json"] + ".migrated"
+        saved = {k: _read(p) for k, p in paths.items() if os.path.exists(p)}
+        legacy_table = shell_proxy.eval(
+            "Main.extensionManager.lookup(%s).stateObj.configMgr"
+            ".legacyWindowRulesFile.get_path()" % json.dumps(FORGE_UUID)
+        )
+        releases = json.loads(_read(legacy_table))["releases"]
+        v48 = next(r["rules"] for r in releases if r["release"].startswith("v48"))
+        conky = {"wmClass": "Conky", "mode": "float"}
+        assert conky in v48 and not any(r.get("wmClass") == "Brave-browser" for r in v48)
+        copy = [r for r in v48 if r != conky] + [{"wmClass": PROBE_CLASS, "mode": "float"}]
+        try:
+            if os.path.exists(paths["window-rules.json"]):
+                os.remove(paths["window-rules.json"])
+            os.makedirs(folder, exist_ok=True)
+            _write(paths["windows.json"], json.dumps({"overrides": copy}))
+
+            _set_forge_enabled(shell_proxy, False)
+            _set_forge_enabled(shell_proxy, True)
+
+            classes = wait_for(
+                shell_proxy.get_wm_override_classes,
+                predicate=lambda cs: PROBE_CLASS in cs,
+                message="the user's rule from windows.json was not migrated",
+            )
+            assert "Conky" not in classes, "a default the user deleted came back"
+            assert "Brave-browser" in classes, "a rule bundled since v48 was not applied"
+            migrated = json.loads(_read(paths["window-rules.json"]))
+            assert migrated == {
+                "overrides": [{"wmClass": PROBE_CLASS, "mode": "float"}],
+                "disabledDefaults": [conky],
+            }, migrated
+            assert not os.path.exists(paths["windows.json"])
+            assert os.path.exists(paths["migrated"])
+        finally:
+            for key, path in paths.items():
+                if key in saved:
+                    _write(path, saved[key])
+                elif os.path.exists(path):
+                    os.remove(path)
+            _set_forge_enabled(shell_proxy, False)
+            _set_forge_enabled(shell_proxy, True)

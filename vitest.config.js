@@ -12,7 +12,7 @@ export default defineConfig({
       include: ["lib/**/*.js", "extension.js"],
       exclude: [
         // The prefs window is GTK4/Adw widget code; only its pure helpers run here.
-        "lib/prefs/!(floating-overrides|keyboard-accel).js",
+        "lib/prefs/!(keyboard-accel).js",
         "**/*.test.js",
         "**/mocks/**",
       ],

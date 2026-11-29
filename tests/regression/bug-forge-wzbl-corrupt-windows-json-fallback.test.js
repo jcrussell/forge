@@ -71,12 +71,12 @@ describe("forge-wzbl: corrupt windows.json falls back to the bundled defaults", 
     expect(configMgr.windowProps).toEqual(BUNDLED);
   });
 
-  it("prefers a valid user file over the bundled default", () => {
+  it("layers a valid user file over the bundled rules (forge-2rpc)", () => {
     configMgr = createConfigManager({ userFileExists: true, userContents: USER });
 
-    expect(configMgr.windowProps).toEqual(USER);
-    // Short-circuits: the bundled file is never read.
-    expect(configMgr._loadJsonConfig).toHaveBeenCalledTimes(1);
+    expect(configMgr.windowProps).toEqual({
+      overrides: [...USER.overrides, ...BUNDLED.overrides],
+    });
   });
 
   it("reads the bundled default when no user file exists yet", () => {

@@ -2,13 +2,13 @@ import { vi } from "vitest";
 import { File } from "../gnome/Gio.js";
 
 /**
- * An in-memory stylesheet file: query_exists/load_contents read the current content,
+ * An in-memory file: query_exists/load_contents read the current content,
  * replace_contents stores it. `css` undefined means the file does not exist yet.
  * `file.content()` returns what is on "disk".
  * @param {string} path
  * @param {string} [css]
  */
-export function cssFile(path, css) {
+export function memoryFile(path, css) {
   const file = new File(path);
   let content = css;
   file.query_exists = vi.fn(() => content !== undefined);
@@ -33,8 +33,8 @@ export function cssFile(path, css) {
  */
 export function themeConfig({ bundled = "", overrides, legacy } = {}) {
   return {
-    defaultStylesheetFile: cssFile("/ext/stylesheet.css", bundled),
-    overridesFile: cssFile("/conf/forge/stylesheet/forge/overrides.css", overrides),
-    legacyStylesheetFile: cssFile("/conf/forge/stylesheet/forge/stylesheet.css", legacy),
+    defaultStylesheetFile: memoryFile("/ext/stylesheet.css", bundled),
+    overridesFile: memoryFile("/conf/forge/stylesheet/forge/overrides.css", overrides),
+    legacyStylesheetFile: memoryFile("/conf/forge/stylesheet/forge/stylesheet.css", legacy),
   };
 }

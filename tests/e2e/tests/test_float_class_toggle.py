@@ -10,7 +10,7 @@ windowDestroy could never clear. These tests guard the symmetric toggle
 scoped to exactly the toggled class.
 
 Two scoping rules matter here:
-  * windows.json ships ~40 default overrides (Calculator, Conky, ...), several
+  * config/windows.json ships ~40 default overrides (Calculator, Conky, ...), several
     class-wide float, so EVERY override assertion is scoped to the editor's
     wm_class via _editor_class_float() — never the total count.
   * A leaked class-wide override (wmId undefined) is never removed by

@@ -4,8 +4,7 @@ import { File } from "../../mocks/gnome/Gio.js";
 
 // Sample window config for testing
 const sampleWindowConfig = {
-  float: [{ wmClass: "Firefox", title: "Picture-in-Picture" }],
-  tile: [],
+  overrides: [{ wmClass: "Firefox", wmTitle: "Picture-in-Picture", mode: "float" }],
 };
 
 // Create a mock directory object
@@ -101,85 +100,11 @@ describe("ConfigManager", () => {
 
   describe("windowConfigFile", () => {
     it("should attempt to load custom window config", () => {
-      // The default mock reports the custom file exists, so loadFile returns it.
+      // The default mock reports the custom file exists, so it is returned.
       const file = configManager.windowConfigFile;
       expect(file).not.toBeNull();
-      expect(file.get_path()).toContain("windows.json");
+      expect(file.get_path()).toContain("window-rules.json");
       expect(file.get_path()).toContain("config");
-    });
-  });
-
-  describe("loadFile", () => {
-    it("should return existing custom file", () => {
-      const customPath = "/custom/path";
-      const fileName = "test.json";
-      const defaultFile = createMockFile("/default/test.json");
-
-      const result = configManager.loadFile(customPath, fileName, defaultFile);
-      // Mock File.query_exists returns true by default
-      expect(result).not.toBeNull();
-    });
-
-    it("should return null when custom file does not exist and dir creation fails", () => {
-      // Create a scenario where the custom file doesn't exist
-      const originalNewForPath = File.new_for_path;
-
-      let callCount = 0;
-      vi.spyOn(File, "new_for_path").mockImplementation((path) => {
-        callCount++;
-        const file = new File(path);
-        // First call is for the custom file - make it not exist
-        if (callCount === 1) {
-          file.query_exists = vi.fn(() => false);
-        }
-        // Second call is for the directory - make it not exist but fail to create
-        if (callCount === 2) {
-          file.query_exists = vi.fn(() => false);
-          file.make_directory_with_parents = vi.fn(() => false);
-        }
-        return file;
-      });
-
-      const result = configManager.loadFile("/custom", "file.json", null);
-      expect(result).toBeNull();
-
-      vi.restoreAllMocks();
-    });
-
-    it("should create directory and file when neither exists", () => {
-      let callCount = 0;
-      const mockStream = {
-        write_all: vi.fn(() => [true, 0]),
-        close: vi.fn(() => true),
-      };
-
-      vi.spyOn(File, "new_for_path").mockImplementation((path) => {
-        callCount++;
-        const file = new File(path);
-
-        if (callCount === 1) {
-          // Custom file - doesn't exist
-          file.query_exists = vi.fn(() => false);
-          file.create = vi.fn(() => mockStream);
-        }
-        if (callCount === 2) {
-          // Directory - doesn't exist but can be created
-          file.query_exists = vi.fn(() => false);
-          file.make_directory_with_parents = vi.fn(() => true);
-        }
-        return file;
-      });
-
-      const defaultFile = createMockFile("/default/file.json", {
-        contents: '{"test": true}',
-      });
-
-      configManager.loadFile("/custom", "file.json", defaultFile);
-
-      expect(mockStream.write_all).toHaveBeenCalled();
-      expect(mockStream.close).toHaveBeenCalled();
-
-      vi.restoreAllMocks();
     });
   });
 
@@ -336,6 +261,17 @@ describe("ConfigManager", () => {
   });
 
   describe("windowProps setter", () => {
+    // The setter stores the difference from the bundled rules, and refuses to save
+    // without them; give it one bundled rule that each test's list includes.
+    const bundledRule = { wmClass: "Conky", mode: "float" };
+    const withBundled = (props) => ({ overrides: [...props.overrides, bundledRule] });
+    beforeEach(() => {
+      Object.defineProperty(configManager, "bundledWindowRules", {
+        get: () => [bundledRule],
+        configurable: true,
+      });
+    });
+
     it("should write JSON to config file", () => {
       const mockFile = createMockFile("/config/windows.json");
       mockFile.get_parent = vi.fn(() => ({
@@ -347,7 +283,7 @@ describe("ConfigManager", () => {
         configurable: true,
       });
 
-      configManager.windowProps = sampleWindowConfig;
+      configManager.windowProps = withBundled(sampleWindowConfig);
 
       expect(mockFile.replace_contents).toHaveBeenCalled();
       // replace_contents receives UTF-8 bytes (TextEncoder), matching how the read path decodes.
@@ -366,16 +302,28 @@ describe("ConfigManager", () => {
         configurable: true,
       });
 
-      configManager.windowProps = { test: true };
+      configManager.windowProps = withBundled(sampleWindowConfig);
 
       const writtenContents = new TextDecoder().decode(mockFile.replace_contents.mock.calls[0][0]);
       expect(writtenContents).toContain("    "); // 4-space indent
     });
 
+    it("refuses props without an overrides list, which would turn every default off", () => {
+      const mockFile = createMockFile("/config/windows.json");
+      Object.defineProperty(configManager, "windowConfigPath", {
+        get: () => mockFile,
+        configurable: true,
+      });
+
+      configManager.windowProps = { test: true };
+
+      expect(mockFile.replace_contents).not.toHaveBeenCalled();
+    });
+
     it("forge-3sv2: writes to the user config path, never the read-only default", () => {
-      // On a fresh install windowConfigFile is null (loadFile created the file but
-      // returned null). The setter must still write to the user config path, not
-      // fall back to the read-only bundled defaultWindowConfigFile.
+      // On a fresh install windowConfigFile is null (the user has no file yet).
+      // The setter must still write to the user config path, not fall back to
+      // the read-only bundled defaultWindowConfigFile.
       const userFile = createMockFile("/config/windows.json");
       userFile.get_parent = vi.fn(() => ({ get_path: () => "/config" }));
       const mockDefaultFile = createMockFile("/default/windows.json");
@@ -394,7 +342,7 @@ describe("ConfigManager", () => {
         configurable: true,
       });
 
-      configManager.windowProps = sampleWindowConfig;
+      configManager.windowProps = withBundled(sampleWindowConfig);
 
       expect(userFile.replace_contents).toHaveBeenCalled();
       expect(mockDefaultFile.replace_contents).not.toHaveBeenCalled();

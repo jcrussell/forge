@@ -89,8 +89,8 @@ describe("Bug #515: windowProps is always overrides-safe", () => {
 /**
  * Bug forge-3sv2: windowProps setter loses the first override on a fresh install.
  *
- * On a fresh profile the windowConfigFile getter delegates to loadFile(), which
- * creates ~/.config/forge/config/windows.json but returns null. The old setter
+ * On a fresh profile the old windowConfigFile getter seeded
+ * ~/.config/forge/config/windows.json but returned null. The old setter
  * then fell back to defaultWindowConfigFile — the read-only bundled install file —
  * so _saveJsonConfig's replace_contents threw, was swallowed, and the user's first
  * override was silently lost. The setter must always write to the user config path
@@ -104,8 +104,8 @@ describe("forge-3sv2: windowProps setter persists the first override on a fresh 
   });
 
   it("writes to the user config path, not the read-only bundled default", () => {
-    // Fresh install: loadFile() created the user file but returned null, so the
-    // getter yields null — the exact condition that triggered the fallback.
+    // Fresh install: the user has no file yet, so the getter yields null — the
+    // exact condition that triggered the fallback.
     Object.defineProperty(configManager, "windowConfigFile", {
       get: () => null,
       configurable: true,
@@ -113,6 +113,13 @@ describe("forge-3sv2: windowProps setter persists the first override on a fresh 
     // The bundled default lives in the read-only extension install dir.
     const readOnlyDefault = new File("/test/extension/path/config/windows.json");
     readOnlyDefault._writable = false;
+    readOnlyDefault.load_contents = () => [
+      true,
+      new TextEncoder().encode(
+        JSON.stringify({ overrides: [{ wmClass: "Conky", mode: "float" }] })
+      ),
+      null,
+    ];
     Object.defineProperty(configManager, "defaultWindowConfigFile", {
       get: () => readOnlyDefault,
       configurable: true,
@@ -127,10 +134,11 @@ describe("forge-3sv2: windowProps setter persists the first override on a fresh 
     };
 
     configManager.windowProps = { overrides: [{ wmClass: "Anki", mode: "float" }] };
+    // (Conky, the bundled rule, is missing from that list, so it is turned off.)
 
     // The override must land on the writable user path, never the read-only default.
     expect(savedFile).not.toBeNull();
-    expect(savedFile.get_path()).toBe("/home/test/.config/forge/config/windows.json");
+    expect(savedFile.get_path()).toBe("/home/test/.config/forge/config/window-rules.json");
     expect(savedFile.get_path()).not.toBe(readOnlyDefault.get_path());
     expect(savedFile._writable).toBe(true);
   });

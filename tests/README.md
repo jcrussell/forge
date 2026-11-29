@@ -33,8 +33,7 @@ never runs there.
 
 `vitest.config.js` sets the coverage floors (raise them, never lower them). It
 measures `lib/` and `extension.js` and excludes only the GTK4 prefs window
-(`prefs.js` and `lib/prefs/`, apart from the pure helpers `floating-overrides.js`
-and `keyboard-accel.js`). Besides the global floor, `extension.js`, the
-cheatsheet, the quick-settings indicator and the extension's theme manager each
-have their own floor, so a lost test there fails even when the global number
-barely moves.
+(`prefs.js` and `lib/prefs/`, apart from the pure helper `keyboard-accel.js`).
+Besides the global floor, `extension.js`, the cheatsheet, the quick-settings
+indicator and the extension's theme manager each have their own floor, so a lost
+test there fails even when the global number barely moves.

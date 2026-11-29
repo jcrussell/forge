@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hasOverride, removeOverride } from "../../lib/prefs/floating-overrides.js";
+import { hasOverride, removeOverride } from "../../lib/shared/window-overrides.js";
 
 /**
  * Bug forge-eryk (audit-2026-07b): FloatingPage.onAddHandler pushed the new rule

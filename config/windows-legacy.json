@@ -1,0 +1,299 @@
+{
+  "$comment": "The full config/windows.json of each release before v2026.12, oldest first. A pre-v2026.12 windows.json held a copy of one of these, edited by the user; migration finds which one fits best. Frozen: don't add to it.",
+  "releases": [
+    {
+      "release": "v42-51 to v43-67",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "Com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "Com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "gnome-calculator", "mode": "float" },
+        { "wmClass": "Gnome-terminal", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" }
+      ]
+    },
+    {
+      "release": "v44-68 to v44-70",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "Com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "Com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "gnome-calculator", "mode": "float" },
+        { "wmClass": "Gnome-terminal", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" },
+        { "wmClass": "Spotify", "mode": "float" }
+      ]
+    },
+    {
+      "release": "v44-71",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "Com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "Com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "org.gnome.Calculator", "mode": "float" },
+        { "wmClass": "gnome-terminal-server", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "gnome-terminal-preferences", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" },
+        { "wmClass": "Spotify", "mode": "float" }
+      ]
+    },
+    {
+      "release": "v44-72 to v44-77",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "Com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "Com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "org.gnome.Calculator", "mode": "float" },
+        { "wmClass": "gnome-terminal-server", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "gnome-terminal-preferences", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" }
+      ]
+    },
+    {
+      "release": "v45-78 to v47-84",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "Com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "Com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "org.gnome.Calculator", "mode": "float" },
+        { "wmClass": "gnome-terminal-server", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "gnome-terminal-preferences", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "About Mozilla Firefox", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "!Mozilla Firefox", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "About Mozilla Firefox",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "!Mozilla Firefox",
+          "mode": "float"
+        },
+        { "wmClass": "thunderbird", "wmTitle": "About Mozilla Thunderbird", "mode": "float" },
+        { "wmClass": "thunderbird", "wmTitle": "!Mozilla Thunderbird", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "About Mozilla Thunderbird",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "!Mozilla Thunderbird",
+          "mode": "float"
+        }
+      ]
+    },
+    {
+      "release": "v48-85 to v48-88",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "Com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "Com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "org.gnome.Calculator", "mode": "float" },
+        { "wmClass": "gnome-terminal-server", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "gnome-terminal-preferences", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "About Mozilla Firefox", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "!Mozilla Firefox", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "About Mozilla Firefox",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "!Mozilla Firefox",
+          "mode": "float"
+        },
+        { "wmClass": "thunderbird", "wmTitle": "About Mozilla Thunderbird", "mode": "float" },
+        { "wmClass": "thunderbird", "wmTitle": "!Mozilla Thunderbird", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "About Mozilla Thunderbird",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "!Mozilla Thunderbird",
+          "mode": "float"
+        },
+        { "wmClass": "evolution-alarm-notify", "mode": "float" },
+        { "wmClass": "variety", "mode": "float" },
+        { "wmClass": "update-manager", "mode": "float" }
+      ]
+    },
+    {
+      "release": "v49-89",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "org.gnome.Calculator", "mode": "float" },
+        { "wmClass": "gnome-terminal-server", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "gnome-terminal-preferences", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "About Mozilla Firefox", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "!Mozilla Firefox", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "About Mozilla Firefox",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "!Mozilla Firefox",
+          "mode": "float"
+        },
+        { "wmClass": "thunderbird", "wmTitle": "About Mozilla Thunderbird", "mode": "float" },
+        { "wmClass": "thunderbird", "wmTitle": "!Mozilla Thunderbird", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "About Mozilla Thunderbird",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "!Mozilla Thunderbird",
+          "mode": "float"
+        },
+        { "wmClass": "evolution-alarm-notify", "mode": "float" },
+        { "wmClass": "variety", "mode": "float" },
+        { "wmClass": "update-manager", "mode": "float" }
+      ]
+    },
+    {
+      "release": "v49-90-beta.1 to v2026.11.0",
+      "rules": [
+        { "wmClass": "org.gnome.Shell.Extensions", "wmTitle": "Forge Settings", "mode": "float" },
+        { "wmClass": "jetbrains-toolbox", "mode": "float" },
+        { "wmClass": "jetbrains-goland", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-webstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-phpstorm", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-datagrip", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-rubymine", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "jetbrains-idea", "wmTitle": "splash", "mode": "float" },
+        { "wmClass": "com.github.amezin.ddterm", "mode": "float" },
+        { "wmClass": "com.github.donadigo.eddy", "mode": "float" },
+        { "wmClass": "Conky", "mode": "float" },
+        { "wmClass": "Gnome-initial-setup", "mode": "float" },
+        { "wmClass": "org.gnome.Calculator", "mode": "float" },
+        { "wmClass": "gnome-terminal-server", "wmTitle": "Preferences – General", "mode": "float" },
+        { "wmClass": "gnome-terminal-preferences", "mode": "float" },
+        { "wmClass": "Guake", "mode": "float" },
+        { "wmClass": "zoom", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "About Mozilla Firefox", "mode": "float" },
+        { "wmClass": "firefox", "wmTitle": "!Mozilla Firefox", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "About Mozilla Firefox",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.firefox.desktop",
+          "wmTitle": "!Mozilla Firefox",
+          "mode": "float"
+        },
+        { "wmClass": "thunderbird", "wmTitle": "About Mozilla Thunderbird", "mode": "float" },
+        { "wmClass": "thunderbird", "wmTitle": "!Mozilla Thunderbird", "mode": "float" },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "About Mozilla Thunderbird",
+          "mode": "float"
+        },
+        {
+          "wmClass": "org.mozilla.Thunderbird.desktop",
+          "wmTitle": "!Mozilla Thunderbird",
+          "mode": "float"
+        },
+        { "wmClass": "evolution-alarm-notify", "mode": "float" },
+        { "wmClass": "variety", "mode": "float" },
+        { "wmClass": "update-manager", "mode": "float" },
+        { "wmClass": "Anki", "mode": "tile" },
+        { "wmClass": "anki", "mode": "tile" },
+        { "wmClass": "evolution", "mode": "tile" },
+        { "wmClass": "org.gnome.Evolution", "mode": "tile" },
+        { "wmClass": "Steam,steam,steamwebhelper", "mode": "float" },
+        { "wmClass": "Blender,blender", "mode": "float" },
+        { "wmClass": "Google-chrome", "mode": "tile" },
+        { "wmClass": "google-chrome", "mode": "tile" },
+        { "wmClass": "chromium", "mode": "tile" },
+        { "wmClass": "Chromium-browser", "mode": "tile" },
+        { "wmClass": "Brave-browser", "mode": "tile" },
+        { "wmClass": "brave-browser", "mode": "tile" },
+        { "wmTitle": "Picture-in-Picture", "mode": "float" }
+      ]
+    }
+  ]
+}
