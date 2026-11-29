@@ -119,6 +119,43 @@ class TestConfigReload:
             assert tiled == 0
 
 
+class TestOverridesSymlink:
+    def test_css_change_writes_through_a_symlinked_overrides_css(self, shell_proxy):
+        """An overrides.css linked from a dotfiles repo stays a link when the theme
+        manager saves a change: the change lands in the repo's file."""
+        theme = "Main.extensionManager.lookup(%s).stateObj.theme" % json.dumps(FORGE_UUID)
+        link = shell_proxy.eval(f"{theme}.configMgr.overridesFile.get_path()")
+        config_dir = shell_proxy.get_config_dir()
+        repo = os.path.join(os.path.dirname(config_dir), "forge-dotfiles-probe")
+        target = os.path.join(repo, "overrides.css")
+        saved = _read(link) if os.path.exists(link) else None
+        edit = '"%s", "border-width", "%s"'
+        try:
+            os.makedirs(repo, exist_ok=True)
+            _write(target, saved or "")
+            if os.path.lexists(link):
+                os.remove(link)
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            os.symlink(target, link)
+
+            assert shell_proxy.eval(
+                f"{theme}.setCssProperty({edit % ('.window-tiled-border', '7px')})"
+            )
+
+            assert os.path.islink(link), "the save replaced the symlink with a regular file"
+            assert "border-width: 7px" in _read(target)
+        finally:
+            shell_proxy.eval(f'{theme}.removeCssOverride(".window-tiled-border", "border-width")')
+            if os.path.lexists(link):
+                os.remove(link)
+            if saved is not None:
+                _write(link, saved)
+            if os.path.exists(target):
+                os.remove(target)
+            if os.path.isdir(repo):
+                os.rmdir(repo)
+
+
 class TestConfigExport:
     def test_export_writes_portable_config(self, shell_proxy, restore_settings):
         """ConfigExport should write settings.json + keybindings.json and flip sync on.
@@ -206,6 +243,39 @@ class TestConfigExport:
                 else:
                     with open(path, "w", encoding="utf-8") as f:
                         f.write(content)
+
+    def test_export_writes_through_a_symlinked_file(self, shell_proxy, restore_settings):
+        """A settings.json linked from a dotfiles repo stays a link when Forge writes
+        it: the export lands in the repo's file."""
+        config_dir = shell_proxy.get_config_dir()
+        assert config_dir, "could not resolve Forge config dir from the extension"
+        link = os.path.join(config_dir, "config", "settings.json")
+        repo = os.path.join(os.path.dirname(config_dir), "forge-dotfiles-probe")
+        target = os.path.join(repo, "settings.json")
+        saved = _read(link) if os.path.exists(link) else None
+        restore_settings.set("config-file-sync-enabled", False)
+        restore_settings.set("focus-border-radius", 20)
+        try:
+            os.makedirs(repo, exist_ok=True)
+            _write(target, "{}")
+            if os.path.lexists(link):
+                os.remove(link)
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            os.symlink(target, link)
+
+            shell_proxy.invoke_forge_action({"name": "ConfigExport"})
+
+            assert os.path.islink(link), "export replaced the symlink with a regular file"
+            assert json.loads(_read(target))["appearance"]["focus-border-radius"] == 20
+        finally:
+            if os.path.lexists(link):
+                os.remove(link)
+            if saved is not None:
+                _write(link, saved)
+            if os.path.exists(target):
+                os.remove(target)
+            if os.path.isdir(repo):
+                os.rmdir(repo)
 
     def test_bundled_rules_apply_under_the_users_file(self, shell_proxy):
         """forge-2rpc: window-rules.json holds only the user's side: their rules apply,
