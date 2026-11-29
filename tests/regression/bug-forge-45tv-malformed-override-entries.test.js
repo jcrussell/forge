@@ -41,8 +41,9 @@ describe("forge-45tv: malformed windows.json override entries are dropped", () =
     ctx.cleanup();
   });
 
-  it("keeps only the well-formed entries and the other top-level keys", () => {
-    expect(configManager.windowProps).toEqual({ overrides: [good], extra: 1 });
+  it("keeps only the well-formed entries", () => {
+    expect(configManager.windowProps.overrides).toContainEqual(good);
+    expect(configManager.windowProps.overrides.every((o) => o && typeof o === "object")).toBe(true);
   });
 
   it("isFloatingExempt matches on the sanitised rules without throwing", () => {

@@ -2,14 +2,16 @@
 
 Rules float a window that would tile (dialogs, launchers, games) or force-tile one
 that would float. Forge ships [default rules](../../config/windows.json) for common
-apps.
+apps. They always apply, and update with Forge, unless you turn one off.
+`~/.config/forge/config/window-rules.json` holds only your side: your own rules, and
+the default rules you turned off. Delete it to go back to the defaults.
 
 ## Adding a rule
 
 - **Preferences → Windows → Add Floating Window:** a class, optionally a title.
 - **`Super+c` / `Super+Shift+c`:** float or tile the focused window, or its app from
   now on; the toggle writes the rule. `Super+c`'s rule lasts until the window closes.
-- **The file** `~/.config/forge/config/windows.json`, then [reload](config.md):
+- **The file** `~/.config/forge/config/window-rules.json`, then [reload](config.md):
 
 ```json
 {
@@ -29,8 +31,26 @@ apps.
 | `wmId` | Written by the per-window toggle for the current session. Don't set it. |
 
 A rule needs `wmClass` or `wmTitle`. Forge ignores a malformed rule; if the whole
-file is invalid it uses the default rules, and saves your file as `windows.json.bak`
-before it next writes one.
+file is invalid it uses the default rules, and saves your file as
+`window-rules.json.bak` before it next writes one.
+
+## Turning a default rule off
+
+Remove it in Preferences → Windows, or let `Super+Shift+c` remove it. Forge records it
+under `disabledDefaults` in your file, in the same shape as a rule. Reset in
+Preferences → Windows clears your rules and turns every default back on.
+
+## From windows.json
+
+Before v2026.12 your rules lived in `~/.config/forge/config/windows.json`, a full copy
+of the default rules of the release that created it, with your edits. On the first
+start of a newer Forge it moves to `window-rules.json`. Forge works out which
+release the copy came from (the one it matches best), so your own rules stay, a
+default you had deleted stays off, and the defaults added since that release apply.
+The old file is renamed `windows.json.migrated`, or `windows.json.bak` if Forge
+couldn't read it; copy any rules you want from it into `window-rules.json`. Going
+back to an older Forge starts it from that version's defaults; your rules are in the
+`.migrated` file.
 
 ## Precedence
 

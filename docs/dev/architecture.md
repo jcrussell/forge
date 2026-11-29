@@ -65,7 +65,7 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 | `monitor.js` `MonitorManager` | Monitor-per-workspace nodes; split orientation per monitor geometry. |
 | `cheatsheet.js` `Cheatsheet` | In-shell keybinding overlay (`Super+Shift+/`). |
 | `indicator.js` | Quick-settings panel toggle. |
-| `lib/shared/settings.js` `ConfigManager` | GSettings + JSON config (`windows.json` overrides). |
+| `lib/shared/settings.js` `ConfigManager` | GSettings + JSON config (`window-rules.json`, layered over `config/windows.json`). |
 | `lib/shared/config-sync.js` `ConfigSync` | Mirrors GSettings ⇄ `settings.json`/`keybindings.json`. |
 | `lib/shared/theme.js` + `lib/css/` | Stylesheet parsing/customization (see rendering.md). |
 
@@ -108,7 +108,43 @@ Two layers, reconciled by `ConfigManager` + `ConfigSync`:
 
 - **GSettings** (`org.gnome.shell.extensions.forge` and `.keybindings`): the runtime
   source of truth.
-- **`windows.json`**: window rules, owned by `ConfigManager` (`lib/shared/settings.js`).
+- **`window-rules.json`**: the user's window rules and the defaults they turned off,
+  layered over the bundled `config/windows.json` by `ConfigManager`
+  (`lib/shared/settings.js`): `windowProps` is the merged list, and its setter stores
+  the difference. It migrates the pre-v2026.12 `windows.json` once, using
+  `config/windows-legacy.json` to tell deleted defaults from ones added since.
 - **`settings.json` / `keybindings.json`**: a portable mirror of GSettings, owned by
   `ConfigSync` (`config-sync.js`; its `SETTINGS_KEYS` and `KEYBINDING_KEYS` say what
   syncs). User-facing behavior: [config.md](../user/config.md).
+- **`overrides.css`**: the user's changes to the bundled `stylesheet.css`, owned by the
+  theme manager ([rendering.md](rendering.md#css--theme-engine)).
+
+### Defaults and user changes
+
+Every source keeps Forge's defaults and the user's changes apart, the way dconf keeps
+schema defaults apart from user values, so a release that changes a default reaches
+every user who didn't change it:
+
+1. **Defaults ship with the extension and are never copied into the profile.** The
+   bundled file (or the schema) is read in place on every start.
+2. **The user's file holds only their changes**, and is absent until there is one.
+   What applies is the defaults with the user's changes on top.
+3. **Writes store differences.** Setting something back to its default removes the
+   user's entry, and Reset removes entries rather than writing defaults back.
+   Turning a default off is a change too, so it is stored (as a disabled default).
+4. **A layout change uses a new file and migrates once**, wherever the file is first
+   read (shell and prefs), before anything can write. Keep what differs from the
+   current defaults, and move the old file aside as `<name>.migrated` so deleting the
+   new file means "back to defaults". The new file existing marks the migration done.
+   A default missing from the old copy may be one the user removed or one added after
+   the copy was made: tell them apart by the release the copy came from, the one
+   whose shipped defaults it matches best (`config/windows-legacy.json` keeps each
+   release's), so a removal stays removed and a newer default applies. An older Forge
+   still running after an in-place update re-creates the old file from its defaults
+   for the rest of that session.
+5. **Never overwrite what couldn't be read.** An unreadable or malformed user file
+   falls back to the defaults and is refused for writing (or backed up first).
+6. **Keep a removed key or path readable for one release**, for an older Forge still
+   running in the session after an in-place update.
+7. **Test it on a real shell**: that a user's change applies over the defaults, and
+   that a migrated profile keeps its changes and gets the new defaults.

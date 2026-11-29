@@ -2,7 +2,7 @@
 
 Forge can mirror its settings to `settings.json` and its keybindings to
 `keybindings.json` in `~/.config/forge/config/`, next to the
-[window rules](rules.md) in `windows.json`. The files are plain JSON, so they diff
+[window rules](rules.md) in `window-rules.json`. The files are plain JSON, so they diff
 cleanly in a dotfiles repo. GSettings stays the live source; the files are an
 import/export layer.
 
