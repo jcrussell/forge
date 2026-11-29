@@ -311,7 +311,7 @@ msgstr ""
 #: lib/prefs/appearance.js
 msgid ""
 "Colors and border sizes cannot be saved until the errors in ~/.config/forge/"
-"stylesheet/forge/stylesheet.css are fixed. Delete that file to start again "
+"stylesheet/forge/overrides.css are fixed. Delete that file to start again "
 "from the default stylesheet."
 msgstr ""
 

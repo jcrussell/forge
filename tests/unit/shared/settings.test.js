@@ -78,12 +78,11 @@ describe("ConfigManager", () => {
     });
   });
 
-  describe("stylesheetFile", () => {
-    it("should attempt to load custom stylesheet", () => {
-      // The default mock reports the custom file exists, so loadFile returns it.
-      const file = configManager.stylesheetFile;
-      expect(file).not.toBeNull();
-      expect(file.get_path()).toContain("stylesheet.css");
+  describe("stylesheet files", () => {
+    it("puts overrides.css and the legacy copy in the profile stylesheet dir", () => {
+      const dir = `${configManager.confDir}/stylesheet/forge`;
+      expect(configManager.overridesFile.get_path()).toBe(`${dir}/overrides.css`);
+      expect(configManager.legacyStylesheetFile.get_path()).toBe(`${dir}/stylesheet.css`);
     });
   });
 

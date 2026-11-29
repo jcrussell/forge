@@ -128,9 +128,21 @@ keeps its tree node, it is not detached.
 
 ## CSS / theme engine
 
-`ThemeManagerBase` (`lib/shared/theme.js`) parses the stylesheet with the bundled
-CSS parser in `lib/css/` and exposes `getCssProperty`/`setCssProperty`.
-`updateDecorationLayout()` / `updateBorderLayout()` apply its style classes to the
-actors. On `enable()`, `patchCss()` replaces the user's stylesheet when the bundled
-one's version tag is newer (keeping a `.bak`); Preferences bumps `css-updated` to
-reload it. User view: [theming.md](../user/theming.md).
+`ThemeManagerBase` (`lib/shared/theme.js`) parses the bundled `stylesheet.css` and
+the user's `overrides.css` with the CSS parser in `lib/css/`. `getCssProperty` returns
+the override, else the bundled value. `setCssProperty` writes only a difference from
+the bundled value, and `removeCssOverride` (the Reset buttons) drops it, so a change
+to the bundled CSS reaches every user without a version bump. The constructor first
+migrates the pre-overrides full copy (`migrateLegacyStylesheet`) and renames it
+`stylesheet.css.migrated`. Preferences bumps
+`css-updated` after a write and the shell reloads St.
+`updateDecorationLayout()` / `updateBorderLayout()` apply the style classes to the
+actors. User view: [theming.md](../user/theming.md).
+
+St gives the stylesheet loaded **first** priority at equal specificity:
+`st_theme_load_stylesheet` prepends to its list and a node reads its properties from
+the last match back. So `ExtensionThemeManager.reloadStylesheet()` unloads the
+bundled file GNOME auto-loaded before `enable()`, then loads `overrides.css` and the
+bundled file in that order, each in its own try. Because the overrides win any tie,
+a bundled modifier rule that must beat its base class (`.window-split-border.window-split-horizontal`,
+`.window-tabbed-border.window-tabbed-bg`) names the base class too.

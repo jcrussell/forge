@@ -78,7 +78,7 @@ export default class ForgeExtension extends Extension {
     }
 
     // forge-tus6: everything below can throw (config import does GSettings writes,
-    // the managers build actors, patchCss touches the filesystem). GNOME Shell's
+    // the managers build actors, the theme manager touches the filesystem). GNOME Shell's
     // _callExtensionEnable catches a throw from enable(), marks the extension ERROR
     // and does NOT call disable() — so without this the overrides applied above stay
     // written to the user's dconf, surviving even an uninstall: native maximize/
@@ -118,7 +118,6 @@ export default class ForgeExtension extends Extension {
       this._onSessionModeChanged(Main.sessionMode);
       Main.sessionMode.connectObject("updated", this._onSessionModeChanged.bind(this), this);
 
-      this.theme.patchCss();
       this.theme.reloadStylesheet();
       this.extWm.enable();
     } catch (e) {
