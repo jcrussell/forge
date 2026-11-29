@@ -29,12 +29,11 @@ export function memoryFile(path, css) {
 
 /**
  * A ThemeManagerBase configMgr over in-memory files.
- * @param {{ bundled?: string, overrides?: string, legacy?: string }} css
+ * @param {{ bundled?: string, overrides?: string }} css
  */
-export function themeConfig({ bundled = "", overrides, legacy } = {}) {
+export function themeConfig({ bundled = "", overrides } = {}) {
   return {
     defaultStylesheetFile: memoryFile("/ext/stylesheet.css", bundled),
-    overridesFile: memoryFile("/conf/forge/stylesheet/forge/overrides.css", overrides),
-    legacyStylesheetFile: memoryFile("/conf/forge/stylesheet/forge/stylesheet.css", legacy),
+    overridesFile: memoryFile("/conf/forge/overrides.css", overrides),
   };
 }

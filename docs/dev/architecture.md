@@ -65,7 +65,7 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 | `monitor.js` `MonitorManager` | Monitor-per-workspace nodes; split orientation per monitor geometry. |
 | `cheatsheet.js` `Cheatsheet` | In-shell keybinding overlay (`Super+Shift+/`). |
 | `indicator.js` | Quick-settings panel toggle. |
-| `lib/shared/settings.js` `ConfigManager` | GSettings + JSON config (`window-rules.json`, layered over `config/windows.json`). |
+| `lib/shared/settings.js` `ConfigManager` | GSettings + JSON config (`rules.json`, layered over the bundled `config/windows.json`). |
 | `lib/shared/config-sync.js` `ConfigSync` | Mirrors GSettings ⇄ `settings.json`/`keybindings.json`. |
 | `lib/shared/theme.js` + `lib/css/` | Stylesheet parsing/customization (see rendering.md). |
 
@@ -104,15 +104,18 @@ enforce this.
 
 ## Configuration sources
 
-Two layers, reconciled by `ConfigManager` + `ConfigSync`:
+Two layers, reconciled by `ConfigManager` + `ConfigSync`. The user's files all sit
+directly in `~/.config/forge/`, so a dotfiles repo can track or link one directory;
+writes go through a symlink rather than replacing it.
 
 - **GSettings** (`org.gnome.shell.extensions.forge` and `.keybindings`): the runtime
   source of truth.
-- **`window-rules.json`**: the user's window rules and the defaults they turned off,
+- **`rules.json`**: the user's window rules and the defaults they turned off,
   layered over the bundled `config/windows.json` by `ConfigManager`
   (`lib/shared/settings.js`): `windowProps` is the merged list, and its setter stores
-  the difference. It migrates the pre-v2026.12 `windows.json` once, using
-  `config/windows-legacy.json` to tell deleted defaults from ones added since.
+  the difference. Its migration turns the user's pre-v2026.12
+  `~/.config/forge/config/windows.json` into it, using `config/windows-legacy.json` to tell deleted defaults from ones
+  added since.
 - **`settings.json` / `keybindings.json`**: a portable mirror of GSettings, owned by
   `ConfigSync` (`config-sync.js`; its `SETTINGS_KEYS` and `KEYBINDING_KEYS` say what
   syncs). User-facing behavior: [config.md](../user/config.md).
@@ -132,10 +135,19 @@ every user who didn't change it:
 3. **Writes store differences.** Setting something back to its default removes the
    user's entry, and Reset removes entries rather than writing defaults back.
    Turning a default off is a change too, so it is stored (as a disabled default).
-4. **A layout change uses a new file and migrates once**, wherever the file is first
-   read (shell and prefs), before anything can write. Keep what differs from the
-   current defaults, and move the old file aside as `<name>.migrated` so deleting the
-   new file means "back to defaults". The new file existing marks the migration done.
+4. **A layout change is a migration step**, appended to `STEPS` in
+   `lib/shared/migrate.js`. `migrateConfig()` runs at the start of `enable()` and
+   when Preferences opens, before anything reads a config file, so the rest of the
+   code knows only the current paths. The `config-version` key records the steps
+   done on this machine. A step that is safe to repeat is marked `everyStart` and
+   runs on every start, so old-layout files that arrive later (a dotfiles checkout,
+   a downgrade) still migrate; others run once. A step that fails returns false
+   and runs again on the next start. Keep what differs from the current defaults,
+   and rename the old file aside in its own directory (`<name>.migrated`, never
+   overwriting an earlier one) so deleting the new file means "back to defaults".
+   Never overwrite: a file already at the new path wins, and the old one is renamed
+   aside unread. Old files the user should look at are reported, as a notification
+   in the shell and a toast in Preferences.
    A default missing from the old copy may be one the user removed or one added after
    the copy was made: tell them apart by the release the copy came from, the one
    whose shipped defaults it matches best (`config/windows-legacy.json` keeps each

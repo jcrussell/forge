@@ -3,6 +3,8 @@ import Gio from "gi://Gio";
 import { Settings as MockSettings } from "../mocks/gnome/Gio.js";
 import { SETTINGS_OVERRIDES } from "../../lib/shared/gnome-overrides.js";
 
+// The config file layer: lib/shared/migrate.js has its own tests.
+vi.mock("../../lib/shared/migrate.js", () => ({ migrateConfig: () => [] }));
 vi.mock("../../lib/extension/indicator.js", () => ({
   FeatureIndicator: class FeatureIndicator {
     quickSettingsItems = [];

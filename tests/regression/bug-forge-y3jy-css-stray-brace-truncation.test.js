@@ -10,7 +10,7 @@ import { themeConfig } from "../mocks/helpers/stylesheets.js";
  * and stylesheet() never checked that the input was consumed, so a stray brace
  * truncated the AST with an EMPTY parsingErrors list. stringify() then succeeded
  * on the truncation and the next write saved it over the user's stylesheet
- * (now ~/.config/forge/stylesheet/forge/overrides.css), silently deleting every rule
+ * (now ~/.config/forge/overrides.css), silently deleting every rule
  * after the stray brace, with no backup to recover from.
  *
  * Fix: record a parse error when input remains after rules(), and refuse to write

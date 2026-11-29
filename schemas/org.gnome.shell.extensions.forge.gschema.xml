@@ -249,6 +249,12 @@
             <summary>Application to launch with hotkey</summary>
         </key>
 
+        <key type="u" name="config-version">
+            <default>0</default>
+            <summary>Config file migration steps done on this machine</summary>
+            <description>Forge moves its files in ~/.config/forge to a new layout once per step; lib/shared/migrate.js lists them.</description>
+        </key>
+
         <!-- Portable Config Sync Settings -->
         <key type="t" name="config-last-import">
             <default>0</default>

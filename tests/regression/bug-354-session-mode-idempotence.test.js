@@ -4,6 +4,8 @@ import Shell from "gi://Shell";
 import { Keybindings } from "../../lib/extension/keybindings.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
+// The config file layer: lib/shared/migrate.js has its own tests.
+vi.mock("../../lib/shared/migrate.js", () => ({ migrateConfig: () => [] }));
 vi.mock("../../lib/extension/indicator.js", () => ({
   FeatureIndicator: class FeatureIndicator {
     quickSettingsItems = [];

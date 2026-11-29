@@ -165,12 +165,12 @@ def check_forge_ready(shell_proxy):
 
 @pytest.fixture(scope="session", autouse=True)
 def _windows_json_safety_net(shell_proxy, check_forge_ready):
-    """Session backstop: restore window-rules.json to its session-start state on teardown.
+    """Session backstop: restore rules.json to its session-start state on teardown.
 
     Per-test cleanup (test_config_reload's finally; test_float_class_toggle's
     _strip_editor_float) is skipped if a test errors before its teardown registers,
     leaking a probe or class-wide-float override into ~/.config/forge for the rest
-    of the session — and, on a local run, permanently. Snapshot window-rules.json once
+    of the session — and, on a local run, permanently. Snapshot rules.json once
     and restore it at session end so no test's override outlives the session,
     regardless of per-test outcome (forge-1wp). This is a safety net, NOT a
     substitute for per-test isolation. Best-effort: it never raises.
@@ -179,9 +179,9 @@ def _windows_json_safety_net(shell_proxy, check_forge_ready):
     try:
         config_dir = shell_proxy.get_config_dir()
         if config_dir:
-            win_json = os.path.join(config_dir, "config", "window-rules.json")
+            win_json = os.path.join(config_dir, "rules.json")
     except Exception as e:
-        warnings.warn(f"window-rules.json safety-net could not resolve config dir: {e}")
+        warnings.warn(f"rules.json safety-net could not resolve config dir: {e}")
 
     existed = bool(win_json and os.path.exists(win_json))
     original = None
@@ -190,7 +190,7 @@ def _windows_json_safety_net(shell_proxy, check_forge_ready):
             with open(win_json, encoding="utf-8") as f:
                 original = f.read()
         except Exception as e:
-            warnings.warn(f"window-rules.json safety-net could not snapshot: {e}")
+            warnings.warn(f"rules.json safety-net could not snapshot: {e}")
 
     yield
 
@@ -204,7 +204,7 @@ def _windows_json_safety_net(shell_proxy, check_forge_ready):
             os.remove(win_json)
         shell_proxy.invoke_forge_action({"name": "ConfigReload"})
     except Exception as e:
-        warnings.warn(f"window-rules.json safety-net restore failed: {e}")
+        warnings.warn(f"rules.json safety-net restore failed: {e}")
 
 
 @pytest.fixture(scope="session", autouse=True)

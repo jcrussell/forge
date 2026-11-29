@@ -1,6 +1,6 @@
 """Config sync E2E tests: ConfigReload (forge-a34.5) and ConfigExport (forge-og5).
 
-ConfigReload re-reads window-rules.json into the WindowManager's cached
+ConfigReload re-reads rules.json into the WindowManager's cached
 windowProps; ConfigExport writes the current GSettings to portable config files.
 """
 
@@ -19,11 +19,11 @@ PROBE_CLASS = "ForgeReloadProbe"
 
 @contextlib.contextmanager
 def _windows_json(shell_proxy, edit):
-    """Rewrite the user's window-rules.json with edit(data); restore the file and
+    """Rewrite the user's rules.json with edit(data); restore the file and
     reload afterwards so the change does not leak into later tests."""
     config_dir = shell_proxy.get_config_dir()
     assert config_dir, "could not resolve Forge config dir from the extension"
-    win_json = os.path.join(config_dir, "config", "window-rules.json")
+    win_json = os.path.join(config_dir, "rules.json")
     original = None
     if os.path.exists(win_json):
         with open(win_json, encoding="utf-8") as f:
@@ -65,7 +65,7 @@ def _set_forge_enabled(shell_proxy, enabled):
 
 
 def _float_rule_in_windows_json(shell_proxy, wm_class):
-    """Add a class float rule to the user's window-rules.json for the duration."""
+    """Add a class float rule to the user's rules.json for the duration."""
 
     def edit(data):
         data.setdefault("overrides", []).append({"wmClass": wm_class, "mode": "float"})
@@ -76,11 +76,11 @@ def _float_rule_in_windows_json(shell_proxy, wm_class):
 
 class TestConfigReload:
     def test_reload_reapplies_windows_json(self, shell_proxy):
-        """ConfigReload should refresh the WM's cached overrides from window-rules.json.
+        """ConfigReload should refresh the WM's cached overrides from rules.json.
 
         configMgr.windowProps re-parses the file on every read, but the WM keeps a
         cached copy (ext.extWm.windowProps) that only refreshes on reload. So we
-        edit the user's window-rules.json, confirm the WM hasn't picked it up yet, trigger
+        edit the user's rules.json, confirm the WM hasn't picked it up yet, trigger
         ConfigReload, and confirm it has.
         """
         # Baseline: the probe override is absent from the WM's cached overrides.
@@ -99,12 +99,12 @@ class TestConfigReload:
             classes = wait_for(
                 shell_proxy.get_wm_override_classes,
                 predicate=lambda cs: PROBE_CLASS in cs,
-                message="ConfigReload should re-read window-rules.json into the WM cache",
+                message="ConfigReload should re-read rules.json into the WM cache",
             )
             assert PROBE_CLASS in classes
 
     def test_reload_applies_a_new_rule_to_open_windows(self, shell_proxy, two_windows):
-        """A rule added to window-rules.json floats the app's open windows on reload,
+        """A rule added to rules.json floats the app's open windows on reload,
         not only at the next unrelated render."""
         wm_class = two_windows[0].get("wmClass")
         assert shell_proxy.count_tiled_windows_of_class(wm_class) == 2
@@ -166,8 +166,8 @@ class TestConfigExport:
         """
         config_dir = shell_proxy.get_config_dir()
         assert config_dir, "could not resolve Forge config dir from the extension"
-        settings_json = os.path.join(config_dir, "config", "settings.json")
-        keybindings_json = os.path.join(config_dir, "config", "keybindings.json")
+        settings_json = os.path.join(config_dir, "settings.json")
+        keybindings_json = os.path.join(config_dir, "keybindings.json")
 
         # Capture prior state so the test leaves no portable config behind.
         saved = {}
@@ -200,9 +200,7 @@ class TestConfigExport:
         its default resets it instead of storing the default as the user's value."""
         config_dir = shell_proxy.get_config_dir()
         assert config_dir, "could not resolve Forge config dir from the extension"
-        paths = [
-            os.path.join(config_dir, "config", f"{n}.json") for n in ("settings", "keybindings")
-        ]
+        paths = [os.path.join(config_dir, f"{n}.json") for n in ("settings", "keybindings")]
         saved = {p: open(p, encoding="utf-8").read() if os.path.exists(p) else None for p in paths}
         restore_settings.set("config-file-sync-enabled", False)
         restore_settings.set("focus-border-radius", 20)
@@ -249,7 +247,7 @@ class TestConfigExport:
         it: the export lands in the repo's file."""
         config_dir = shell_proxy.get_config_dir()
         assert config_dir, "could not resolve Forge config dir from the extension"
-        link = os.path.join(config_dir, "config", "settings.json")
+        link = os.path.join(config_dir, "settings.json")
         repo = os.path.join(os.path.dirname(config_dir), "forge-dotfiles-probe")
         target = os.path.join(repo, "settings.json")
         saved = _read(link) if os.path.exists(link) else None
@@ -278,7 +276,7 @@ class TestConfigExport:
                 os.rmdir(repo)
 
     def test_bundled_rules_apply_under_the_users_file(self, shell_proxy):
-        """forge-2rpc: window-rules.json holds only the user's side: their rules apply,
+        """forge-2rpc: rules.json holds only the user's side: their rules apply,
         every bundled rule applies too, and one listed in disabledDefaults doesn't."""
         user_side = {
             "overrides": [{"wmClass": PROBE_CLASS, "mode": "float"}],
@@ -289,18 +287,22 @@ class TestConfigExport:
             classes = wait_for(
                 shell_proxy.get_wm_override_classes,
                 predicate=lambda cs: PROBE_CLASS in cs,
-                message="ConfigReload did not apply window-rules.json",
+                message="ConfigReload did not apply rules.json",
             )
             assert "Conky" in classes, "a bundled rule was not applied"
             assert "zoom" not in classes, "a disabled bundled rule still applies"
 
     def test_legacy_windows_json_migrates_on_enable(self, shell_proxy):
-        """forge-2rpc: a pre-v2026.12 windows.json (a full copy of the bundled rules
-        of its release) moves to window-rules.json on the next start. Here a v48 copy:
+        """forge-2rpc: a pre-v2026.12 config/windows.json (a full copy of the bundled
+        rules of its release) becomes rules.json on the next start. Here a v48 copy:
         a default the user deleted from it stays off, their own rule stays, and the
         rules bundled since v48 (the Brave tile rule among them) apply."""
-        folder = os.path.join(shell_proxy.get_config_dir(), "config")
-        paths = {n: os.path.join(folder, n) for n in ("window-rules.json", "windows.json")}
+        config_dir = shell_proxy.get_config_dir()
+        folder = os.path.join(config_dir, "config")
+        paths = {
+            "rules.json": os.path.join(config_dir, "rules.json"),
+            "windows.json": os.path.join(folder, "windows.json"),
+        }
         paths["migrated"] = paths["windows.json"] + ".migrated"
         saved = {k: _read(p) for k, p in paths.items() if os.path.exists(p)}
         legacy_table = shell_proxy.eval(
@@ -313,8 +315,8 @@ class TestConfigExport:
         assert conky in v48 and not any(r.get("wmClass") == "Brave-browser" for r in v48)
         copy = [r for r in v48 if r != conky] + [{"wmClass": PROBE_CLASS, "mode": "float"}]
         try:
-            if os.path.exists(paths["window-rules.json"]):
-                os.remove(paths["window-rules.json"])
+            if os.path.exists(paths["rules.json"]):
+                os.remove(paths["rules.json"])
             os.makedirs(folder, exist_ok=True)
             _write(paths["windows.json"], json.dumps({"overrides": copy}))
 
@@ -328,7 +330,7 @@ class TestConfigExport:
             )
             assert "Conky" not in classes, "a default the user deleted came back"
             assert "Brave-browser" in classes, "a rule bundled since v48 was not applied"
-            migrated = json.loads(_read(paths["window-rules.json"]))
+            migrated = json.loads(_read(paths["rules.json"]))
             assert migrated == {
                 "overrides": [{"wmClass": PROBE_CLASS, "mode": "float"}],
                 "disabledDefaults": [conky],
@@ -339,6 +341,54 @@ class TestConfigExport:
             for key, path in paths.items():
                 if key in saved:
                     _write(path, saved[key])
+                elif os.path.exists(path):
+                    os.remove(path)
+            _set_forge_enabled(shell_proxy, False)
+            _set_forge_enabled(shell_proxy, True)
+
+    def test_old_layout_moves_up_on_enable(self, shell_proxy, restore_settings):
+        """config/keybindings.json moves up to ~/.config/forge on enable. A settings.json
+        already there wins: the old one is renamed .migrated, unread, and enable()
+        reports it in a notification without failing."""
+        config_dir = shell_proxy.get_config_dir()
+        old = {
+            n: os.path.join(config_dir, "config", f"{n}.json") for n in ("settings", "keybindings")
+        }
+        new = {n: os.path.join(config_dir, f"{n}.json") for n in old}
+        aside = old["settings"] + ".migrated"
+        touched = [*old.values(), *new.values(), aside]
+        saved = {p: _read(p) for p in touched if os.path.exists(p)}
+        restore_settings.set("config-file-sync-enabled", False)
+        try:
+            for path in touched:
+                if os.path.exists(path):
+                    os.remove(path)
+            # The session's own settings, so whatever startup imports changes nothing.
+            shell_proxy.invoke_forge_action({"name": "ConfigExport"})
+            restore_settings.set("config-file-sync-enabled", False)
+            keybindings = _read(new["keybindings"])
+            os.makedirs(os.path.dirname(old["settings"]), exist_ok=True)
+            os.replace(new["keybindings"], old["keybindings"])
+            _write(old["settings"], '{"version": 1, "old": true}')
+            current = _read(new["settings"])
+
+            _set_forge_enabled(shell_proxy, False)
+            _set_forge_enabled(shell_proxy, True)
+
+            assert restore_settings.get("config-version") == 1
+            assert _read(new["keybindings"]) == keybindings
+            assert not os.path.exists(old["keybindings"])
+            assert _read(new["settings"]) == current, "the newer file was overwritten"
+            assert _read(aside) == '{"version": 1, "old": true}'
+            titles = shell_proxy.eval(
+                "JSON.stringify(Main.messageTray.getSources()"
+                ".flatMap((s) => s.notifications.map((n) => `${n.title}\\n${n.body ?? n.bannerBodyText}`)))"
+            )
+            assert any(aside in t for t in titles), titles
+        finally:
+            for path in touched:
+                if path in saved:
+                    _write(path, saved[path])
                 elif os.path.exists(path):
                     os.remove(path)
             _set_forge_enabled(shell_proxy, False)

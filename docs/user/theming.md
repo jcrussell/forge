@@ -17,7 +17,7 @@ thumbnails. Each group has a Reset.
 
 Forge always loads its [bundled stylesheet](../../stylesheet.css), which lists every
 selector, and layers your changes on top from
-`~/.config/forge/stylesheet/forge/overrides.css`. Preferences → Appearance writes there,
+`~/.config/forge/overrides.css`. Preferences → Appearance writes there,
 and you can add your own rules. A rule in `overrides.css` wins over any bundled rule
 that is equally specific, so to restyle a state such as the active tab, write its
 selector as the bundled file does. Upgrading Forge never touches the file, so your
@@ -25,8 +25,8 @@ changes stay and everything you didn't change follows the new release. Hand edit
 load the next time Forge is enabled (or you log in); `Super+Shift+r` does not reload
 CSS. Delete `overrides.css` to go back to the defaults.
 
-Forge before v2026.12 loaded a full copy, `stylesheet.css`, in the same folder. On the
-first start of a newer Forge, every value in that copy that differs from the bundled
+Forge before v2026.12 loaded a full copy, `~/.config/forge/stylesheet/forge/stylesheet.css`.
+On the first start of a newer Forge, every value in that copy that differs from the bundled
 stylesheet moves to `overrides.css`, and the copy is renamed
 `stylesheet.css.migrated`. Cheatsheet rules, and selectors or properties the bundled
 stylesheet doesn't have, are not carried over; copy them from the `.migrated` file

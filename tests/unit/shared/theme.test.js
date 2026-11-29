@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "../../../lib/css/index.js";
-import { ThemeManagerBase } from "../../../lib/shared/theme.js";
+import { ThemeManagerBase, convertLegacyStylesheet } from "../../../lib/shared/theme.js";
 import { Logger } from "../../../lib/shared/logger.js";
 import { Settings } from "../../mocks/gnome/Gio.js";
-import { themeConfig } from "../../mocks/helpers/stylesheets.js";
+import { memoryFile, themeConfig } from "../../mocks/helpers/stylesheets.js";
 
 const bundledCss = `
 .window-tiled-border {
@@ -213,7 +213,7 @@ describe("ThemeManagerBase", () => {
     });
   });
 
-  describe("migrateLegacyStylesheet", () => {
+  describe("convertLegacyStylesheet", () => {
     // A full pre-overrides copy: one Preferences colour, one hand edit, an old
     // cheatsheet rule, a property the bundled stylesheet dropped, and defaults.
     const legacyCss = `
@@ -234,92 +234,71 @@ describe("ThemeManagerBase", () => {
 }
 `;
 
-    it("keeps the user's changed values and drops everything else", () => {
-      const { theme, overrides } = makeTheme({ legacy: legacyCss });
+    /** Convert in-memory files, as lib/shared/migrate.js does at enable(). */
+    function migrate({ legacy = legacyCss, ...css } = {}) {
+      const configMgr = themeConfig({ bundled: bundledCss, ...css });
+      const legacyFile = memoryFile("/conf/forge/stylesheet/forge/stylesheet.css", legacy);
+      const done = convertLegacyStylesheet(configMgr, legacyFile);
+      return { configMgr, legacyFile, done, overrides: configMgr.overridesFile };
+    }
 
+    it("keeps the user's changed values and drops everything else", () => {
+      const { configMgr, done, overrides } = migrate();
+
+      expect(done).toBe(true);
       const written = overrides.content();
       expect(written).toContain("border-color: rgb(1,2,3)");
       expect(written).toContain("background-color: rgba(0, 0, 0, 1)");
       expect(written).not.toContain("border-width");
       expect(written).not.toContain("box-shadow");
       expect(written).not.toContain("forge-cheatsheet");
+      const theme = new ThemeManagerBase({ configMgr, settings: new Settings() });
       expect(theme.getCssProperty(".window-tiled-border", "border-color").value).toBe("rgb(1,2,3)");
       expect(theme.getCssProperty(".forge-cheatsheet-title", "font-weight").value).toBe("bold");
     });
 
-    // Otherwise deleting overrides.css to reset would migrate the old colours again.
-    it("moves the legacy file aside once overrides.css is written", () => {
-      const { configMgr } = makeTheme({ legacy: legacyCss });
-      expect(configMgr.legacyStylesheetFile.replace_contents).not.toHaveBeenCalled();
-      expect(configMgr.legacyStylesheetFile.movedTo).toBe(
-        "/conf/forge/stylesheet/forge/stylesheet.css.migrated"
-      );
-    });
-
-    it("keeps the legacy file when overrides.css cannot be written", () => {
-      vi.spyOn(Logger, "error").mockImplementation(() => {});
-      const configMgr = themeConfig({ bundled: bundledCss, legacy: legacyCss });
+    it("retries when overrides.css cannot be written", () => {
+      const errorSpy = vi.spyOn(Logger, "error").mockImplementation(() => {});
+      const configMgr = themeConfig({ bundled: bundledCss });
       configMgr.overridesFile._writable = false;
+      const legacyFile = memoryFile("/conf/forge/stylesheet/forge/stylesheet.css", legacyCss);
 
-      new ThemeManagerBase({ configMgr, settings: new Settings() });
-
-      expect(configMgr.legacyStylesheetFile.move).not.toHaveBeenCalled();
+      expect(convertLegacyStylesheet(configMgr, legacyFile)).toBe(false);
+      expect(errorSpy).toHaveBeenCalled();
     });
 
-    it("waits when the bundled stylesheet is missing", () => {
-      const configMgr = themeConfig({ legacy: legacyCss });
+    it("retries when the bundled stylesheet is missing", () => {
+      const configMgr = themeConfig();
       configMgr.defaultStylesheetFile = null;
+      const legacyFile = memoryFile("/conf/forge/stylesheet/forge/stylesheet.css", legacyCss);
 
-      new ThemeManagerBase({ configMgr, settings: new Settings() });
-
+      expect(convertLegacyStylesheet(configMgr, legacyFile)).toBe(false);
       expect(configMgr.overridesFile.content()).toBeUndefined();
-      expect(configMgr.legacyStylesheetFile.move).not.toHaveBeenCalled();
     });
 
-    it("writes overrides.css even when nothing differs, marking the migration done", () => {
-      const { overrides } = makeTheme({ legacy: bundledCss });
+    it("writes overrides.css even when nothing differs", () => {
+      const { overrides } = migrate({ legacy: bundledCss });
       expect(overrides.content()).toMatch(/^\/\*.*\*\/$/s);
     });
 
-    it("does nothing once overrides.css exists", () => {
-      const { theme, overrides } = makeTheme({ legacy: legacyCss, overrides: "" });
-      expect(overrides.replace_contents).not.toHaveBeenCalled();
-      expect(theme.getCssProperty(".window-tiled-border", "border-color").value).toBe(
-        "rgba(236, 94, 94, 1)"
-      );
-    });
-
-    it("does nothing without a legacy stylesheet", () => {
-      const { overrides } = makeTheme();
-      expect(overrides.replace_contents).not.toHaveBeenCalled();
-    });
-
-    it("keeps what parsed from a legacy file with a syntax error", () => {
-      const { overrides } = makeTheme({
+    it("keeps what parsed from a legacy file with a syntax error, and says it is partial", () => {
+      const { done, overrides } = migrate({
         legacy: `.window-tiled-border { border-color: rgb(1,2,3); }\n}\n.window-tabbed-tab { margin: 9px; }`,
       });
       expect(overrides.content()).toContain("border-color: rgb(1,2,3)");
+      expect(done).toBe("partial");
     });
 
-    it("retries next time, without throwing, when the legacy file is unreadable", () => {
+    it("retries, without throwing, when the legacy file is unreadable", () => {
       vi.spyOn(Logger, "error").mockImplementation(() => {});
-      const configMgr = themeConfig({ bundled: bundledCss, legacy: legacyCss });
-      configMgr.legacyStylesheetFile.load_contents = vi.fn(() => {
+      const configMgr = themeConfig({ bundled: bundledCss });
+      const legacyFile = memoryFile("/conf/forge/stylesheet/forge/stylesheet.css", legacyCss);
+      legacyFile.load_contents = vi.fn(() => {
         throw new Error("GLib.Error g-io-error-quark: Permission denied");
       });
 
-      expect(() => new ThemeManagerBase({ configMgr, settings: new Settings() })).not.toThrow();
+      expect(convertLegacyStylesheet(configMgr, legacyFile)).toBe(false);
       expect(configMgr.overridesFile.content()).toBeUndefined();
-    });
-
-    it("does not throw when overrides.css cannot be written", () => {
-      const errorSpy = vi.spyOn(Logger, "error").mockImplementation(() => {});
-      const configMgr = themeConfig({ bundled: bundledCss, legacy: legacyCss });
-      configMgr.overridesFile._writable = false;
-
-      expect(() => new ThemeManagerBase({ configMgr, settings: new Settings() })).not.toThrow();
-      expect(configMgr.overridesFile.content()).toBeUndefined();
-      expect(errorSpy).toHaveBeenCalled();
     });
   });
 

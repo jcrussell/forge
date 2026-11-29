@@ -4,7 +4,7 @@ import { ConfigManager } from "../../../lib/shared/settings.js";
 import { Logger } from "../../../lib/shared/logger.js";
 import { memoryFile } from "../../mocks/helpers/stylesheets.js";
 
-// window-rules.json holds only the user's side of the window rules: their own rules
+// rules.json holds only the user's side of the window rules: their own rules
 // and the bundled ones they turned off. The bundled rules apply otherwise
 // (forge-2rpc).
 
@@ -27,10 +27,10 @@ function makeConfig({ user, legacy, bundled = [A, B, C, D] } = {}) {
   const files = {
     bundled: memoryFile("/ext/config/windows.json", json({ overrides: bundled })),
     history: memoryFile("/ext/config/windows-legacy.json", json(history)),
-    user: memoryFile("/conf/forge/config/window-rules.json", json(user)),
+    user: memoryFile("/conf/forge/rules.json", json(user)),
     legacy: memoryFile("/conf/forge/config/windows.json", json(legacy)),
   };
-  const byName = { "window-rules.json": files.user, "windows.json": files.legacy };
+  const byName = { "rules.json": files.user };
   configMgr._getConfigPath = (name) => byName[name];
   configMgr._getConfigFile = (name) => (byName[name].content() === undefined ? null : byName[name]);
   for (const [name, file] of [
@@ -40,7 +40,9 @@ function makeConfig({ user, legacy, bundled = [A, B, C, D] } = {}) {
     Object.defineProperty(configMgr, name, { get: () => file, configurable: true });
   }
   const written = () => JSON.parse(files.user.content());
-  return { configMgr, files, written };
+  // lib/shared/migrate.js runs this at enable() and moves windows.json aside.
+  const migrate = () => configMgr.convertLegacyWindowRules(files.legacy);
+  return { configMgr, files, written, migrate };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -125,21 +127,26 @@ describe("forge-2rpc: window rules layer the user's file over the bundled rules"
   });
 });
 
-describe("forge-2rpc: a pre-v2026.12 windows.json migrates once", () => {
+describe("forge-2rpc: a pre-v2026.12 windows.json migrates to rules.json", () => {
   // Copied from "newer", then the user deleted B (Super+Shift+c on a tile rule does
   // that) and added steam. D came later.
   it("keeps the user's deletions and rules, and applies rules added since", () => {
-    const { configMgr, files, written } = makeConfig({ legacy: { overrides: [A, C, steam] } });
+    const { configMgr, files, written, migrate } = makeConfig({
+      legacy: { overrides: [A, C, steam] },
+    });
 
+    expect(migrate()).toBe(true);
     expect(configMgr.windowProps).toEqual({ overrides: [steam, A, C, D] });
     expect(written()).toEqual({ overrides: [steam], disabledDefaults: [B] });
-    expect(files.legacy.movedTo).toBe("/conf/forge/config/windows.json.migrated");
   });
 
   // A copy of "old" lacks C because it predates C, not because the user deleted it;
   // its copy of Gone was a default Forge has since dropped.
   it("applies rules shipped after the copy was made and drops ones Forge removed", () => {
-    const { configMgr, written } = makeConfig({ legacy: { overrides: [A, B, Gone, steam] } });
+    const { configMgr, written, migrate } = makeConfig({
+      legacy: { overrides: [A, B, Gone, steam] },
+    });
+    migrate();
 
     expect(configMgr.windowProps).toEqual({ overrides: [steam, A, B, C, D] });
     expect(written()).toEqual({ overrides: [steam] });
@@ -148,55 +155,37 @@ describe("forge-2rpc: a pre-v2026.12 windows.json migrates once", () => {
   // A user rule that equals a later default must not make the copy look newer, or
   // every default in between would count as deleted.
   it("isn't misled by a user rule that a later release bundled", () => {
-    const { configMgr, written } = makeConfig({ legacy: { overrides: [A, B, Gone, D] } });
+    const { configMgr, written, migrate } = makeConfig({ legacy: { overrides: [A, B, Gone, D] } });
+    migrate();
 
     expect(configMgr.windowProps).toEqual({ overrides: [A, B, C, D] });
     expect(written()).toEqual({ overrides: [] });
   });
 
   it("keeps a removed default the user added back", () => {
-    const { configMgr, written } = makeConfig({ legacy: { overrides: [A, B, C, Gone] } });
+    const { configMgr, written, migrate } = makeConfig({ legacy: { overrides: [A, B, C, Gone] } });
+    migrate();
 
     expect(configMgr.windowProps.overrides).toContainEqual(Gone);
     expect(written()).toEqual({ overrides: [Gone] });
   });
 
-  it("migrates before the first save, too", () => {
-    const { configMgr, written } = makeConfig({ legacy: { overrides: [A, C] } });
-
-    configMgr.windowProps = { overrides: [A, C, D, steam] };
-
-    expect(written()).toEqual({ overrides: [steam], disabledDefaults: [B] });
-  });
-
-  it("moves a windows.json it can't read aside", () => {
+  it("reports a windows.json it can't read, writing nothing", () => {
     vi.spyOn(Logger, "error").mockImplementation(() => {});
-    const { configMgr, files } = makeConfig({ legacy: {} });
+    const { configMgr, files, migrate } = makeConfig({ legacy: {} });
     files.legacy.load_contents = vi.fn(() => [true, new TextEncoder().encode("{ broken"), null]);
 
+    expect(migrate()).toBe("unreadable");
     expect(configMgr.windowProps).toEqual({ overrides: [A, B, C, D] });
     expect(files.user.content()).toBeUndefined();
-    expect(files.legacy.movedTo).toBe("/conf/forge/config/windows.json.bak");
   });
 
   it("waits for a start where the bundled rules and their history can be read", () => {
-    const { configMgr, files } = makeConfig({ legacy: { overrides: [A] } });
+    const { files, migrate } = makeConfig({ legacy: { overrides: [A] } });
     files.history.load_contents = vi.fn(() => [true, new TextEncoder().encode("{}"), null]);
 
-    configMgr.windowProps;
-
+    expect(migrate()).toBe(false);
     expect(files.user.content()).toBeUndefined();
-    expect(files.legacy.move).not.toHaveBeenCalled();
-  });
-
-  it("does nothing once window-rules.json exists", () => {
-    const { configMgr, files } = makeConfig({
-      user: { overrides: [] },
-      legacy: { overrides: [A] },
-    });
-
-    expect(configMgr.windowProps).toEqual({ overrides: [A, B, C, D] });
-    expect(files.legacy.move).not.toHaveBeenCalled();
   });
 });
 
@@ -218,9 +207,9 @@ describe("forge-2rpc: migrating a v2026.11.0 windows.json with the real bundled 
   /** Migrate a windows.json holding `copy` against the real files. */
   function migrate(copy) {
     const configMgr = new ConfigManager({ dir: { get_path: () => repo } });
-    const user = memoryFile("/conf/window-rules.json");
+    const user = memoryFile("/conf/rules.json");
     const legacy = memoryFile("/conf/windows.json", JSON.stringify({ overrides: copy }));
-    const byName = { "window-rules.json": user, "windows.json": legacy };
+    const byName = { "rules.json": user };
     configMgr._getConfigPath = (name) => byName[name];
     configMgr._getConfigFile = (name) =>
       byName[name].content() === undefined ? null : byName[name];
@@ -233,6 +222,7 @@ describe("forge-2rpc: migrating a v2026.11.0 windows.json with the real bundled 
       Object.defineProperty(configMgr, name, { get: () => file });
     }
 
+    configMgr.convertLegacyWindowRules(legacy);
     const rules = configMgr.windowProps.overrides;
     return { rules, written: JSON.parse(user.content()) };
   }

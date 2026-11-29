@@ -28,6 +28,7 @@ const INTERNAL_MAIN_KEYS = [
   "css-last-update",
   "gnome-overrides-snapshot",
   "window-overrides-reload-trigger",
+  "config-version",
   "config-last-import",
   "config-last-export",
   "config-sync-mtimes",
