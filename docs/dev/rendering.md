@@ -140,9 +140,8 @@ keeps its tree node, it is not detached.
 the user's `overrides.css` with the CSS parser in `lib/css/`. `getCssProperty` returns
 the override, else the bundled value. `setCssProperty` writes only a difference from
 the bundled value, and `removeCssOverride` (the Reset buttons) drops it, so a change
-to the bundled CSS reaches every user without a version bump. The constructor first
-migrates the pre-overrides full copy (`migrateLegacyStylesheet`) and renames it
-`stylesheet.css.migrated`. Preferences bumps
+to the bundled CSS reaches every user without a version bump. `migrateConfig` (`lib/shared/migrate.js`) first converts the pre-overrides full copy
+(`convertLegacyStylesheet`) and renames it `stylesheet.css.migrated`. Preferences bumps
 `css-updated` after a write and the shell reloads St.
 `updateDecorationLayout()` / `updateBorderLayout()` apply the style classes to the
 actors. User view: [theming.md](../user/theming.md).
