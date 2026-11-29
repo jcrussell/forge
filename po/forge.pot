@@ -112,7 +112,7 @@ msgstr ""
 msgid "Move Pointer with the Focus"
 msgstr ""
 
-#: lib/extension/indicator.js lib/extension/window.js
+#: lib/extension/indicator.js
 msgid "Settings"
 msgstr ""
 
@@ -897,6 +897,18 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.forge.gschema.xml
 msgid ""
+"Unused since v2026.12. Kept so an older Forge still running in the session "
+"after an in-place update can read it."
+msgstr ""
+
+#: schemas/org.gnome.shell.extensions.forge.gschema.xml
+msgid ""
+"Internal: original values of the GNOME settings Forge overrides, restored on "
+"disable"
+msgstr ""
+
+#: schemas/org.gnome.shell.extensions.forge.gschema.xml
+msgid ""
 "The default center layout when dragging/dropping a window. The values are "
 "`tabbed` and `stacked`."
 msgstr ""
@@ -990,6 +1002,12 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.forge.gschema.xml
 msgid "Timestamp of last config file export (Unix epoch in seconds)"
+msgstr ""
+
+#: schemas/org.gnome.shell.extensions.forge.gschema.xml
+msgid ""
+"On-disk mtime of each portable config file when Forge last wrote or read it "
+"(JSON, internal)"
 msgstr ""
 
 #: schemas/org.gnome.shell.extensions.forge.gschema.xml
