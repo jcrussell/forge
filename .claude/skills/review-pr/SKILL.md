@@ -217,6 +217,6 @@ maintainer. Don't quietly settle it.
 2. Safety screen result (Clean / Flagged / Bailed, with what was found).
 3. What the contributor got right.
 4. What we changed and why, as a summary of the follow-up commit.
-5. Release-notes items: anything user-visible, such as a stylesheet `cssTag` bump that resets user CSS.
+5. Release-notes items: anything user-visible, such as a changed default or a new setting.
 6. A **draft PR comment** for the contributor. It's short and thanks them, gives each change's outcome and its rubric reason, and links CONTRIBUTING.md. For reimplement or decline, explain the right mechanism, or why it doesn't fit, so the next PR merges as-is.
 7. Remaining caveats, and the `bd` issues filed.

@@ -24,7 +24,6 @@ vi.mock("../../../lib/extension/cheatsheet.js", () => ({
 }));
 vi.mock("../../../lib/extension/extension-theme-manager.js", () => ({
   ExtensionThemeManager: class {
-    patchCss() {}
     reloadStylesheet() {}
     unloadStylesheet() {}
   },

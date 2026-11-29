@@ -1,33 +1,3 @@
-.tiled {
-  color: rgba(236, 94, 94, 1);
-  opacity: 1;
-  border-width: 3px;
-}
-
-.split {
-  color: rgba(255, 246, 108, 1);
-  opacity: 1;
-  border-width: 3px;
-}
-
-.stacked {
-  color: rgba(247, 162, 43, 1);
-  opacity: 1;
-  border-width: 3px;
-}
-
-.tabbed {
-  color: rgba(17, 199, 224, 1);
-  opacity: 1;
-  border-width: 3px;
-}
-
-.floated {
-  color: rgba(180, 167, 214, 1);
-  border-width: 3px;
-  opacity: 1;
-}
-
 .window-tiled-border {
   border-width: 3px;
   border-color: rgba(236, 94, 94, 1);
@@ -44,15 +14,17 @@
 
 /* forge-36le: St does not paint an asymmetric (single-side) border when a
  * border-radius is set, so the directional hint never rendered. Drop the radius
- * on the one-edge variants; St paints a straight single-side border reliably. */
-.window-split-horizontal {
+ * on the one-edge variants; St paints a straight single-side border reliably.
+ * Modifiers name their base class too, so they still win over a user's
+ * overrides.css rule for the base class (loaded first, so it wins any tie). */
+.window-split-border.window-split-horizontal {
   border-left-width: 0;
   border-top-width: 0;
   border-bottom-width: 0;
   border-radius: 0;
 }
 
-.window-split-vertical {
+.window-split-border.window-split-vertical {
   border-left-width: 0;
   border-top-width: 0;
   border-right-width: 0;
@@ -73,7 +45,7 @@
   border-radius: 14px;
 }
 
-.window-tabbed-bg {
+.window-tabbed-border.window-tabbed-bg {
   border-radius: 8px;
 }
 

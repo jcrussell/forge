@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { parse } from "../../lib/css/index.js";
 import { ThemeManagerBase } from "../../lib/shared/theme.js";
-import { File, Settings } from "../mocks/gnome/Gio.js";
+import { Settings } from "../mocks/gnome/Gio.js";
+import { themeConfig } from "../mocks/helpers/stylesheets.js";
 
 /**
  * Bug #448: TypeError: cssRule.declarations is undefined
@@ -15,36 +16,15 @@ import { File, Settings } from "../mocks/gnome/Gio.js";
  * @-rules) that don't all have the same structure. Regular rules have
  * declarations, but other types don't.
  *
- * Fix: Added defensive check `if (cssRule && cssRule.declarations)` in
- * getCssProperty() at lib/shared/theme.js:122
+ * Fix: getCssProperty() skips rules without selectors or declarations.
  */
-
-// Minimal palette the ThemeManagerBase constructor reads via getDefaultPalette().
-const PALETTE_CSS = `
-.tiled { color: #ffffff; border-width: 1px; opacity: 1; }
-.split { color: #ffffff; border-width: 1px; opacity: 1; }
-.floated { color: #ffffff; border-width: 1px; opacity: 1; }
-.stacked { color: #ffffff; border-width: 1px; opacity: 1; }
-.tabbed { color: #ffffff; border-width: 1px; opacity: 1; }
-`;
 
 /**
- * Build a real ThemeManagerBase whose stylesheet contains the given CSS, so
- * the genuine getCssRule()/getCssProperty() methods (with the #448 fix) can be
- * exercised directly.
+ * Build a real ThemeManagerBase whose bundled stylesheet and overrides both contain
+ * the given CSS, so the genuine getCssProperty() lookup is exercised on each.
  */
 function createThemeManager(css) {
-  const mockFile = new File("/mock/stylesheet.css");
-  mockFile.load_contents = vi.fn(() => [true, new TextEncoder().encode(PALETTE_CSS + css), null]);
-  mockFile.replace_contents = vi.fn(() => [true, null]);
-  mockFile.get_parent = vi.fn(() => ({ get_path: () => "/mock" }));
-
-  const configMgr = {
-    stylesheetFile: mockFile,
-    defaultStylesheetFile: mockFile,
-    stylesheetFileName: "/mock/stylesheet.css",
-  };
-
+  const configMgr = themeConfig({ bundled: css, overrides: css });
   return new ThemeManagerBase({ configMgr, settings: new Settings() });
 }
 
@@ -115,11 +95,7 @@ describe("Bug #448: CSS parsing with rules without declarations", () => {
     });
   });
 
-  describe("Defensive handling of rule types (real getCssProperty/getCssRule)", () => {
-    /**
-     * These exercise the genuine ThemeManagerBase.getCssProperty()/getCssRule()
-     * which contain the #448 fix.
-     */
+  describe("Defensive handling of rule types (real getCssProperty)", () => {
     it("getCssProperty resolves a real declaration without throwing on @-rules/comments", () => {
       const css = `
         /* A comment */
@@ -147,7 +123,7 @@ describe("Bug #448: CSS parsing with rules without declarations", () => {
       expect(nonExistent).toEqual({});
     });
 
-    it("getCssRule does not throw when CSS has rules without selectors (comments, @-rules)", () => {
+    it("getCssProperty does not throw when CSS has rules without selectors (comments, @-rules)", () => {
       const css = `
         /* Comment without selectors */
         @font-face {
@@ -161,19 +137,9 @@ describe("Bug #448: CSS parsing with rules without declarations", () => {
 
       const theme = createThemeManager(css);
 
-      // Real rule still matched and has declarations, despite sibling @-rules
-      let result;
-      expect(() => {
-        result = theme.getCssRule(".custom-tile");
-      }).not.toThrow();
-      expect(result.declarations).toBeDefined();
-
-      // Non-matching selector returns empty object
-      const noMatch = theme.getCssRule(".nonexistent");
-      expect(noMatch).toEqual({});
-
-      // The property lookup over the same stylesheet must not throw either
-      expect(() => theme.getCssProperty(".custom-tile", "color")).not.toThrow();
+      // Real rule still matched, despite sibling @-rules
+      expect(theme.getCssProperty(".custom-tile", "color").value).toBe("blue");
+      expect(theme.getCssProperty(".nonexistent", "color")).toEqual({});
     });
   });
 

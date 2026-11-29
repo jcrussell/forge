@@ -141,6 +141,7 @@
 
         <key type="u" name="css-last-update">
             <default>1</default>
+            <summary>Unused since v2026.12. Kept so an older Forge still running in the session after an in-place update can read it.</summary>
         </key>
 
         <key type="s" name="gnome-overrides-snapshot">

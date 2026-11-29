@@ -4,10 +4,9 @@ import { File } from "../mocks/gnome/Gio.js";
 
 /**
  * Bug forge-s150 (audit-2026-07 / C19): loadFile only seeded the profile copy when
- * the profile DIRECTORY did not exist. After any patchCss the dir persists (it holds
- * stylesheet.css.bak), so deleting just stylesheet.css left the dir present and
- * seeding was permanently skipped — stylesheetFile returned null forever (patchCss a
- * no-op, unstyled borders/tabs with no recovery).
+ * the profile DIRECTORY did not exist. The dir can outlive the file (it held other
+ * files), so deleting just the file left the dir present and seeding was permanently
+ * skipped: the getter returned null forever. loadFile now seeds windows.json.
  *
  * Fix: seed whenever the target FILE is missing (dir present or not) and return it.
  */
@@ -33,7 +32,7 @@ describe("Bug forge-s150: loadFile reseeds a deleted file even when the dir exis
         file.create = vi.fn(() => mockStream);
       }
       if (callCount === 2) {
-        // The profile DIR still exists (stylesheet.css.bak left it behind).
+        // The profile DIR still exists (other files left it behind).
         file.query_exists = vi.fn(() => true);
         file.make_directory_with_parents = vi.fn(() => false); // must NOT be needed
       }

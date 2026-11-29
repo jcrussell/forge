@@ -1,75 +1,74 @@
 import { describe, it, expect, vi } from "vitest";
 import { ThemeManagerBase } from "../../lib/shared/theme.js";
-import { File, Settings } from "../mocks/gnome/Gio.js";
+import { Logger } from "../../lib/shared/logger.js";
+import { Settings } from "../mocks/gnome/Gio.js";
+import { themeConfig } from "../mocks/helpers/stylesheets.js";
 
 /**
- * Bug forge-rohk (audit-2026-07b): setCssProperty assigned cssProperty.value
- * BEFORE _updateCss(), and _updateCss() correctly swallows the replace_contents
- * GError (forge-d59z) but never rolled the AST back. Combined with the
- * forge-w3ss idempotency short-circuit — `if (cssProperty.value ===
- * propertyValue) return true` — retrying the same color after fixing the
- * permission problem returned true with NO write attempted, so the disk stayed
- * stale for the life of the prefs process.
+ * Bug forge-rohk (audit-2026-07b): setCssProperty changed the in-memory stylesheet
+ * BEFORE writing it, and the write correctly swallows the replace_contents GError
+ * (forge-d59z) but never rolled memory back. Combined with the forge-w3ss
+ * idempotency short-circuit (a value already in effect is not rewritten), retrying
+ * the same color after fixing the permission problem returned true with NO write
+ * attempted, so the disk stayed stale for the life of the prefs process.
  *
- * Fix: _updateCss() returns a success boolean; setCssProperty restores the
- * previous value and returns false when the write fails.
+ * Fix: edit a copy of the overrides and keep it only once it is on disk.
  */
-const sampleCss = `.tiled { color: rgba(255,255,255,0.8); opacity: 0.8; }`;
+const bundled = `.window-tiled-border { border-color: rgba(255,255,255,0.8); border-width: 3px; }`;
 
-describe("Bug forge-rohk: a failed write leaves the AST dirty and the retry no-ops", () => {
+describe("Bug forge-rohk: a failed write leaves memory dirty and the retry no-ops", () => {
   function makeTheme() {
-    const file = new File("/mock/stylesheet.css");
-    file.load_contents = vi.fn(() => [true, new TextEncoder().encode(sampleCss), null]);
-    file.get_parent = () => ({ get_path: () => "/mock" });
-    let failing = true;
-    file.replace_contents = vi.fn(() => {
-      if (failing) throw new Error("GLib.Error g-io-error-quark: Permission denied");
-      return [true, null];
-    });
-
-    const settings = new Settings();
-    settings.set_uint("css-last-update", 0);
-    const theme = new ThemeManagerBase({
-      configMgr: { stylesheetFile: file, defaultStylesheetFile: file },
-      settings,
-    });
+    vi.spyOn(Logger, "error").mockImplementation(() => {});
+    const configMgr = themeConfig({ bundled });
+    const file = configMgr.overridesFile;
+    file._writable = false;
+    const theme = new ThemeManagerBase({ configMgr, settings: new Settings() });
     theme.reloadStylesheet = vi.fn();
-    return { theme, file, heal: () => (failing = false) };
+    return { theme, file, heal: () => (file._writable = true) };
   }
 
-  it("reports failure and rolls the AST back when the write throws", () => {
+  it("reports failure and keeps the old value when the write throws", () => {
     const { theme } = makeTheme();
 
-    const ok = theme.setCssProperty(".tiled", "color", "red");
-
-    expect(ok).toBe(false);
-    expect(theme.getCssProperty(".tiled", "color").value).toBe("rgba(255,255,255,0.8)");
+    expect(theme.setCssProperty(".window-tiled-border", "border-color", "red")).toBe(false);
+    expect(theme.getCssProperty(".window-tiled-border", "border-color").value).toBe(
+      "rgba(255,255,255,0.8)"
+    );
   });
 
   it("re-attempts the identical write after the failure is fixed", () => {
     const { theme, file, heal } = makeTheme();
 
-    expect(theme.setCssProperty(".tiled", "color", "red")).toBe(false);
+    expect(theme.setCssProperty(".window-tiled-border", "border-color", "red")).toBe(false);
     heal();
     // Same value as the failed attempt: the forge-w3ss short-circuit must not
     // treat it as already-persisted.
-    expect(theme.setCssProperty(".tiled", "color", "red")).toBe(true);
+    expect(theme.setCssProperty(".window-tiled-border", "border-color", "red")).toBe(true);
 
     expect(file.replace_contents).toHaveBeenCalledTimes(2);
-    expect(new TextDecoder().decode(file.replace_contents.mock.calls[1][0])).toContain(
-      "color: red"
-    );
-    expect(theme.getCssProperty(".tiled", "color").value).toBe("red");
+    expect(file.content()).toContain("border-color: red");
+    expect(theme.getCssProperty(".window-tiled-border", "border-color").value).toBe("red");
+  });
+
+  it("keeps the override when removing it fails", () => {
+    const { theme, heal } = makeTheme();
+    heal();
+    theme.setCssProperty(".window-tiled-border", "border-color", "red");
+    theme.configMgr.overridesFile._writable = false;
+    vi.spyOn(theme.configMgr.overridesFile, "set_attribute_uint32").mockImplementation(() => true);
+
+    expect(theme.removeCssOverride(".window-tiled-border", "border-color")).toBe(false);
+    expect(theme.getCssProperty(".window-tiled-border", "border-color").value).toBe("red");
   });
 
   it("still short-circuits a genuinely redundant write", () => {
     const { theme, file, heal } = makeTheme();
     heal();
 
-    expect(theme.setCssProperty(".tiled", "opacity", "0.9")).toBe(true);
+    expect(theme.setCssProperty(".window-tiled-border", "border-width", "4px")).toBe(true);
     expect(file.replace_contents).toHaveBeenCalledTimes(1);
     // Nothing changed, so no second write.
-    expect(theme.setCssProperty(".tiled", "opacity", "0.9")).toBe(true);
+    expect(theme.setCssProperty(".window-tiled-border", "border-width", "4px")).toBe(true);
     expect(file.replace_contents).toHaveBeenCalledTimes(1);
   });
 });

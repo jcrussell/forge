@@ -1360,7 +1360,7 @@
     },
 
     // forge-9sd (Bug #312): drive the theme manager's persistence path so a test can
-    // verify a color change is written to the on-disk stylesheet even when it is read-only.
+    // verify a color change is written to overrides.css even when it is read-only.
     setThemeColor(selector, propertyName, value) {
       try {
         const ext = forgeExt();
@@ -1368,6 +1368,30 @@
         return ext.theme.setCssProperty(selector, propertyName, value) ? "ok" : "noop";
       } catch (e) {
         return "error:" + e;
+      }
+    },
+
+    // The border St resolves for `styleClass` (space-separated classes): what a Forge
+    // border actor with those classes would draw. JSON {color: "r,g,b,a" (top side),
+    // widths: [top, right, bottom, left], radius: top-left}. A throwaway widget, so no
+    // window is needed.
+    getStyleBorder(styleClass) {
+      const w = new St.Widget({ style_class: styleClass });
+      try {
+        Main.layoutManager.uiGroup.add_child(w);
+        const node = w.get_theme_node();
+        const c = node.get_border_color(St.Side.TOP);
+        return JSON.stringify({
+          color: [c.red, c.green, c.blue, c.alpha].join(","),
+          widths: [St.Side.TOP, St.Side.RIGHT, St.Side.BOTTOM, St.Side.LEFT].map((side) =>
+            node.get_border_width(side)
+          ),
+          radius: node.get_border_radius(St.Corner.TOPLEFT),
+        });
+      } catch (e) {
+        return "error:" + e;
+      } finally {
+        w.destroy();
       }
     },
 

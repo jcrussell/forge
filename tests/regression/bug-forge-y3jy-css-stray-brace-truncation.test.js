@@ -1,19 +1,20 @@
 import { describe, it, expect, vi } from "vitest";
 import { parse } from "../../lib/css/index.js";
 import { ThemeManagerBase } from "../../lib/shared/theme.js";
-import { File, Settings } from "../mocks/gnome/Gio.js";
+import { Logger } from "../../lib/shared/logger.js";
+import { Settings } from "../mocks/gnome/Gio.js";
+import { themeConfig } from "../mocks/helpers/stylesheets.js";
 
 /**
  * Bug forge-y3jy (audit-2026-07b): rules() stops at an unmatched top-level '}'
  * and stylesheet() never checked that the input was consumed, so a stray brace
  * truncated the AST with an EMPTY parsingErrors list. stringify() then succeeded
- * on the truncation and _updateCss() wrote it back over the user's
- * ~/.config/forge/stylesheet/forge/stylesheet.css — silently deleting every rule
- * after the stray brace. patchCss() is the only .bak writer and only on a cssTag
- * bump, so there is no per-write backup to recover from.
+ * on the truncation and the next write saved it over the user's stylesheet
+ * (now ~/.config/forge/stylesheet/forge/overrides.css), silently deleting every rule
+ * after the stray brace, with no backup to recover from.
  *
- * Fix: record a parse error when input remains after rules(), and have
- * _updateCss() refuse to write (returning false) when parsingErrors is non-empty.
+ * Fix: record a parse error when input remains after rules(), and refuse to write
+ * (returning false) when parsingErrors is non-empty.
  */
 const truncatingCss = `.window-tiled-border { border-color: rgba(1,2,3,1); }
 }
@@ -37,23 +38,18 @@ describe("Bug forge-y3jy: a stray '}' truncates the stylesheet and the write des
     expect(ast.stylesheet.parsingErrors).toHaveLength(0);
   });
 
-  function makeTheme(css) {
-    const file = new File("/mock/stylesheet.css");
-    file.load_contents = vi.fn(() => [true, new TextEncoder().encode(css), null]);
-    file.get_parent = () => ({ get_path: () => "/mock" });
-    file.replace_contents = vi.fn(() => [true, null]);
+  const bundled = `.window-tiled-border { border-color: rgba(1,1,1,1); }
+.window-floated-border { border-color: rgba(1,1,1,1); }`;
 
-    const settings = new Settings();
-    settings.set_uint("css-last-update", 0);
-    const theme = new ThemeManagerBase({
-      configMgr: { stylesheetFile: file, defaultStylesheetFile: file },
-      settings,
-    });
+  function makeTheme(overrides) {
+    const configMgr = themeConfig({ bundled, overrides });
+    const theme = new ThemeManagerBase({ configMgr, settings: new Settings() });
     theme.reloadStylesheet = vi.fn();
-    return { theme, file };
+    return { theme, file: configMgr.overridesFile };
   }
 
-  it("refuses to overwrite the user stylesheet when the parse reported errors", () => {
+  it("refuses to overwrite overrides.css when the parse reported errors", () => {
+    vi.spyOn(Logger, "error").mockImplementation(() => {});
     const { theme, file } = makeTheme(truncatingCss);
 
     const ok = theme.setCssProperty(".window-tiled-border", "border-color", "rgba(9,9,9,1)");
@@ -63,7 +59,7 @@ describe("Bug forge-y3jy: a stray '}' truncates the stylesheet and the write des
     expect(theme.reloadStylesheet).not.toHaveBeenCalled();
   });
 
-  it("still writes when the stylesheet parsed cleanly", () => {
+  it("still writes when overrides.css parsed cleanly", () => {
     const { theme, file } = makeTheme(
       `.window-tiled-border { border-color: rgba(1,2,3,1); }
 .window-floated-border { border-color: rgba(4,5,6,1); }`
@@ -72,9 +68,7 @@ describe("Bug forge-y3jy: a stray '}' truncates the stylesheet and the write des
     const ok = theme.setCssProperty(".window-tiled-border", "border-color", "rgba(9,9,9,1)");
 
     expect(ok).toBe(true);
-    expect(file.replace_contents).toHaveBeenCalled();
-    const written = new TextDecoder().decode(file.replace_contents.mock.calls[0][0]);
     // The rule after the edited one must survive the round-trip.
-    expect(written).toContain(".window-floated-border");
+    expect(file.content()).toContain(".window-floated-border");
   });
 });
