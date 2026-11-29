@@ -25,9 +25,19 @@ changes stay and everything you didn't change follows the new release. Hand edit
 load the next time Forge is enabled (or you log in); `Super+Shift+r` does not reload
 CSS. Delete `overrides.css` to go back to the defaults.
 
+Two things to know when you edit the file by hand:
+
+- Preferences → Appearance sets `border-radius` on the border and preview selectors
+  and `margin` on `.window-tabbed-tab` from its own settings each time it opens, and
+  rewrites the file when it saves. Change those two in Preferences, not in the file.
+- Your rule also wins over a bundled rule for a state of the same element. A
+  `background-color` or `color` on `.window-tabbed-tab` applies to the active tab too;
+  set `.window-tabbed-tab-active` as well to keep it distinct.
+
 Forge before v2026.12 loaded a full copy, `~/.config/forge/stylesheet/forge/stylesheet.css`.
 On the first start of a newer Forge, every value in that copy that differs from the bundled
 stylesheet moves to `overrides.css`, and the copy is renamed
 `stylesheet.css.migrated`. Cheatsheet rules, and selectors or properties the bundled
 stylesheet doesn't have, are not carried over; copy them from the `.migrated` file
-into `overrides.css` if you want them.
+into `overrides.css` if you want them. If the copy had a syntax error, Forge reads what
+comes before it and lists the `.migrated` file in a notification.
