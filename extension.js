@@ -25,6 +25,7 @@ import Gio from "gi://Gio";
 import { Logger } from "./lib/shared/logger.js";
 import { ConfigManager } from "./lib/shared/settings.js";
 import { ConfigSync } from "./lib/shared/config-sync.js";
+import { migrateConfig } from "./lib/shared/migrate.js";
 import {
   SETTINGS_OVERRIDES,
   SNAPSHOT_KEY,
@@ -100,6 +101,14 @@ export default class ForgeExtension extends Extension {
       }
 
       this.configMgr = new ConfigManager(this);
+      // Before anything reads a config file.
+      const setAside = migrateConfig(this.configMgr, settings);
+      if (setAside.length > 0) {
+        Main.notify(
+          _("Forge moved its config files to ~/.config/forge"),
+          `${_("These old files were left for you to compare and delete:")}\n${setAside.join("\n")}`
+        );
+      }
 
       // Initialize config sync - imports from files if they exist
       this.configSync = new ConfigSync({

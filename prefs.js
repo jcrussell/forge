@@ -16,17 +16,23 @@
  *
  */
 
+import Adw from "gi://Adw";
 import Gdk from "gi://Gdk";
+import GLib from "gi://GLib";
 import Gtk from "gi://Gtk";
 
-import { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
+import {
+  ExtensionPreferences,
+  gettext as _,
+} from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
 
 import { KeyboardPage } from "./lib/prefs/keyboard.js";
 import { AppearancePage } from "./lib/prefs/appearance.js";
 import { SettingsPage, makeAboutButton, findHeaderBar } from "./lib/prefs/settings.js";
 import { FloatingPage } from "./lib/prefs/floating.js";
 import { PortabilityPage } from "./lib/prefs/portability.js";
-import { PREFS_TITLE } from "./lib/shared/settings.js";
+import { ConfigManager, PREFS_TITLE } from "./lib/shared/settings.js";
+import { migrateConfig } from "./lib/shared/migrate.js";
 
 export default class ForgeExtensionPreferences extends ExtensionPreferences {
   settings = this.getSettings();
@@ -49,6 +55,19 @@ export default class ForgeExtensionPreferences extends ExtensionPreferences {
     window.set_title(PREFS_TITLE);
     window._settings = this.settings;
     window._kbdSettings = this.kbdSettings;
+
+    // Before any page reads a config file. After an in-place update Preferences
+    // often runs this first, so it tells the user too, as the shell would.
+    const setAside = migrateConfig(new ConfigManager({ dir: this.dir }), this.settings);
+    if (setAside.length > 0) {
+      const title = _("Forge moved its config files to ~/.config/forge. Left for you to check:");
+      window.add_toast(
+        new Adw.Toast({
+          title: GLib.markup_escape_text(`${title} ${setAside.join(", ")}`, -1),
+          timeout: 0,
+        })
+      );
+    }
 
     // Put About in the window header bar. Adw.PreferencesWindow doesn't expose
     // its header bar, so find it before adding pages (only the chrome exists

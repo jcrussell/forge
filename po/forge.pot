@@ -16,6 +16,18 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: extension.js
+msgid "Forge moved its config files to ~/.config/forge"
+msgstr ""
+
+#: extension.js
+msgid "These old files were left for you to compare and delete:"
+msgstr ""
+
+#: prefs.js
+msgid "Forge moved its config files to ~/.config/forge. Left for you to check:"
+msgstr ""
+
 #: lib/extension/cheatsheet.js
 msgid "Focus"
 msgstr ""
@@ -315,8 +327,8 @@ msgstr ""
 #: lib/prefs/appearance.js
 msgid ""
 "Colors and border sizes cannot be saved until the errors in ~/.config/forge/"
-"stylesheet/forge/overrides.css are fixed. Delete that file to start again "
-"from the default stylesheet."
+"overrides.css are fixed. Delete that file to start again from the default "
+"stylesheet."
 msgstr ""
 
 #: lib/prefs/appearance.js
@@ -469,7 +481,7 @@ msgstr ""
 #: lib/prefs/portability.js
 msgid ""
 "Export your settings and keybindings to JSON files for backup or syncing "
-"across machines. Files are stored in ~/.config/forge/config/"
+"across machines. Files are stored in ~/.config/forge/"
 msgstr ""
 
 #: lib/prefs/portability.js
@@ -563,7 +575,7 @@ msgstr ""
 #: lib/prefs/portability.js
 msgid ""
 "1. Click 'Export' to create settings.json and keybindings.json files\n"
-"2. Copy ~/.config/forge/config/ to your dotfiles or cloud storage\n"
+"2. Copy ~/.config/forge/ to your dotfiles or cloud storage\n"
 "3. On a new machine, place the files and restart Forge to auto-import\n"
 "4. Use Super+Shift+R to manually reload configuration at any time"
 msgstr ""
@@ -994,6 +1006,16 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.forge.gschema.xml
 msgid "Application to launch with hotkey"
+msgstr ""
+
+#: schemas/org.gnome.shell.extensions.forge.gschema.xml
+msgid "Config file migration steps done on this machine"
+msgstr ""
+
+#: schemas/org.gnome.shell.extensions.forge.gschema.xml
+msgid ""
+"Forge moves its files in ~/.config/forge to a new layout once per step; lib/"
+"shared/migrate.js lists them."
 msgstr ""
 
 #: schemas/org.gnome.shell.extensions.forge.gschema.xml

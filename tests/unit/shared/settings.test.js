@@ -77,11 +77,13 @@ describe("ConfigManager", () => {
     });
   });
 
-  describe("stylesheet files", () => {
-    it("puts overrides.css and the legacy copy in the profile stylesheet dir", () => {
-      const dir = `${configManager.confDir}/stylesheet/forge`;
+  describe("user files", () => {
+    it("are all directly in the config dir, for one dotfiles directory", () => {
+      const dir = configManager.confDir;
       expect(configManager.overridesFile.get_path()).toBe(`${dir}/overrides.css`);
-      expect(configManager.legacyStylesheetFile.get_path()).toBe(`${dir}/stylesheet.css`);
+      expect(configManager.windowConfigPath.get_path()).toBe(`${dir}/rules.json`);
+      expect(configManager.settingsConfigPath.get_path()).toBe(`${dir}/settings.json`);
+      expect(configManager.keybindingsConfigPath.get_path()).toBe(`${dir}/keybindings.json`);
     });
   });
 
@@ -103,8 +105,7 @@ describe("ConfigManager", () => {
       // The default mock reports the custom file exists, so it is returned.
       const file = configManager.windowConfigFile;
       expect(file).not.toBeNull();
-      expect(file.get_path()).toContain("window-rules.json");
-      expect(file.get_path()).toContain("config");
+      expect(file.get_path()).toBe(`${configManager.confDir}/rules.json`);
     });
   });
 

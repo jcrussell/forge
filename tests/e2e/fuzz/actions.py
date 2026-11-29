@@ -106,7 +106,7 @@ TILING_ACTIONS = [
     # per-window ops. ShowTabDecorationToggle flips showtab-decoration-enabled (mass
     # create/destroy of tab decorations — the lifecycle area of forge-bomy/v2yz; reset to the
     # `true` default in _reset_workspace). FloatClassToggle mass-floats by window class (shares
-    # the float-toggle body, so it needs the float layout). ConfigReload re-reads window-rules.json +
+    # the float-toggle body, so it needs the float layout). ConfigReload re-reads rules.json +
     # reimports config (the reload/re-apply path).
     _action("ShowTabDecorationToggle", 3, lambda r: {}),
     _action("FloatClassToggle", 2, lambda r: dict(DEFAULT_FLOAT_LAYOUT)),

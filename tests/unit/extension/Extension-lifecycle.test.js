@@ -3,6 +3,9 @@ import Gio from "gi://Gio";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { Settings as MockSettings } from "../../mocks/gnome/Gio.js";
 
+// The order enable() touches the config files in.
+const fileOrder = vi.hoisted(() => []);
+
 // Stub the managers so enable() runs to the end; this test is about the signal
 // handlers extension.js itself connects.
 vi.mock("../../../lib/extension/window.js", () => ({
@@ -30,7 +33,9 @@ vi.mock("../../../lib/extension/extension-theme-manager.js", () => ({
 }));
 vi.mock("../../../lib/shared/config-sync.js", () => ({
   ConfigSync: class {
-    init() {}
+    init() {
+      fileOrder.push("import");
+    }
     destroy() {}
   },
 }));
@@ -46,6 +51,12 @@ vi.mock("../../../lib/extension/indicator.js", () => ({
 vi.mock("../../../lib/shared/settings.js", async (importOriginal) => ({
   ...(await importOriginal()),
   ConfigManager: class {},
+}));
+vi.mock("../../../lib/shared/migrate.js", () => ({
+  migrateConfig: vi.fn(() => {
+    fileOrder.push("migrate");
+    return [];
+  }),
 }));
 
 import ForgeExtension from "../../../extension.js";
@@ -107,5 +118,12 @@ describe("ForgeExtension signal lifecycle", () => {
     const [restoreAt] = restore.mock.invocationCallOrder;
     expect(sessionAt).toBeLessThan(settingsAt);
     expect(settingsAt).toBeLessThan(restoreAt);
+  });
+
+  it("migrates the config files before anything reads them", () => {
+    fileOrder.length = 0;
+    ext.enable();
+    expect(fileOrder).toEqual(["migrate", "import"]);
+    ext.disable();
   });
 });

@@ -138,7 +138,7 @@ describe("forge-3sv2: windowProps setter persists the first override on a fresh 
 
     // The override must land on the writable user path, never the read-only default.
     expect(savedFile).not.toBeNull();
-    expect(savedFile.get_path()).toBe("/home/test/.config/forge/config/window-rules.json");
+    expect(savedFile.get_path()).toBe("/home/test/.config/forge/rules.json");
     expect(savedFile.get_path()).not.toBe(readOnlyDefault.get_path());
     expect(savedFile._writable).toBe(true);
   });

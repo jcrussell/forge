@@ -57,7 +57,7 @@ class TestThemePersistence:
     def test_color_override_persists_and_applies(self, shell_proxy):
         config_dir = shell_proxy.get_config_dir()
         assert config_dir, "could not resolve Forge config dir"
-        overrides = os.path.join(config_dir, "stylesheet", "forge", "overrides.css")
+        overrides = os.path.join(config_dir, "overrides.css")
         existed = os.path.exists(overrides)
         original = _read(overrides) if existed else None
         bridge = "globalThis._forgeTestBridge"
@@ -103,7 +103,7 @@ class TestThemePersistence:
         config_dir = shell_proxy.get_config_dir()
         assert config_dir, "could not resolve Forge config dir"
         folder = os.path.join(config_dir, "stylesheet", "forge")
-        overrides = os.path.join(folder, "overrides.css")
+        overrides = os.path.join(config_dir, "overrides.css")
         legacy = os.path.join(folder, "stylesheet.css")
         migrated_copy = legacy + ".migrated"
         saved = {p: _read(p) for p in (overrides, legacy, migrated_copy) if os.path.exists(p)}
@@ -153,7 +153,7 @@ class TestThemePersistence:
     def test_overrides_keep_the_one_edge_split_hint(self, shell_proxy):
         config_dir = shell_proxy.get_config_dir()
         assert config_dir, "could not resolve Forge config dir"
-        overrides = os.path.join(config_dir, "stylesheet", "forge", "overrides.css")
+        overrides = os.path.join(config_dir, "overrides.css")
         existed = os.path.exists(overrides)
         original = _read(overrides) if existed else None
         bridge = "globalThis._forgeTestBridge"
