@@ -6,6 +6,20 @@ Forge can mirror its settings to `settings.json` and its keybindings to
 cleanly in a dotfiles repo. GSettings stays the live source; the files are an
 import/export layer.
 
+The files hold only what you changed from Forge's defaults, so a later release's
+defaults still reach you. Forge marks them `"version": 2`, and importing one makes
+Forge match the file: a setting or binding the file doesn't list goes back to its
+default. A binding whose value isn't a list is skipped, and a file that isn't in the
+format Forge writes isn't imported at all.
+
+A file with `"version": 1`, or none, is from before v2026.12, when files listed every
+setting, or was written by hand for it. Importing one applies what it lists and
+leaves everything else as it is, as it always did. Forge writes it back as version 2,
+with only your changes, the next time it exports; to keep a hand-written partial file
+that way, leave its version at 1 and Auto-sync off. Exporting also forgets values
+stored at their default, which an import before v2026.12 left behind. A Forge before
+v2026.12 importing a version 2 file leaves settings the file doesn't list as they are.
+
 - **Export:** Preferences → Portability → Export current settings. This also turns
   on **Auto-sync changes**, which rewrites the files whenever a setting changes.
 - **Reload:** Preferences → Portability → Import from files, or `Super+Shift+r`,

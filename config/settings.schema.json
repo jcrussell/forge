@@ -11,7 +11,7 @@
     },
     "version": {
       "type": "integer",
-      "description": "Schema version number",
+      "description": "File format version. Forge writes 2: the file lists every setting changed from its default, and importing it resets the rest. Importing a file with version 1 leaves settings it does not list as they are.",
       "minimum": 1
     },
     "behavior": {

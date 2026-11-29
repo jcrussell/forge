@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
 import { ConfigSync } from "../../lib/shared/config-sync.js";
+import { userValueApi } from "../mocks/helpers/settingsUserValues.js";
 
 /**
  * Bug forge-rt10: config-sync auto-export resurrects a user-deleted portable
@@ -47,6 +48,7 @@ describe("Bug forge-rt10: auto-export must not resurrect deleted portable files"
       set_double: (k, v) => store.set(k, { type: "d", value: v }),
       get_strv: (k) => store.get(k)?.value ?? [],
       set_strv: (k, v) => store.set(k, { type: "as", value: v }),
+      ...userValueApi({ read: (k) => store.get(k)?.value, remove: (k) => store.delete(k) }),
       connect: (signal, callback) => {
         if (!signals[signal]) signals[signal] = [];
         const id = signals[signal].length + 1;

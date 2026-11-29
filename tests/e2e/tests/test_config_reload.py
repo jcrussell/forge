@@ -158,6 +158,55 @@ class TestConfigExport:
                     with open(path, "w", encoding="utf-8") as f:
                         f.write(content)
 
+    def test_portable_files_hold_only_changed_keys(self, shell_proxy, restore_settings):
+        """forge-exgz: export writes only keys the user changed, and importing a key at
+        its default resets it instead of storing the default as the user's value."""
+        config_dir = shell_proxy.get_config_dir()
+        assert config_dir, "could not resolve Forge config dir from the extension"
+        paths = [
+            os.path.join(config_dir, "config", f"{n}.json") for n in ("settings", "keybindings")
+        ]
+        saved = {p: open(p, encoding="utf-8").read() if os.path.exists(p) else None for p in paths}
+        restore_settings.set("config-file-sync-enabled", False)
+        restore_settings.set("focus-border-radius", 20)
+
+        def stored_at_default(keys):
+            """Of `keys`, those dconf holds no value for, or holds the default for."""
+            js = (
+                "(() => { const s = Main.extensionManager.lookup(%s).stateObj.settings;"
+                " return JSON.stringify(%s.filter((k) => { const u = s.get_user_value(k);"
+                " return !u || u.equal(s.get_default_value(k)); })); })()"
+            ) % (json.dumps(FORGE_UUID), json.dumps(keys))
+            return shell_proxy.eval(js)
+
+        try:
+            shell_proxy.invoke_forge_action({"name": "ConfigExport"})
+            with open(paths[0], encoding="utf-8") as f:
+                exported = json.load(f)
+            keys = [k for group in exported.values() if isinstance(group, dict) for k in group]
+            assert "focus-border-radius" in keys
+            assert stored_at_default(keys) == [], "export wrote keys at their default"
+
+            # The same file with the radius back at its default. Import resets every
+            # key a file doesn't list, so keep the rest (the session's logging keys).
+            exported["appearance"]["focus-border-radius"] = 14
+            with open(paths[0], "w", encoding="utf-8") as f:
+                json.dump(exported, f)
+            shell_proxy.invoke_forge_action({"name": "ConfigReload"})
+            wait_for(
+                lambda: stored_at_default(["focus-border-radius"]),
+                predicate=lambda left: left == ["focus-border-radius"],
+                message="importing the default should reset the key, not store it",
+            )
+        finally:
+            for path, content in saved.items():
+                if content is None:
+                    if os.path.exists(path):
+                        os.remove(path)
+                else:
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(content)
+
     def test_bundled_rules_apply_under_the_users_file(self, shell_proxy):
         """forge-2rpc: window-rules.json holds only the user's side: their rules apply,
         every bundled rule applies too, and one listed in disabledDefaults doesn't."""

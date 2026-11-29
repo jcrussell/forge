@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
 import { ConfigSync } from "../../../lib/shared/config-sync.js";
+import { userValueApi } from "../../mocks/helpers/settingsUserValues.js";
 
 /**
  * ConfigSync behavioral tests
@@ -18,8 +19,9 @@ describe("ConfigSync", () => {
   /**
    * Creates a mock GSettings object that tracks GVariant types alongside values.
    * Each value is stored as { type, value } so get_value().get_type_string() works.
+   * `defaults` are the schema defaults: what a getter returns for an unset key.
    */
-  function createTypedSettings() {
+  function createTypedSettings(defaults = {}) {
     const store = new Map();
     const signals = {};
 
@@ -31,31 +33,31 @@ describe("ConfigSync", () => {
         }
         return { get_type_string: () => entry.type };
       },
-      get_boolean: (key) => store.get(key)?.value ?? false,
+      get_boolean: (key) => store.get(key)?.value ?? defaults[key] ?? false,
       set_boolean: (key, value) => {
         store.set(key, { type: "b", value });
       },
-      get_uint: (key) => store.get(key)?.value ?? 0,
+      get_uint: (key) => store.get(key)?.value ?? defaults[key] ?? 0,
       set_uint: (key, value) => {
         store.set(key, { type: "u", value });
       },
-      get_uint64: (key) => store.get(key)?.value ?? 0,
+      get_uint64: (key) => store.get(key)?.value ?? defaults[key] ?? 0,
       set_uint64: (key, value) => {
         store.set(key, { type: "u", value });
       },
-      get_int: (key) => store.get(key)?.value ?? 0,
+      get_int: (key) => store.get(key)?.value ?? defaults[key] ?? 0,
       set_int: (key, value) => {
         store.set(key, { type: "i", value });
       },
-      get_string: (key) => store.get(key)?.value ?? "",
+      get_string: (key) => store.get(key)?.value ?? defaults[key] ?? "",
       set_string: (key, value) => {
         store.set(key, { type: "s", value });
       },
-      get_double: (key) => store.get(key)?.value ?? 0.0,
+      get_double: (key) => store.get(key)?.value ?? defaults[key] ?? 0.0,
       set_double: (key, value) => {
         store.set(key, { type: "d", value });
       },
-      get_strv: (key) => store.get(key)?.value ?? [],
+      get_strv: (key) => store.get(key)?.value ?? defaults[key] ?? [],
       set_strv: (key, value) => {
         store.set(key, { type: "as", value });
       },
@@ -75,6 +77,11 @@ describe("ConfigSync", () => {
           signals[signal].forEach((s) => s.callback(obj, ...args));
         }
       },
+      ...userValueApi({
+        read: (k) => store.get(k)?.value,
+        remove: (k) => store.delete(k),
+        defaults,
+      }),
       _store: store,
       _signals: signals,
     };
@@ -423,6 +430,130 @@ describe("ConfigSync", () => {
     });
   });
 
+  // forge-exgz: the files hold only what the user changed, and import resets the
+  // rest, so a later release's defaults still reach a sync user.
+  describe("portable files hold only changed keys (forge-exgz)", () => {
+    const defaults = {
+      "tiling-mode-enabled": true,
+      "window-gap-size": 4,
+      "focus-border-toggle": ["<Super>x"],
+      "mod-mask-mouse-tile": "None",
+    };
+
+    beforeEach(() => {
+      configSync.destroy();
+      settings = createTypedSettings(defaults);
+      kbdSettings = createTypedSettings(defaults);
+      configSync = new ConfigSync({ configMgr, settings, kbdSettings });
+    });
+
+    it("exports only keys that differ from their default", () => {
+      settings.set_uint("window-gap-size", 8);
+      settings.set_boolean("tiling-mode-enabled", true); // stored, but at its default
+      kbdSettings.set_strv("focus-border-toggle", ["<Super>b"]);
+      kbdSettings.set_string("mod-mask-mouse-tile", "None");
+
+      configSync.exportSettings();
+      configSync.exportKeybindings();
+
+      const exported = Object.assign({}, ...Object.values(configMgr.settingsProps));
+      expect(exported["window-gap-size"]).toBe(8);
+      expect(exported).not.toHaveProperty("tiling-mode-enabled");
+      expect(configMgr.keybindingsProps.bindings).toEqual({ "focus-border-toggle": ["<Super>b"] });
+      expect(configMgr.keybindingsProps).not.toHaveProperty("mod-mask-mouse-tile");
+      expect(configMgr.settingsProps.version).toBe(2);
+      expect(configMgr.keybindingsProps.version).toBe(2);
+    });
+
+    it("resets keys the file lacks or holds at their default instead of storing them", () => {
+      settings.set_uint("window-gap-size", 12);
+      settings.set_boolean("tiling-mode-enabled", false);
+      configMgr._settingsProps = { version: 2, appearance: { "window-gap-size": 4 } };
+
+      configSync.importSettings();
+
+      expect(settings.get_user_value("window-gap-size")).toBeNull();
+      expect(settings.get_user_value("tiling-mode-enabled")).toBeNull();
+      expect(settings.get_boolean("tiling-mode-enabled")).toBe(true);
+    });
+
+    // A file from before v2026.12, or written by hand for it: import never reset
+    // what such a file didn't list, and the settings are only in dconf.
+    it.each([[1], [undefined]])(
+      "leaves keys alone that a version %s file doesn't list",
+      (version) => {
+        settings.set_uint("window-gap-size", 12);
+        settings.set_boolean("tiling-mode-enabled", false);
+        kbdSettings.set_string("mod-mask-mouse-tile", "Alt");
+        kbdSettings.set_strv("window-swap-left", ["<Super>h"]);
+        configMgr._settingsProps = { version, appearance: { "window-gap-size": 4 } };
+        configMgr._keybindingsProps = {
+          version,
+          bindings: { "focus-border-toggle": ["<Super>b"] },
+        };
+
+        configSync.importSettings();
+        configSync.importKeybindings();
+
+        // Listed at its default: reset, not stored.
+        expect(settings.get_user_value("window-gap-size")).toBeNull();
+        expect(settings.get_boolean("tiling-mode-enabled")).toBe(false);
+        expect(kbdSettings.get_strv("focus-border-toggle")).toEqual(["<Super>b"]);
+        expect(kbdSettings.get_string("mod-mask-mouse-tile")).toBe("Alt");
+        expect(kbdSettings.get_strv("window-swap-left")).toEqual(["<Super>h"]);
+      }
+    );
+
+    // An import before v2026.12 stored every key; exporting clears those.
+    it("export clears values stored at their default and keeps real changes", () => {
+      settings.set_uint("window-gap-size", 4); // the default, stored
+      settings.set_boolean("tiling-mode-enabled", false); // a change
+      kbdSettings.set_strv("focus-border-toggle", ["<Super>x"]); // the default, stored
+
+      configSync.exportAll();
+
+      expect(settings.get_user_value("window-gap-size")).toBeNull();
+      expect(kbdSettings.get_user_value("focus-border-toggle")).toBeNull();
+      expect(settings.get_boolean("tiling-mode-enabled")).toBe(false);
+    });
+
+    // A file that isn't the shape Forge writes (a bad merge) must change nothing.
+    it.each([[[]], ["not json"], [{ version: 2, behavior: [] }], [{ version: 2, behavior: "x" }]])(
+      "refuses to import a settings.json shaped like %j",
+      (props) => {
+        settings.set_uint("window-gap-size", 12);
+        configMgr._settingsProps = props;
+
+        expect(configSync.importSettings()).toBe(false);
+        expect(settings.get_uint("window-gap-size")).toBe(12);
+      }
+    );
+
+    it("refuses to import keybindings whose bindings aren't an object", () => {
+      kbdSettings.set_strv("focus-border-toggle", ["<Super>b"]);
+      configMgr._keybindingsProps = { version: 1, bindings: ["<Super>b"] };
+
+      expect(configSync.importKeybindings()).toBe(false);
+      expect(kbdSettings.get_strv("focus-border-toggle")).toEqual(["<Super>b"]);
+    });
+
+    it("sets a changed keybinding and resets the ones the file lacks", () => {
+      kbdSettings.set_string("mod-mask-mouse-tile", "Alt");
+      configMgr._keybindingsProps = {
+        version: 2,
+        bindings: { "focus-border-toggle": ["<Super>b"], "window-swap-left": "garbage" },
+      };
+      kbdSettings.set_strv("window-swap-left", ["<Super>h"]);
+
+      configSync.importKeybindings();
+
+      expect(kbdSettings.get_strv("focus-border-toggle")).toEqual(["<Super>b"]);
+      expect(kbdSettings.get_user_value("mod-mask-mouse-tile")).toBeNull();
+      // A malformed entry leaves that binding as it is.
+      expect(kbdSettings.get_strv("window-swap-left")).toEqual(["<Super>h"]);
+    });
+  });
+
   describe("respects a disabled auto-sync toggle on startup (forge-orrf)", () => {
     it("does not force config-file-sync-enabled true when portable files exist", () => {
       configMgr.hasPortableConfig = () => true;
@@ -449,7 +580,7 @@ describe("ConfigSync", () => {
 
     beforeEach(() => {
       configMgr.hasPortableConfig = () => true;
-      configMgr._settingsProps = { appearance: { "window-gap-size": 4 } };
+      configMgr._settingsProps = { version: 1, appearance: { "window-gap-size": 4 } };
       configMgr._keybindingsProps = { bindings: {} };
       settings.set_uint("window-gap-size", 12);
     });

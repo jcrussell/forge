@@ -529,7 +529,7 @@ msgid "Export current settings"
 msgstr ""
 
 #: lib/prefs/portability.js
-msgid "Save all settings and keybindings to JSON files"
+msgid "Save the settings and keybindings you changed to JSON files"
 msgstr ""
 
 #: lib/prefs/portability.js

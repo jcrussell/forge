@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { ConfigSync } from "../../lib/shared/config-sync.js";
+import { userValueApi } from "../mocks/helpers/settingsUserValues.js";
 
 /**
  * Bug forge-7m2f (audit-2026-07b): forge-1n2v/forge-q9e5 fixed the PRODUCERS
@@ -43,6 +44,7 @@ describe("Bug forge-7m2f: export/import status reaches every caller", () => {
       set_strv: () => {},
       connect: () => 1,
       disconnect: () => {},
+      ...userValueApi({ read: (k) => store.get(k), remove: (k) => store.delete(k) }),
       _store: store,
     };
     const configMgr = {

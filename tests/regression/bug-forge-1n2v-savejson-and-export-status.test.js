@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ConfigManager } from "../../lib/shared/settings.js";
 import { ConfigSync } from "../../lib/shared/config-sync.js";
 import { File } from "../mocks/gnome/Gio.js";
+import { userValueApi } from "../mocks/helpers/settingsUserValues.js";
 
 /**
  * Bug forge-1n2v (audit-2026-07 / C21) + forge-q9e5 (C23): _saveJsonConfig returned
@@ -64,6 +65,7 @@ describe("Bug forge-1n2v/forge-q9e5: save/export/import report real success", ()
         set_strv: () => {},
         connect: () => 1,
         disconnect: () => {},
+        ...userValueApi({ read: (k) => store.get(k), remove: (k) => store.delete(k) }),
         _store: store,
       };
       const configMgr = {
