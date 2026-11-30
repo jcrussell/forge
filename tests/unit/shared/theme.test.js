@@ -279,6 +279,7 @@ describe("ThemeManagerBase", () => {
     it("writes overrides.css even when nothing differs", () => {
       const { overrides } = migrate({ legacy: bundledCss });
       expect(overrides.content()).toMatch(/^\/\*.*\*\/$/s);
+      expect(overrides.content()).toContain("docs/user/theming.md");
     });
 
     it("keeps what parsed from a legacy file with a syntax error, and says it is partial", () => {

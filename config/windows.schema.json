@@ -8,6 +8,10 @@
       "type": "string",
       "description": "JSON Schema reference"
     },
+    "$comment": {
+      "type": "string",
+      "description": "A link to the user guide page for this file, written by Forge. Ignored on import."
+    },
     "overrides": {
       "type": "array",
       "description": "List of window override rules",
