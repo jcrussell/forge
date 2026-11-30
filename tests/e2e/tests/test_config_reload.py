@@ -331,6 +331,7 @@ class TestConfigExport:
             assert "Conky" not in classes, "a default the user deleted came back"
             assert "Brave-browser" in classes, "a rule bundled since v48 was not applied"
             migrated = json.loads(_read(paths["rules.json"]))
+            assert "docs/user/rules.md" in migrated.pop("$comment"), migrated
             assert migrated == {
                 "overrides": [{"wmClass": PROBE_CLASS, "mode": "float"}],
                 "disabledDefaults": [conky],

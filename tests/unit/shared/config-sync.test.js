@@ -191,6 +191,7 @@ describe("ConfigSync", () => {
       // Export to config manager
       configSync.exportSettings();
       expect(configMgr.settingsProps).not.toBeNull();
+      expect(configMgr.settingsProps.$comment).toContain("docs/user/config.md");
 
       // Modify all settings to different values
       settings.set_boolean("tiling-mode-enabled", false);
@@ -410,6 +411,7 @@ describe("ConfigSync", () => {
       // Export keybindings
       configSync.exportKeybindings();
       expect(configMgr.keybindingsProps).not.toBeNull();
+      expect(configMgr.keybindingsProps.$comment).toContain("docs/user/keybindings.md");
       expect(configMgr.keybindingsProps["mod-mask-mouse-tile"]).toBe("Super");
       expect(configMgr.keybindingsProps.bindings["focus-border-toggle"]).toEqual(["<Super>b"]);
 

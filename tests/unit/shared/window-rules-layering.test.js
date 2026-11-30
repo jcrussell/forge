@@ -9,6 +9,12 @@ import { memoryFile } from "../../mocks/helpers/stylesheets.js";
 // (forge-2rpc).
 
 const rule = (wmClass, mode = "float") => ({ wmClass, mode });
+/** The rules a written rules.json holds, after checking its link to the user guide. */
+const rulesIn = (json) => {
+  const { $comment, ...rules } = JSON.parse(json);
+  expect($comment).toContain("docs/user/rules.md");
+  return rules;
+};
 // Two releases before v2026.12: [A, B, Gone], then [A, B, C] (Gone dropped, C added).
 const [A, B, C, Gone] = [rule("A"), rule("B"), rule("C"), rule("Gone")];
 // Added after v2026.12's history was frozen.
@@ -39,7 +45,7 @@ function makeConfig({ user, legacy, bundled = [A, B, C, D] } = {}) {
   ]) {
     Object.defineProperty(configMgr, name, { get: () => file, configurable: true });
   }
-  const written = () => JSON.parse(files.user.content());
+  const written = () => rulesIn(files.user.content());
   // lib/shared/migrate.js runs this at enable() and moves windows.json aside.
   const migrate = () => configMgr.convertLegacyWindowRules(files.legacy);
   return { configMgr, files, written, migrate };
@@ -224,7 +230,7 @@ describe("forge-2rpc: migrating a v2026.11.0 windows.json with the real bundled 
 
     configMgr.convertLegacyWindowRules(legacy);
     const rules = configMgr.windowProps.overrides;
-    return { rules, written: JSON.parse(user.content()) };
+    return { rules, written: rulesIn(user.content()) };
   }
 
   it("keeps a deleted default off and applies the rules added since", () => {

@@ -76,6 +76,7 @@ describe("migrateConfig", () => {
     const { setAside } = run();
 
     expect(JSON.parse(contentAt(`${conf}/rules.json`))).toEqual({
+      $comment: expect.stringContaining("docs/user/rules.md"),
       overrides: [rule("C")],
       disabledDefaults: [rule("B")],
     });

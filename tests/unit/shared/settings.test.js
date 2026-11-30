@@ -289,7 +289,10 @@ describe("ConfigManager", () => {
       expect(mockFile.replace_contents).toHaveBeenCalled();
       // replace_contents receives UTF-8 bytes (TextEncoder), matching how the read path decodes.
       const writtenContents = new TextDecoder().decode(mockFile.replace_contents.mock.calls[0][0]);
-      expect(JSON.parse(writtenContents)).toEqual(sampleWindowConfig);
+      expect(JSON.parse(writtenContents)).toEqual({
+        $comment: expect.stringContaining("docs/user/rules.md"),
+        ...sampleWindowConfig,
+      });
     });
 
     it("should format JSON with 4-space indentation", () => {
