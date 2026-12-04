@@ -164,6 +164,17 @@ export function createMockStage(options = {}) {
     set_key_focus: vi.fn((actor) => {
       keyFocus = actor;
     }),
+    // Clutter's pick over windows whose input region fills their frame: the topmost shown
+    // window actor whose frame rect contains the point. Stub it for a click-through window.
+    get_actor_at_pos: vi.fn(
+      (_pickMode, x, y) =>
+        (global.get_window_actors?.() ?? []).findLast((actor) => {
+          const metaWindow = actor.meta_window;
+          if (!metaWindow || actor.visible === false || metaWindow.minimized) return false;
+          const { x: wx, y: wy, width, height } = metaWindow.get_frame_rect();
+          return x >= wx && x <= wx + width && y >= wy && y <= wy + height;
+        }) ?? null
+    ),
   };
 }
 

@@ -69,6 +69,12 @@ export const AnimationMode = {
   EASE_OUT_QUAD: 1,
 };
 
+export const PickMode = {
+  NONE: 0,
+  REACTIVE: 1,
+  ALL: 2,
+};
+
 // Clutter key symbol + event-handler return constants used by the cheatsheet.
 export const KEY_Escape = 0xff1b;
 export const EVENT_STOP = true;
@@ -109,6 +115,7 @@ export default {
   ActorAlign,
   Orientation,
   AnimationMode,
+  PickMode,
   KEY_Escape,
   EVENT_STOP,
   EVENT_PROPAGATE,

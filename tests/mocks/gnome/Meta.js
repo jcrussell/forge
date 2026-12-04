@@ -59,6 +59,7 @@ export class Window extends withSignals() {
     this.minimized = params.minimized ?? false;
     this.fullscreen = params.fullscreen ?? false;
     this._window_type = "window_type" in params ? params.window_type : WindowType.NORMAL;
+    this._override_redirect = params.override_redirect ?? false;
     this._transient_for = "transient_for" in params ? params.transient_for : null;
     this._allows_resize = "allows_resize" in params ? params.allows_resize : true;
     this._workspace = params.workspace ?? null;
