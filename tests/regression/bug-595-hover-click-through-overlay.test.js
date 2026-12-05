@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
-import { Rectangle } from "../mocks/gnome/Meta.js";
+import { PickMode } from "../mocks/gnome/Clutter.js";
+import { Rectangle, WindowType } from "../mocks/gnome/Meta.js";
 
 /**
  * forge-ext/forge#595: with focus on hover, a click-through override-redirect window, such as
@@ -10,7 +11,7 @@ import { Rectangle } from "../mocks/gnome/Meta.js";
  */
 describe("Bug #595: focus on hover looks through a click-through overlay", () => {
   let ctx;
-  const POINTER = [100, 100];
+  const POINTER = [300, 120];
   const covering = () => new Rectangle({ x: 0, y: 0, width: 400, height: 400 });
 
   beforeEach(() => {
@@ -21,6 +22,13 @@ describe("Bug #595: focus on hover looks through a click-through overlay", () =>
 
   // A window actor at the top of the stage's window group
   const windowActor = (metaWindow) => ({ meta_window: metaWindow, get_parent: () => null });
+
+  // The pick lands on a surface of this window: a Wayland surface actor sits in a container
+  // under the window actor
+  const pickLandsOn = (actor) =>
+    global.stage.get_actor_at_pos.mockReturnValue({
+      get_parent: () => ({ get_parent: () => actor }),
+    });
 
   const appAndOverlay = () => {
     const app = createMockWindow({ id: 1, rect: covering(), workspace: ctx.workspaces[0] });
@@ -37,11 +45,27 @@ describe("Bug #595: focus on hover looks through a click-through overlay", () =>
 
   it("finds the window under an overlay that lets the pointer through", () => {
     const { app, appActor } = appAndOverlay();
-    // The overlay has no input region: the pick lands on the app's surface, a child of its
-    // window actor
-    global.stage.get_actor_at_pos.mockReturnValue({ get_parent: () => appActor });
+    // The overlay has no input region there
+    pickLandsOn(appActor);
 
     expect(ctx.windowManager._getMetaWindowAtPointer(POINTER)).toBe(app);
+    expect(global.stage.get_actor_at_pos).toHaveBeenCalledWith(PickMode.REACTIVE, ...POINTER);
+  });
+
+  it("finds no window to focus when a menu is open under the overlay", () => {
+    const { appActor } = appAndOverlay();
+    const menu = createMockWindow({
+      id: 3,
+      rect: covering(),
+      workspace: ctx.workspaces[0],
+      window_type: WindowType.POPUP_MENU,
+    });
+    const menuActor = windowActor(menu);
+    const overlayActor = global.get_window_actors().at(-1);
+    global.get_window_actors.mockReturnValue([appActor, menuActor, overlayActor]);
+    pickLandsOn(menuActor);
+
+    expect(ctx.windowManager._getMetaWindowAtPointer(POINTER)).toBe(null);
   });
 
   it("finds no window to focus when the overlay takes the pointer", () => {
