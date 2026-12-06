@@ -58,8 +58,17 @@ A task that is the fix for a bug is the bug's child, not a replacement for it.
 - `needs-data`: can't move until a reporter sends logs or a repro. Keeps its band;
   `bd ready --exclude-label needs-data` hides it from the work queue. Put what to
   capture in the bead's notes.
+- `fix-on-branch`: fixed on a branch that isn't on `main` yet. See [Closing](#closing).
 
 Don't add area or provenance labels; search and `bd list` cover them.
+
+## Closing
+
+Close a bead when its fix is on `main`. Beads has no branches: a closed bead is closed
+everywhere. While the fix is only on a branch, keep the bead open, `bd note` the
+branch and the fix's commit subject (a rebase changes the hash), and add
+`fix-on-branch`. A bug that only ever existed on an unmerged branch closes when it
+is fixed there.
 
 ## Required rationale line
 
