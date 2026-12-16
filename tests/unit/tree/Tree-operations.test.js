@@ -532,6 +532,24 @@ describe("Tree Operations", () => {
   });
 
   describe("move", () => {
+    // forge-f8xt: moving the only window out of a container removes the container.
+    it("removes the container the moved window was the only child of", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      monitor.layout = LAYOUT_TYPES.HSPLIT;
+
+      const left = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+      const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      con.layout = LAYOUT_TYPES.VSPLIT;
+      const node = ctx.tree.createNode(con.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+      left.mode = WINDOW_MODES.TILE;
+      node.mode = WINDOW_MODES.TILE;
+
+      expect(ctx.tree.move(node, MotionDirection.LEFT)).toBe(true);
+
+      expect(node.parentNode).toBe(monitor);
+      expect(monitor.childNodes).not.toContain(con);
+    });
+
     it("should move window to the right", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       monitor.layout = LAYOUT_TYPES.HSPLIT;
