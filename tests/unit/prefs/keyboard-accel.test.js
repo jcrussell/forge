@@ -1,19 +1,34 @@
 import { describe, it, expect } from "vitest";
 import { accelStrvFromInput, findAccelConflicts } from "../../../lib/prefs/keyboard-accel.js";
 
-// Tiny fakes for the Gtk accelerator API. "<Super>a" / "<Super>b" parse to
-// nonzero keys (valid); anything else ("bogus") parses to key 0 (invalid).
-// accelerator_name returns a canonical string for valid keys.
-const KEYS = { "<Super>a": 65, "<Super>b": 66 };
-const NAMES = { 65: "<Super>a", 66: "<Super>b" };
+// Tiny fakes for the Gtk/Gdk accelerator API. Known names parse to their real
+// keyval and modifier mask (Shift 1, Super 1 << 26); anything else ("bogus")
+// parses to key 0 (invalid). unicode mirrors Gdk.keyval_to_unicode: nonzero for
+// keys that type a character, 0 for function, Print and media keys.
+const KEYVALS = {
+  a: 0x61,
+  b: 0x62,
+  x: 0x78,
+  space: 0x20,
+  F12: 0xffc9,
+  Print: 0xff61,
+  XF86AudioPlay: 0x1008ff14,
+};
+const MODS = { "": 0, "<Shift>": 1, "<Super>": 1 << 26 };
+const UNICODE = { 0x61: 0x61, 0x62: 0x62, 0x78: 0x78, 0x20: 0x20 };
 
 const gtk = {
   parse: (x) => {
-    const key = KEYS[x] ?? 0;
-    return [key !== 0, key, key !== 0 ? 8 : 0];
+    const [, mod, keyName] = x.match(/^((?:<[^>]*>)?)(.*)$/);
+    const key = (MODS[mod] !== undefined && KEYVALS[keyName]) || 0;
+    return [key !== 0, key, key !== 0 ? MODS[mod] : 0];
   },
   valid: (key) => key !== 0,
-  name: (key) => NAMES[key],
+  name: (key, mods) => {
+    const mod = Object.keys(MODS).find((m) => MODS[m] === mods);
+    return mod + Object.keys(KEYVALS).find((k) => KEYVALS[k] === key);
+  },
+  unicode: (key) => UNICODE[key] ?? 0,
 };
 
 describe("accelStrvFromInput (forge-f5sl)", () => {
@@ -32,6 +47,22 @@ describe("accelStrvFromInput (forge-f5sl)", () => {
     expect(accelStrvFromInput("<Super>a,<Super>b", gtk)).toEqual({
       valid: true,
       strv: ["<Super>a", "<Super>b"],
+    });
+  });
+
+  it("rejects a typing key with no modifier or only Shift (forge-npug)", () => {
+    for (const input of ["a", "<Shift>a", "space", "<Super>a,a"]) {
+      expect(accelStrvFromInput(input, gtk)).toEqual({ valid: false, strv: null });
+    }
+  });
+
+  it("accepts a key that types nothing with no modifier (forge-npug)", () => {
+    for (const input of ["F12", "Print", "XF86AudioPlay"]) {
+      expect(accelStrvFromInput(input, gtk)).toEqual({ valid: true, strv: [input] });
+    }
+    expect(accelStrvFromInput("<Super>x,F12", gtk)).toEqual({
+      valid: true,
+      strv: ["<Super>x", "F12"],
     });
   });
 

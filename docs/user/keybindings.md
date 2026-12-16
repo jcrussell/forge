@@ -42,6 +42,9 @@ Preferences → Keyboard.
 Next/previous walks the focused window's tiled siblings, which is the
 unambiguous way to cycle a stacked or tabbed container.
 
+A shortcut needs a modifier other than Shift unless its key types nothing, such
+as `F12`, `Print` or a media key; Preferences rejects `a` or `Shift+a` alone.
+
 ## GNOME shortcuts Forge takes over
 
 While enabled, Forge clears GNOME settings that collide with its own: edge tiling,
