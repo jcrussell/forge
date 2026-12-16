@@ -65,6 +65,7 @@ export function createMockDisplay(options = {}) {
       return idx === -1 ? 0 : idx;
     }),
     get_monitor_scale: vi.fn(() => 1),
+    get_primary_monitor: vi.fn(() => 0),
     get_monitor_neighbor_index: vi.fn(() => -1),
     get_tab_list: vi.fn(() => []),
     sort_windows_by_stacking: vi.fn((windows) => windows),

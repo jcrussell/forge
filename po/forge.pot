@@ -100,6 +100,26 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
+#: lib/extension/command.js
+msgid "Forge diagnostics saved"
+msgstr ""
+
+#: lib/extension/command.js
+msgid "Attach this file to your bug report:"
+msgstr ""
+
+#: lib/extension/command.js
+msgid "Don't attach anything in this folder; it has the real titles:"
+msgstr ""
+
+#: lib/extension/command.js
+msgid "Could not write:"
+msgstr ""
+
+#: lib/extension/command.js
+msgid "Forge diagnostics not saved"
+msgstr ""
+
 #: lib/extension/indicator.js lib/prefs/settings.js
 msgid "Tiling"
 msgstr ""
@@ -1260,4 +1280,8 @@ msgstr ""
 
 #: schemas/org.gnome.shell.extensions.forge.gschema.xml
 msgid "Export configuration"
+msgstr ""
+
+#: schemas/org.gnome.shell.extensions.forge.gschema.xml
+msgid "Save diagnostics for a bug report"
 msgstr ""
