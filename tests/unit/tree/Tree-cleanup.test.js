@@ -105,6 +105,34 @@ describe("Tree Cleanup and Container Management", () => {
       expect(monitor.childNodes).not.toContain(container);
     });
 
+    // forge-5ng: the monitor the container leaves empty resets its layout.
+    it("resets the monitor layout when the container leaves it empty", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      monitor.layout = LAYOUT_TYPES.TABBED;
+
+      const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      const node = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+
+      ctx.tree.removeNode(node);
+
+      expect(monitor.layout).toBe(LAYOUT_TYPES.HSPLIT);
+    });
+
+    // forge-n48d: a chain of one-child containers goes whole, not one level.
+    it("removes every container the window is the only child of", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      monitor.layout = LAYOUT_TYPES.TABBED;
+
+      const outer = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      const inner = ctx.tree.createNode(outer.nodeValue, NODE_TYPES.CON, new Bin());
+      const node = ctx.tree.createNode(inner.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+
+      ctx.tree.removeNode(node);
+
+      expect(monitor.childNodes).toHaveLength(0);
+      expect(monitor.layout).toBe(LAYOUT_TYPES.HSPLIT);
+    });
+
     it("should keep container when multiple children remain", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
