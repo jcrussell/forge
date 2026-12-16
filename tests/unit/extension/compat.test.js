@@ -364,3 +364,31 @@ describe("isFixedSize", () => {
     }
   );
 });
+
+// forge-ltym: Mutter 50 dropped meta_is_wayland_compositor with its X11 session.
+describe("isWaylandCompositor", () => {
+  it.each([
+    ["49.3", false, false],
+    ["49.3", true, true],
+  ])("asks Mutter %s, which says %s", async (version, wayland, expected) => {
+    const Compat = await loadCompat(version);
+    const Meta = (await import("gi://Meta")).default;
+    const isWayland = vi.spyOn(Meta, "is_wayland_compositor").mockReturnValue(wayland);
+
+    expect(Compat.isWaylandCompositor()).toBe(expected);
+    expect(isWayland).toHaveBeenCalledOnce();
+    isWayland.mockRestore();
+  });
+
+  it.each([["50.0"], ["51.0"]])("is true on Mutter %s, which has no such call", async (version) => {
+    const Compat = await loadCompat(version);
+    const Meta = (await import("gi://Meta")).default;
+    const original = Meta.is_wayland_compositor;
+    delete Meta.is_wayland_compositor;
+    try {
+      expect(Compat.isWaylandCompositor()).toBe(true);
+    } finally {
+      Meta.is_wayland_compositor = original;
+    }
+  });
+});
