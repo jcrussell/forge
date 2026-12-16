@@ -27,9 +27,11 @@ CSS. Delete `overrides.css` to go back to the defaults.
 
 Two things to know when you edit the file by hand:
 
-- Preferences → Appearance sets `border-radius` on the border and preview selectors
-  and `margin` on `.window-tabbed-tab` from its own settings each time it opens, and
-  rewrites the file when it saves. Change those two in Preferences, not in the file.
+- Forge sets `border-radius` on the border and preview selectors and `margin` on
+  `.window-tabbed-tab` from its settings when it starts and whenever those settings
+  change, overwriting a hand edit of them. Change those two in Preferences → Appearance,
+  not in the file. Preferences also rewrites the file when it saves, so make hand edits
+  while it is closed.
 - Your rule also wins over a bundled rule for a state of the same element. A
   `background-color` or `color` on `.window-tabbed-tab` applies to the active tab too;
   set `.window-tabbed-tab-active` as well to keep it distinct.

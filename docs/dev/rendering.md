@@ -144,6 +144,14 @@ the bundled value, and `removeCssOverride` (the Reset buttons) drops it, so a ch
 to the bundled CSS reaches every user without a version bump. `migrateConfig` (`lib/shared/migrate.js`) first converts the pre-overrides full copy
 (`convertLegacyStylesheet`) and renames it `stylesheet.css.migrated`. Preferences bumps
 `css-updated` after a write and the shell reloads St.
+The shell writes too, but only `focus-border-radius` and `tabbed-tab-margin`:
+`syncSettingsToCss()` runs at `enable()` and when either key changes, so a value set
+by gsettings or a `settings.json` import reaches the stylesheet without Preferences.
+It re-reads `overrides.css` before writing, so edits Preferences made are kept.
+Preferences does not re-read: it writes from the copy it loaded when it opened. Its
+spin rows are bound to the same two keys and write the same values, so the shell's
+writes survive, but a hand edit made while Preferences is open is lost on its next
+save.
 `updateDecorationLayout()` / `updateBorderLayout()` apply the style classes to the
 actors. User view: [theming.md](../user/theming.md).
 

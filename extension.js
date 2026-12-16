@@ -127,6 +127,7 @@ export default class ForgeExtension extends Extension {
       this._onSessionModeChanged(Main.sessionMode);
       Main.sessionMode.connectObject("updated", this._onSessionModeChanged.bind(this), this);
 
+      this.theme.syncSettingsToCss();
       this.theme.reloadStylesheet();
       this.extWm.enable();
     } catch (e) {
