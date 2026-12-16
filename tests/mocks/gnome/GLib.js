@@ -22,6 +22,10 @@ export function get_user_config_dir() {
   return "/home/test/.config";
 }
 
+export function get_user_cache_dir() {
+  return "/home/test/.cache";
+}
+
 export function build_filenamev(paths) {
   return paths.join("/");
 }
@@ -88,6 +92,7 @@ export default {
   get_home_dir,
   get_user_data_dir,
   get_user_config_dir,
+  get_user_cache_dir,
   build_filenamev,
   file_test,
   FileTest,

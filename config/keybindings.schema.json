@@ -230,6 +230,10 @@
           "$ref": "#/definitions/keybinding",
           "description": "Export settings to config files"
         },
+        "prefs-diagnostics-dump": {
+          "$ref": "#/definitions/keybinding",
+          "description": "Save diagnostics for a bug report"
+        },
         "window-pointer-to-focus": {
           "$ref": "#/definitions/keybinding",
           "description": "Move pointer to focused window"

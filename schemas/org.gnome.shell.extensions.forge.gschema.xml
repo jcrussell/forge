@@ -562,5 +562,10 @@
             <default><![CDATA[[]]]></default>
             <summary>Export configuration</summary>
         </key>
+
+        <key type="as" name="prefs-diagnostics-dump">
+            <default><![CDATA[['<Shift><Super>F12']]]></default>
+            <summary>Save diagnostics for a bug report</summary>
+        </key>
     </schema>
 </schemalist>
