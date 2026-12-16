@@ -519,6 +519,22 @@ describe("ConfigSync", () => {
       expect(settings.get_boolean("tiling-mode-enabled")).toBe(false);
     });
 
+    // The diagnostics snapshot reads these; reading must not touch dconf or disk.
+    it("settingsProps and keybindingsProps return the changes without clearing or writing", () => {
+      settings.set_uint("window-gap-size", 4); // the default, stored
+      settings.set_boolean("tiling-mode-enabled", false); // a change
+      kbdSettings.set_strv("focus-border-toggle", ["<Super>b"]); // a change
+
+      const props = configSync.settingsProps();
+      const kbd = configSync.keybindingsProps();
+
+      expect(Object.assign({}, ...Object.values(props))).toEqual({ "tiling-mode-enabled": false });
+      expect(kbd.bindings).toEqual({ "focus-border-toggle": ["<Super>b"] });
+      expect(settings.get_user_value("window-gap-size")).not.toBeNull();
+      expect(configMgr.settingsProps).toBeNull();
+      expect(configMgr.keybindingsProps).toBeNull();
+    });
+
     // A file that isn't the shape Forge writes (a bad merge) must change nothing.
     it.each([[[]], ["not json"], [{ version: 2, behavior: [] }], [{ version: 2, behavior: "x" }]])(
       "refuses to import a settings.json shaped like %j",
