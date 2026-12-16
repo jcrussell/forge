@@ -24,6 +24,7 @@ Focus also accepts the arrow keys.
 | Toggle tiling / tiling on this workspace | `Super+w` / `Super+Shift+w` |
 | Preferences | `Super+.` |
 | Reload config files | `Super+Shift+r` |
+| [Save diagnostics for a bug report](troubleshooting.md#diagnostics-snapshot) | `Super+Shift+F12` |
 | Lock screen | `Super+q` |
 
 ## Unbound by default
