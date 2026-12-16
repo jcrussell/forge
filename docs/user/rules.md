@@ -74,7 +74,9 @@ for just that window, like `Super+c`. Neither toggle floats a window that a titl
 ## Finding a window's class
 
 Run `xprop WM_CLASS` and click the window; the class is the second string. On
-Wayland use Looking Glass (`Alt+F2`, `lg`, Windows tab).
+Wayland use Looking Glass (`Alt+F2`, `lg`, Windows tab). A
+[diagnostics snapshot](troubleshooting.md#diagnostics-snapshot) lists every window's
+class, along with the rules that matched it.
 
 Forge floats a window while it reports no class (Chromium's Picture in picture
 window never does). Some apps (Anki, the Opera Flatpak)
