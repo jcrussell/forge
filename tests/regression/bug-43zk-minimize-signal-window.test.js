@@ -17,9 +17,10 @@ import { Bin } from "../mocks/gnome/St.js";
  * kept stale percents.
  *
  * Fix: pass the signal actor's meta_window into _onMinimizeChange and resolve the
- * node from it (falling back to focus when absent).
+ * node from it (falling back to focus when absent). Since forge-dm2a the window
+ * gives up its share (dropShare) instead of resetting its container.
  */
-describe("Bug forge-43zk: minimize resets the signal window's container", () => {
+describe("Bug forge-43zk: minimize changes the signal window's container", () => {
   let ctx;
   const wm = () => ctx.windowManager;
 
@@ -42,22 +43,18 @@ describe("Bug forge-43zk: minimize resets the signal window's container", () => 
     return { con, a, b };
   }
 
-  it("resets the minimized window's parent, not the focused container", () => {
+  it("the minimized window gives up its share, not the focused one", () => {
     const conA = buildCon();
     const conB = buildCon();
     // Focus stays on conA; a background window in conB is minimized.
     global.display.get_focus_window.mockReturnValue(conA.a.nodeValue);
     conB.a.nodeValue.minimized = true;
 
-    const resetSpy = vi.spyOn(ctx.tree, "resetSiblingPercent");
+    const dropSpy = vi.spyOn(ctx.tree, "dropShare");
 
-    wm()._onMinimizeChange("minimize", {
-      hideBorders: true,
-      resetGrandparentIfEmpty: true,
-      metaWindow: conB.a.nodeValue,
-    });
+    wm()._onMinimizeChange("minimize", { hideBorders: true, metaWindow: conB.a.nodeValue });
 
-    expect(resetSpy).toHaveBeenCalledWith(conB.con);
-    expect(resetSpy).not.toHaveBeenCalledWith(conA.con);
+    expect(dropSpy).toHaveBeenCalledWith(conB.a);
+    expect(dropSpy).not.toHaveBeenCalledWith(conA.a);
   });
 });
