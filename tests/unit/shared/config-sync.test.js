@@ -519,6 +519,31 @@ describe("ConfigSync", () => {
       expect(settings.get_boolean("tiling-mode-enabled")).toBe(false);
     });
 
+    // GJS throws on a uint out of range (dropping every key after it) and coerces
+    // null/true/[2]/"" to a number or boolean; each is skipped, the rest apply.
+    it.each([[-1], [4294967296], [null], [true], [[2]], [""], ["9"], [5.5]])(
+      "skips a window-gap-size of %j and still imports the keys after it",
+      (bad) => {
+        settings.set_uint("window-gap-size", 12);
+        settings.set_uint("window-margin-top", 7);
+        settings.set_boolean("focus-border-toggle", true);
+        configMgr._settingsProps = {
+          version: 2,
+          appearance: {
+            "window-gap-size": bad,
+            "window-margin-top": 3,
+            "focus-border-toggle": null,
+          },
+        };
+
+        expect(configSync.importSettings()).toBe(true);
+
+        expect(settings.get_uint("window-gap-size")).toBe(12);
+        expect(settings.get_uint("window-margin-top")).toBe(3);
+        expect(settings.get_boolean("focus-border-toggle")).toBe(true);
+      }
+    );
+
     // A file that isn't the shape Forge writes (a bad merge) must change nothing.
     it.each([[[]], ["not json"], [{ version: 2, behavior: [] }], [{ version: 2, behavior: "x" }]])(
       "refuses to import a settings.json shaped like %j",
@@ -554,6 +579,27 @@ describe("ConfigSync", () => {
       // A malformed entry leaves that binding as it is.
       expect(kbdSettings.get_strv("window-swap-left")).toEqual(["<Super>h"]);
     });
+
+    // GJS throws on a non-string in a strv (dropping every binding after it) and
+    // coerces a non-string for mod-mask-mouse-tile; each is skipped, the rest apply.
+    it.each([[[1]], [[null]], [["<Super>h", 2]]])(
+      "skips a binding of %j and still imports the bindings after it",
+      (bad) => {
+        kbdSettings.set_string("mod-mask-mouse-tile", "Alt");
+        kbdSettings.set_strv("window-swap-left", ["<Super>h"]);
+        configMgr._keybindingsProps = {
+          version: 2,
+          "mod-mask-mouse-tile": 1,
+          bindings: { "window-swap-left": bad, "window-swap-right": ["<Super>l"] },
+        };
+
+        expect(configSync.importKeybindings()).toBe(true);
+
+        expect(kbdSettings.get_string("mod-mask-mouse-tile")).toBe("Alt");
+        expect(kbdSettings.get_strv("window-swap-left")).toEqual(["<Super>h"]);
+        expect(kbdSettings.get_strv("window-swap-right")).toEqual(["<Super>l"]);
+      }
+    );
   });
 
   describe("respects a disabled auto-sync toggle on startup (forge-orrf)", () => {
