@@ -134,7 +134,7 @@ export class Bin extends Widget {
   }
 
   get_children() {
-    return this.children;
+    return [...this.children];
   }
 
   get_child_at_index(index) {
@@ -184,7 +184,7 @@ export class BoxLayout extends Widget {
   }
 
   get_children() {
-    return this.children;
+    return [...this.children];
   }
 
   get_child_at_index(index) {
