@@ -617,6 +617,46 @@ describe("Tree Operations", () => {
       expect(node2.index).toBe(initialIndex1);
     });
 
+    describe.each([
+      ["VSPLIT", LAYOUT_TYPES.VSPLIT, [MotionDirection.LEFT, MotionDirection.RIGHT]],
+      ["HSPLIT", LAYOUT_TYPES.HSPLIT, [MotionDirection.UP, MotionDirection.DOWN]],
+    ])("in a %s-only monitor", (_name, layout, directions) => {
+      it.each(directions)(
+        "does not reorder the window for a move against the split (%s)",
+        (dir) => {
+          const { monitor } = getWorkspaceAndMonitor(ctx);
+          monitor.layout = layout;
+          const nodes = [1, 2, 3].map(() => {
+            const n = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+            n.mode = WINDOW_MODES.TILE;
+            return n;
+          });
+
+          expect(ctx.tree.move(nodes[1], dir)).toBe(false);
+          expect(monitor.childNodes).toEqual(nodes);
+        }
+      );
+    });
+
+    it("takes a window out of its container for a move against the monitor's split (#549)", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      monitor.layout = LAYOUT_TYPES.HSPLIT;
+      const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      container.layout = LAYOUT_TYPES.HSPLIT;
+      const [inner1, inner2] = [1, 2].map(() => {
+        const n = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+        n.mode = WINDOW_MODES.TILE;
+        return n;
+      });
+      const outer = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+      outer.mode = WINDOW_MODES.TILE;
+
+      expect(ctx.tree.move(inner2, MotionDirection.UP)).toBe(true);
+      expect(inner2.parentNode).toBe(monitor);
+      expect(inner1.parentNode).toBe(container);
+      expect(outer.parentNode).toBe(monitor);
+    });
+
     it("should move window into container", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       monitor.layout = LAYOUT_TYPES.HSPLIT;
