@@ -19,12 +19,37 @@ import {
   DROP_ZONES,
   isHorizontalZone,
   isBeforeZone,
+  isDesktopWindow,
 } from "../../../lib/extension/utils.js";
 import { ORIENTATION_TYPES, POSITION } from "../../../lib/extension/tree.js";
 import { GRAB_TYPES } from "../../../lib/extension/window.js";
-import { GrabOp, MotionDirection } from "../../mocks/gnome/Meta.js";
+import { GrabOp, MotionDirection, WindowType } from "../../mocks/gnome/Meta.js";
+import { createMockWindow } from "../../mocks/helpers/index.js";
 
 describe("Utility Functions", () => {
+  describe("isDesktopWindow", () => {
+    it.each([
+      ["a DESKTOP window", { window_type: WindowType.DESKTOP }, true],
+      ["Desktop Icons NG's gjs window", { wm_class: "gjs", title: "Desktop Icons 2" }, true],
+      [
+        "Desktop Icons NG's window after a monitor change",
+        { wm_class: "gjs", title: "@!0,0;BDHF" },
+        true,
+      ],
+      [
+        "a flagged gjs window not kept at the bottom",
+        { wm_class: "gjs", title: "@!0,0;HTD" },
+        false,
+      ],
+      ["an ordinary gjs app window", { wm_class: "gjs", title: "My Script" }, false],
+      ["Desktop Icons NG's test window", { wm_class: "gjs", title: "DING 1" }, false],
+      ["a titleless gjs window", { wm_class: "gjs", title: null }, false],
+      ["a titled non-gjs window", { wm_class: "App", title: "Desktop Icons 1" }, false],
+    ])("classifies %s", (_name, overrides, expected) => {
+      expect(isDesktopWindow(createMockWindow(overrides))).toBe(expected);
+    });
+  });
+
   describe("createEnum", () => {
     it("should create frozen enum object", () => {
       const Colors = createEnum(["RED", "GREEN", "BLUE"]);

@@ -565,7 +565,7 @@ describe("WindowManager - Pointer & Focus Management", () => {
     };
 
     it.each([
-      ["a Wayland desktop-icons window", { wm_class: "gjs" }],
+      ["a Wayland desktop-icons window", { wm_class: "gjs", title: "Desktop Icons 1" }],
       ["a DESKTOP window", { window_type: WindowType.DESKTOP }],
     ])("does not focus %s in a gap between tiles", (_name, overrides) => {
       const { focusSpy, raiseSpy } = hover(overrides);
