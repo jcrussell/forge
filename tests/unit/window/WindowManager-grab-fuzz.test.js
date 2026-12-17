@@ -91,7 +91,10 @@ describe("WindowManager - grab-sequence fuzzer", () => {
         wm._handleGrabOpBegin(ctx.display, draggedMeta, GrabOp.MOVING_UNCONSTRAINED);
 
         for (let m = 0; m < moveCount; m++) {
-          setPointer(randInt(rng, 0, 1920), randInt(rng, 0, 1080));
+          const [x, y] = [randInt(rng, 0, 1920), randInt(rng, 0, 1080)];
+          setPointer(x, y);
+          // Mutter moves the dragged window with the pointer; the end drops only a moved one.
+          draggedMeta.move_frame(true, x, y);
           wm.updateMetaPositionSize(draggedMeta, "fuzz");
         }
 
@@ -116,6 +119,7 @@ describe("WindowManager - grab-sequence fuzzer", () => {
       // Per-grab state is fully released (forge-leqs / forge-62ja).
       expect(wm.grabOp, `${where}: stale grabOp`).toBeNull();
       expect(wm._draggedNodeWindow, `${where}: stale _draggedNodeWindow`).toBeNull();
+      expect(wm._grabStartFrame, `${where}: stale _grabStartFrame`).toBeNull();
 
       // No surviving node holds an orphaned preview overlay.
       const withPreview = wm.allNodeWindows.filter((n) => n.previewHint);

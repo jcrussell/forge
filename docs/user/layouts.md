@@ -86,7 +86,8 @@ windows float automatically; [window rules](rules.md) control which.
 
 Drag a window over another and a preview shows where it will land (left, right, top,
 bottom or center); drop to tile it there. A center drop makes a tabbed or stacked
-container (**Drag-and-drop behavior**, `dnd-center-layout`).
+container (**Drag-and-drop behavior**, `dnd-center-layout`). Escape cancels the drag:
+the window goes back to its place and nothing moves.
 
 **Drag-and-drop modifier key** (Preferences → Keyboard, `mod-mask-mouse-tile`)
 makes tiling happen only while that key is held. The default, `None`, tiles every
