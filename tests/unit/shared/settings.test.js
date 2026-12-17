@@ -481,3 +481,67 @@ describe("ConfigManager integration scenarios", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("ConfigManager.saveDiagnostics", () => {
+  let configManager;
+  let written;
+  let mkdirModes;
+
+  beforeEach(async () => {
+    configManager = new ConfigManager({ dir: createMockDir() });
+    written = [];
+    mkdirModes = [];
+    const Gio = (await import("gi://Gio")).default;
+    vi.spyOn(Gio.File, "new_for_path").mockImplementation((path) => {
+      const file = new File(path);
+      file.replace_contents = vi.fn((contents, etag, backup, flags) => {
+        written.push({ path, flags, json: JSON.parse(new TextDecoder().decode(contents)) });
+        return [true, null];
+      });
+      return file;
+    });
+    const GLib = (await import("gi://GLib")).default;
+    vi.spyOn(GLib, "mkdir_with_parents").mockImplementation((path, mode) => {
+      mkdirModes.push(mode);
+      return 0;
+    });
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("writes the snapshot and, in private/, the title map, both readable only by the user", async () => {
+    const Gio = (await import("gi://Gio")).default;
+
+    const result = configManager.saveDiagnostics("20261216-142233", { a: 1 }, { b: 2 });
+
+    expect(result).toEqual({
+      snapshotPath: "/home/test/.cache/forge/diagnostics/forge-diagnostics-20261216-142233.json",
+      privateDir: "/home/test/.cache/forge/diagnostics/private",
+      failedPath: null,
+    });
+    // The private map first, so a snapshot is never written without it.
+    expect(written).toEqual([
+      {
+        path: `${result.privateDir}/forge-titles-20261216-142233.json`,
+        flags: Gio.FileCreateFlags.PRIVATE,
+        json: { b: 2 },
+      },
+      {
+        path: result.snapshotPath,
+        flags: Gio.FileCreateFlags.PRIVATE,
+        json: { a: 1 },
+      },
+    ]);
+    expect(mkdirModes).toEqual([0o700, 0o700]);
+  });
+
+  it("names the file it could not write and writes no snapshot after it", async () => {
+    const GLib = (await import("gi://GLib")).default;
+    GLib.mkdir_with_parents.mockImplementation((path) => (path.endsWith("private") ? -1 : 0));
+
+    const result = configManager.saveDiagnostics("s", {}, {});
+
+    expect(result.failedPath).toBe(`${result.privateDir}/forge-titles-s.json`);
+    expect(written).toEqual([]);
+  });
+});

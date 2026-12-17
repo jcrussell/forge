@@ -63,7 +63,7 @@ vi.mock("resource:///org/gnome/shell/ui/main.js", () => ({
   layoutManager: mockLayoutManager,
   wm: mockWm,
   panel: mockPanel,
-  notify: () => {},
+  notify: vi.fn(),
   modalCount: 0,
   sessionMode: mockSessionMode,
 }));

@@ -83,6 +83,7 @@ describe("Keybindings", () => {
         "window-resize-right-decrease",
         "prefs-config-reload",
         "prefs-config-export",
+        "prefs-diagnostics-dump",
         "window-pointer-to-focus",
         "workspace-monocle-toggle",
         "window-expand",

@@ -36,6 +36,31 @@ Set `logging-enabled` back to `false` when done.
 GNOME Shell logs JavaScript errors from any build, so the journal is worth checking
 either way.
 
+## Diagnostics snapshot
+
+Press `Super+Shift+F12` while the problem is on screen. Forge saves what it sees:
+its layout tree and, for each window, its app class, type, size, whether Forge floats
+or tiles it and why, and the [window rules](rules.md) that matched. A notification
+shows where the two files went (normally `~/.cache/forge/diagnostics/`):
+
+- **`forge-diagnostics-<time>.json`**: attach this to your bug report. Window titles
+  are replaced by placeholders named after the window's id: the title of window
+  `2466438750` is `title-2466438750`. Title text from rules you wrote yourself is
+  replaced too (`rule-title-1`). App classes are kept, so the file shows which apps
+  and web apps you had open. Settings you changed are included, except the app
+  launch command; an empty group means everything in it is at its default. The
+  real titles can't be worked out from this file.
+- **`private/forge-titles-<time>.json`**: don't attach anything in `private/`. This
+  file lists the real text behind each placeholder: window titles under
+  `windowTitles`, by window id, and your rules' title text under `ruleTitles`. If a
+  maintainer asks about one, look it up here and share it only if you're
+  comfortable.
+
+In the snapshot's tree, a window node's `mode` is what Forge currently does with the
+window, and its `decision` is what Forge would decide now from its rules, type and
+size, with the `reason` and the rules that matched. If `mode` and `decision`
+disagree, say so in your report: that is often the bug.
+
 ## Known limitations
 
 - Dynamic workspaces are not supported; use a fixed number.
@@ -44,4 +69,5 @@ either way.
 ## Reporting a bug
 
 Use the [bug report form](https://github.com/jcrussell/forge/issues/new?template=bug_report.yml);
-it asks for what's needed.
+it asks for what's needed. Attach a [diagnostics snapshot](#diagnostics-snapshot) if
+the problem is about where a window went.

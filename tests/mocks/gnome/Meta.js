@@ -293,6 +293,10 @@ export class Window extends withSignals() {
     return this.id;
   }
 
+  get_client_type() {
+    return this._client_type ?? WindowClientType.WAYLAND;
+  }
+
   get_display() {
     return global.display || null;
   }
@@ -415,6 +419,11 @@ export const WindowType = {
   OVERRIDE_OTHER: 15,
 };
 
+export const WindowClientType = {
+  WAYLAND: 0,
+  X11: 1,
+};
+
 export const DisplayDirection = {
   UP: 0,
   DOWN: 1,
@@ -507,6 +516,7 @@ export function __setWayland(value) {
 }
 
 export default {
+  WindowClientType,
   Rectangle,
   Window,
   Workspace,

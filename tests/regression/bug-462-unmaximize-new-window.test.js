@@ -77,7 +77,9 @@ describe("Feature #462: a maximized tiled window is unmaximized, a maximized flo
     const { metaWindow: maxed, nodeWindow: maxedNode } = createTiledWindow(ctx, { id: 9603 });
     maxed.maximize();
     maxedNode.mode = WINDOW_MODES.FLOAT;
-    ctx.windowManager._matchesFloatOverride = (w) => w === maxed;
+    ctx.windowManager.windowProps = {
+      overrides: [{ wmClass: maxed.get_wm_class(), wmId: maxed.get_id(), mode: "float" }],
+    };
     const { nodeWindow: newNode } = createTiledWindow(ctx, { id: 9604 });
 
     ctx.windowManager.handleUnmaximizeForTiling(newNode);

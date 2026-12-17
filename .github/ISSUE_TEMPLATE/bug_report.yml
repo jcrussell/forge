@@ -11,6 +11,13 @@ body:
     validations:
       required: true
   - type: textarea
+    id: forge-diagnostics
+    attributes:
+      label: Forge diagnostics
+      description: "If the problem is about where a window went: press Super+Shift+F12 while it's on screen and drag forge-diagnostics-<time>.json from ~/.cache/forge/diagnostics/ here. Don't attach the file in private/; it has your real window titles. See https://github.com/jcrussell/forge/blob/main/docs/user/troubleshooting.md#diagnostics-snapshot"
+    validations:
+      required: false
+  - type: textarea
     id: steps-to-reproduce
     attributes:
       label: Steps to reproduce
