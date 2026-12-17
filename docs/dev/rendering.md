@@ -139,10 +139,12 @@ keeps its tree node, it is not detached.
   `make_above()`. Guard Forge's own toggles with a suppress flag so `notify::above`
   isn't read as a user pin. With tiling off no render runs, so
   `_pinWithTilingOff` pins a window that floats for its own reason
-  (`_floatsForOwnReason`, as `processFloats` decides it) when it is tracked and when
-  its class or title lands, and lifts Forge's pin from one that no longer does;
-  `restoreAlwaysFloat` pins only those. `disable()` lifts every pin Forge holds
-  (`_liftForgePin`) and leaves the user's.
+  (`_floatsForOwnReason`, as `processFloats` decides it) when it is tracked, when
+  its class, title or type changes and when it moves to another workspace or
+  monitor, and lifts Forge's pin from one that no longer does; a change to
+  `workspace-skip-tile` or `monitor-skip-tile` and a rules reload re-decide every
+  window's pin (`_pinAllWithTilingOff`). `restoreAlwaysFloat` pins only those.
+  `disable()` lifts every pin Forge holds (`_liftForgePin`) and leaves the user's.
 
 ## CSS / theme engine
 
