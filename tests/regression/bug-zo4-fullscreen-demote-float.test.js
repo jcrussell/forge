@@ -184,7 +184,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     expect(float.node._aboveDemotedForFullscreen).toBeFalsy();
   });
 
-  it("restores all demoted floats on disable()", () => {
+  it("leaves a demoted float unpinned on disable() (forge-74yh)", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx, 0, 0);
     const float = addWindow(monitor, { mode: WINDOW_MODES.FLOAT, forgeAbove: true });
     const { win: other } = addWindow(monitor);
@@ -195,7 +195,8 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
 
     ctx.windowManager.disable();
 
-    expect(float.win.is_above()).toBe(true);
+    expect(float.win.is_above()).toBe(false);
+    expect(float.win._forgeSetAbove).toBe(false);
     expect(float.node._aboveDemotedForFullscreen).toBeFalsy();
   });
 

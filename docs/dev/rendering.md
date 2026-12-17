@@ -133,7 +133,12 @@ keeps its tree node, it is not detached.
   same idle. To put a float beneath a fullscreen window you need `unmake_above()`
   **and** `lower()` (unpin alone doesn't restack); restore re-raises with
   `make_above()`. Guard Forge's own toggles with a suppress flag so `notify::above`
-  isn't read as a user pin.
+  isn't read as a user pin. With tiling off no render runs, so
+  `_pinWithTilingOff` pins a window that floats for its own reason
+  (`_floatsForOwnReason`, as `processFloats` decides it) when it is tracked and when
+  its class or title lands, and lifts Forge's pin from one that no longer does;
+  `restoreAlwaysFloat` pins only those. `disable()` lifts every pin Forge holds
+  (`_liftForgePin`) and leaves the user's.
 
 ## CSS / theme engine
 

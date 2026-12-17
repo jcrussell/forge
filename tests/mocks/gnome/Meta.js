@@ -120,7 +120,13 @@ export class Window extends withSignals() {
   // notify::wm-class signal Forge listens for. forge-3qq (#482).
   set_wm_class(value) {
     this.wm_class = value;
-    this.emit("notify::wm-class");
+    this.emit("notify::wm-class", this);
+  }
+
+  // Test helper: emulate a title that lands after the window is tracked.
+  set_title(value) {
+    this.title = value;
+    this.emit("notify::title", this);
   }
 
   get_title() {

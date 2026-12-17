@@ -72,8 +72,10 @@ an app-wide one). Press either again to tile. A floating
 window keeps its place in the tree and returns there when tiled again. Like any
 window it can end up behind a tile you focus later; **Always on Top mode for floating
 windows** in Preferences keeps floats above; turning it off takes off the pins it
-set and keeps the ones you set with the window menu's **Always on Top**. Some windows
-float automatically; [window rules](rules.md) control which.
+set and keeps the ones you set with the window menu's **Always on Top**, and so does
+disabling Forge. With tiling off, a window that floats for its own reason (a window
+rule, a dialog, a fixed size) is pinned too; one that floats only because tiling is
+off is not. Some windows float automatically; [window rules](rules.md) control which.
 
 ## Drag to tile
 
