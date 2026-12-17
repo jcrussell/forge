@@ -94,7 +94,8 @@ fires after `disable()` — the classic extension leak.
     `disconnectObject` on a finalized wrapper throws just like `disconnect()`.
     `disconnectSignals`' per-id try/catch (Bug #328) stays for that case. The
     window actor's handlers (`actorSignals`, the first-frame handler) are kept and
-    released with the window's in `_releaseWindow`.
+    released with the window's in `_releaseWindow`. A window in its close animation
+    (2a) no longer returns its actor, so `_releaseWindow` takes it from the tree node.
   - Explicit ids in `lib/shared/` (`config-sync.js`), which prefs also loads.
   - Plain `connect()` for an actor's handlers on itself or its children (the
     `tree.js` tab buttons), with a scoped `eslint-disable` and the reason: they
