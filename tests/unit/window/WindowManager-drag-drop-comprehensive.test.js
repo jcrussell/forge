@@ -1668,6 +1668,47 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       expect(dragged.createCon).toBe(false);
     });
 
+    // forge-w7ki: a drop that takes the only window out of a container removes
+    // that container, as Tree.move does.
+    it("removes the container the dropped window was the only child of", () => {
+      const monitor = getMonitor();
+      monitor.layout = LAYOUT_TYPES.HSPLIT;
+
+      const container1 = createContainer(monitor, LAYOUT_TYPES.VSPLIT, {
+        x: 0,
+        y: 0,
+        width: 960,
+        height: 1080,
+      });
+      const container2 = createContainer(monitor, LAYOUT_TYPES.VSPLIT, {
+        x: 960,
+        y: 0,
+        width: 960,
+        height: 1080,
+      });
+      const { nodeWindow: target } = createWindowWithRect(container1, {
+        x: 0,
+        y: 0,
+        width: 960,
+        height: 1080,
+      });
+      const { nodeWindow: dragged } = createWindowWithRect(
+        container2,
+        { x: 960, y: 0, width: 960, height: 1080 },
+        WINDOW_MODES.GRAB_TILE
+      );
+
+      setPointer(100, 540);
+      wm().nodeWinAtPointer = target;
+
+      wm().moveWindowToPointer(dragged, false);
+
+      expect(dragged.parentNode).toBe(container1);
+      expect(container1.childNodes).toEqual([dragged, target]);
+      expect(monitor.childNodes).toEqual([container1]);
+      expect(container2.parentNode).toBeNull();
+    });
+
     it("should reset detachWindow flag after operation", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.STACKED;
