@@ -1465,7 +1465,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
 
       wm().moveWindowToPointer(dragged, false);
 
-      expect(swapSpy).toHaveBeenCalledWith(target, dragged);
+      expect(swapSpy).toHaveBeenCalledWith(dragged, target);
     });
 
     it("should swap windows when center drop with SWAP mode in VSPLIT", () => {
@@ -1491,7 +1491,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
 
       wm().moveWindowToPointer(dragged, false);
 
-      expect(swapSpy).toHaveBeenCalledWith(target, dragged);
+      expect(swapSpy).toHaveBeenCalledWith(dragged, target);
     });
 
     it("should swap windows in nested containers", () => {
@@ -1532,7 +1532,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
 
       wm().moveWindowToPointer(dragged, false);
 
-      expect(swapSpy).toHaveBeenCalledWith(target, dragged);
+      expect(swapSpy).toHaveBeenCalledWith(dragged, target);
     });
   });
 

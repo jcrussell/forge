@@ -10,10 +10,10 @@ import {
 /**
  * Bug forge-j9fo: swapPairs transfers GRAB_TILE to the stationary swap target.
  *
- * Drag-drop center swap calls swapPairs(referenceNode, draggedNode). swapPairs
- * exchanges the pair's modes, so the stationary referenceNode receives the
- * dragged node's GRAB_TILE while the dragged node becomes TILE. _grabCleanup only
- * resets the dragged node, so the reference node is stranded in GRAB_TILE (excluded
+ * Drag-drop center swap calls swapPairs(draggedNode, referenceNode). swapPairs
+ * exchanged the pair's modes, so the stationary referenceNode received the
+ * dragged node's GRAB_TILE while the dragged node became TILE. _grabCleanup only
+ * resets the dragged node, so the reference node was stranded in GRAB_TILE (excluded
  * from tiling, forces equal splits). Masked today only by forge-te9o's clobber.
  *
  * Fix: swapPairs normalizes GRAB_TILE -> TILE so neither node keeps GRAB_TILE.
@@ -38,7 +38,7 @@ describe("Bug forge-j9fo: swapPairs never leaves a node in GRAB_TILE", () => {
     referenceNode.mode = WINDOW_MODES.TILE;
     draggedNode.mode = WINDOW_MODES.GRAB_TILE;
 
-    ctx.tree.swapPairs(referenceNode, draggedNode, false);
+    ctx.tree.swapPairs(draggedNode, referenceNode, false);
 
     expect(referenceNode.isGrabTile()).toBe(false);
     expect(draggedNode.isGrabTile()).toBe(false);
