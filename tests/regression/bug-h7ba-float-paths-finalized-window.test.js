@@ -64,6 +64,8 @@ describe("Bug forge-h7ba: float paths skip finalized windows", () => {
     finalizeWindow(dead);
 
     const live = addFloat({ id: 8004 }); // is_above() === false by default
+    // restoreAlwaysFloat runs when the setting turns on.
+    ctx.settings.set_boolean("float-always-on-top-enabled", true);
 
     let livePinned = false;
     const realMake = live.make_above.bind(live);

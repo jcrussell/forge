@@ -136,8 +136,13 @@ keeps its tree node, it is not detached.
   so any code changing a float's above-state must run *after* `processFloats` in the
   same idle. To put a float beneath a fullscreen window you need `unmake_above()`
   **and** `lower()` (unpin alone doesn't restack); restore re-raises with
-  `make_above()`. Guard Forge's own toggles with a suppress flag so `notify::above`
-  isn't read as a user pin. With tiling off no render runs, so
+  `make_above()`. A pinned float that is itself fullscreen is unpinned the same way
+  (not lowered) while it is fullscreen, so no fullscreen window holds Forge's pin
+  (Bug #289); the float setter gives a float that is fullscreen when it would pin it
+  the same lowered pin, which the reconcile restores when fullscreen ends. Guard Forge's own toggles with a suppress flag so `notify::above`
+  isn't read as a user pin. While renders are suppressed `renderTree` runs the
+  fullscreen reconcile at once, and so do `restoreAlwaysFloat` and
+  `_pinWithTilingOff` after they pin. With tiling off no render runs, so
   `_pinWithTilingOff` pins a window that floats for its own reason
   (`_floatsForOwnReason`, as `processFloats` decides it) when it is tracked, when
   its class, title or type changes and when it moves to another workspace or

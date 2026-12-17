@@ -79,7 +79,9 @@ tile you focus later; **Always on Top mode for floating windows** in Preferences
 keeps floats above; turning it off takes off the pins it set and keeps the ones you
 set with the window menu's **Always on Top**, and so does disabling Forge. With
 tiling off, a window that floats for its own reason (a window rule, a dialog, a
-fixed size) is pinned too; one that floats only because tiling is off is not. Some
+fixed size) is pinned too; one that floats only because tiling is off is not. A
+pinned float drops below a fullscreen window on its monitor, and a fullscreen float
+is not pinned; both get the pin when fullscreen ends. Some
 windows float automatically; [window rules](rules.md) control which.
 
 ## Drag to tile
