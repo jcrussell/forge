@@ -12,6 +12,9 @@ thumbnails. Each group has a Reset.
   step the multiplier.
 - `window-gap-hidden-on-single` drops the gap around a lone window.
 - `window-margin-{top,bottom,left,right}` reserves screen edges for panels and docks.
+- `window-maximize-on-single` maximizes a lone tiled window. With any screen-edge
+  margin set, the lone window tiles inside the margins instead, so it does not cover
+  them.
 
 ## Custom CSS
 

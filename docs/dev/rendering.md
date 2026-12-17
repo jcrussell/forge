@@ -89,12 +89,15 @@ A fullscreen window keeps `mode === TILE` (fullscreen doesn't change node mode),
   re-slices the fullscreen window to a split rect.
 - `apply()` also **skips a maximize Forge keeps** (`_keepsMaximizedTile`): the
   sole tiled window on its monitor (except one `window-maximize-on-single`
-  maximized, once that setting is off), or a placed window's full maximize while
+  maximized, once that setting is off or a screen-edge margin is set:
+  `_maximizesOnSingle`), or a placed window's full maximize while
   no other tiled window on its monitor has focus. `move()` would unmaximize it, so
   the focus render that re-slices it is what ends the maximize. The same
   predicate decides whether `updateMetaPositionSize()` rejects a maximize.
 - `handleMaximizeOnSingle()` (`window.js`) maximizes the sole tiled window per
-  monitor — but must **skip a lone fullscreen window** (it reads as not-maximized).
+  monitor while `_maximizesOnSingle()` holds (the setting is on and no
+  `window-margin-*` is set) — but must **skip a lone fullscreen window** (it reads
+  as not-maximized).
 - `updateDecorationLayout()` (`window.js`) hides decorations on monitors with a
   maximized/fullscreen window, and its filter must also exclude **minimized**
   windows.
