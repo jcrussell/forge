@@ -1434,7 +1434,12 @@
           (o) => !(o.wmClass === wmClass && !o.wmId && !o.wmTitle && o.mode === "float")
         );
         cfg.windowProps = props;
-        return String(before - props.overrides.length);
+        const removed = before - props.overrides.length;
+        // As ConfigReload after a hand edit (docs/user/rules.md): the window manager's
+        // rules and the windows they decide follow the file. Without it the next float
+        // toggle or close re-reads the file and drops the rule without deciding anyone.
+        if (removed) ext.extWm?.reloadWindowOverrides(false);
+        return String(removed);
       } catch (e) {
         return "0";
       }
