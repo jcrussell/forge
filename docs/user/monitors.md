@@ -23,7 +23,9 @@ If windows open on the wrong monitor, try the other one.
 shift down so each mark stays on its workspace, and the removed workspace's mark is
 dropped. A workspace GNOME inserts between two others (for example by dropping a
 window between them in the overview) does not shift the marks: an index then names
-whichever workspace is at that position.
+whichever workspace is at that position. When another extension reorders the
+workspaces, each workspace keeps its layout and its mark, which moves to its new
+index.
 
 ## Workspaces on the primary monitor only
 

@@ -8,10 +8,19 @@ and moving windows between workspaces.
 from framework.constants import Tolerance
 from framework.wait import (
     wait_for,
+    wait_for_layout,
     wait_for_stable,
     wait_for_window_count,
     wait_for_window_fill,
 )
+
+REORDER_WORKSPACE_JS = """
+(function() {
+    var wsm = global.workspace_manager;
+    wsm.reorder_workspace(wsm.get_workspace_by_index(%d), %d);
+    return 'OK';
+})();
+"""
 
 
 def _pull_window_back(shell_proxy, ws_index):
@@ -80,6 +89,76 @@ class TestWorkspaceNavigation:
         for before, after in zip(rects_before, rects_after):
             assert abs(before.get("x", 0) - after.get("x", 0)) < Tolerance.POSITION
             assert abs(before.get("width", 0) - after.get("width", 0)) < Tolerance.POSITION
+
+
+def _window_parent_layouts(node, parent_layout=None):
+    """Layout of each WINDOW node's parent under a get_forge_tree() node."""
+    if node.get("nodeType") == "WINDOW":
+        return [parent_layout]
+    layouts = []
+    for child in node.get("children") or []:
+        layouts += _window_parent_layouts(child, node.get("layout"))
+    return layouts
+
+
+class TestWorkspaceReorder:
+    """forge-5k87: reorder_workspace() keeps each workspace's layout."""
+
+    def test_reorder_keeps_layout(self, shell_proxy, window_helper, two_windows):
+        wait_for_window_count(shell_proxy, 2)
+        shell_proxy.ensure_focus()
+        shell_proxy.invoke_forge_action({"name": "LayoutToggle"})
+        wait_for_layout(shell_proxy, "VSPLIT")
+        shell_proxy.wait_for_forge_settled()
+        rects_before = [w.get("rect") for w in window_helper.get_windows_sorted_by_position("y")]
+
+        # Move the active workspace 0 to index 1: Mutter emits
+        # active-workspace-changed (the active index moves) then workspaces-reordered.
+        shell_proxy.eval(REORDER_WORKSPACE_JS % (0, 1))
+        try:
+            wait_for(shell_proxy.get_active_workspace_index, predicate=lambda i: i == 1)
+            shell_proxy.wait_for_forge_settled()
+
+            workspaces = shell_proxy.get_forge_tree()["children"]
+            assert _window_parent_layouts(workspaces[0]) == [], "windows left on index 0"
+            assert _window_parent_layouts(workspaces[1]) == ["VSPLIT", "VSPLIT"], (
+                f"layout not kept on the moved workspace: {workspaces[1]}"
+            )
+            rects_after = wait_for_stable(
+                lambda: [w.get("rect") for w in window_helper.get_windows_sorted_by_position("y")]
+            )
+            for before, after in zip(rects_before, rects_after, strict=True):
+                for key in ("x", "y", "width", "height"):
+                    assert abs(before[key] - after[key]) < Tolerance.POSITION, (
+                        f"window moved by the reorder: {rects_before} -> {rects_after}"
+                    )
+        finally:
+            shell_proxy.eval(REORDER_WORKSPACE_JS % (1, 0))
+            wait_for(shell_proxy.get_active_workspace_index, predicate=lambda i: i == 0)
+            shell_proxy.wait_for_forge_settled()
+
+    def test_reorder_moves_skip_tile_mark(self, shell_proxy, test_window):
+        """A non-tiling workspace stays non-tiling at its new index."""
+        shell_proxy.invoke_forge_action({"name": "WorkspaceActiveTileToggle"})
+        wait_for(lambda: shell_proxy.is_workspace_tiling_skipped(0), predicate=bool)
+
+        shell_proxy.eval(REORDER_WORKSPACE_JS % (0, 1))
+        try:
+            wait_for(shell_proxy.get_active_workspace_index, predicate=lambda i: i == 1)
+            wait_for(lambda: shell_proxy.is_workspace_tiling_skipped(1), predicate=bool)
+            assert not shell_proxy.is_workspace_tiling_skipped(0), (
+                "the workspace moved into index 0 took the non-tiling mark"
+            )
+        finally:
+            shell_proxy.eval(REORDER_WORKSPACE_JS % (1, 0))
+            wait_for(shell_proxy.get_active_workspace_index, predicate=lambda i: i == 0)
+            if shell_proxy.is_workspace_tiling_skipped(0):
+                shell_proxy.invoke_forge_action({"name": "WorkspaceActiveTileToggle"})
+            wait_for(
+                lambda: shell_proxy.is_workspace_tiling_skipped(0),
+                predicate=lambda v: not v,
+            )
+            shell_proxy.wait_for_forge_settled()
 
 
 class TestWorkspaceTileToggle:

@@ -111,10 +111,12 @@ reload**. It is invoked only from `enable()` and the no-`mo{m}ws{n}`-node fallba
 inside `trackWindow` (`reloadTree`, `window.js`).
 
 Everything else **preserves** the tree by routing to `renderTree` (which never
-clears containers): workareas-changed, workspace add/remove, active-workspace, and
-monitors-changed all re-track or re-render without wiping. So a plain resume or
-monitor change does **not** lose layout — only a window-created event that can't
-find its monitor/workspace node does. Confirm the trigger from logs before
+clears containers): workareas-changed, workspace add/remove/reorder,
+active-workspace, and monitors-changed all re-track or re-render without wiping. A
+reorder renames the `ws{n}`/`mo{m}ws{n}` nodes from the workspace signal map
+(`renumberWorkspacesAfterReorder`) and reloads only if the map cannot place a node.
+So a plain resume or monitor change does **not** lose layout — only a window-created
+event that can't find its monitor/workspace node does. Confirm the trigger from logs before
 "fixing" lost-layout reports.
 
 ## Floating subsystem
