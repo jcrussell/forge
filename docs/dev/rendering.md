@@ -35,7 +35,9 @@ every future `renderTree()` would no-op and new windows would stay floating.
 
 ## `processFloats()` — `window.js`
 
-Runs **every render**, unconditionally re-deciding tile-vs-float for each window:
+Runs **every render**, re-deciding tile-vs-float for each window except one
+mid-drag and one Mutter has unmanaged (its close animation, whose null workspace
+would read as one that tiles; [hazards.md 2a](hazards.md#2a-unmanaged-but-not-finalized-window)):
 
 ```
 nodeWindow.float = isFloatingExempt(w) || !workspaceTiled(w) || !monitorTiled(w)

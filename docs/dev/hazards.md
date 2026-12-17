@@ -52,7 +52,9 @@ passes. `raise()`/`focus()`/`activate()` on it fail Mutter assertions
 forge-ext/forge#524) on close, alt-tab and swap.
 
 - **Guardrail (runtime):** `Utils.isWindowManaged()` also requires a compositor
-  actor; `Utils.safeRaise` / `safeFocus` / `safeActivate` check it first.
+  actor; `Utils.safeRaise` / `safeFocus` / `safeActivate` check it first, and
+  `processFloats` leaves such a window's mode alone (its workspace is null,
+  which reads as one that tiles; forge-580l).
 - **Guardrail (blocking):** `local/no-raw-window-activation` bans the raw calls
   in `lib/extension/` outside `utils.js` (calls with two or more arguments, such
   as `Tree.focus(node, direction)`, aren't the window API and pass).
