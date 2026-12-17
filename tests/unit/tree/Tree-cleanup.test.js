@@ -6,6 +6,7 @@ import {
   createTreeFixture,
   getWorkspaceAndMonitor,
 } from "../../mocks/helpers/index.js";
+import { MotionDirection } from "../../mocks/gnome/Meta.js";
 import { Bin } from "../../mocks/gnome/St.js";
 
 /**
@@ -265,6 +266,51 @@ describe("Tree Cleanup and Container Management", () => {
 
       // Should stay tabbed when setting is disabled
       expect(container.layout).toBe(LAYOUT_TYPES.TABBED);
+    });
+  });
+
+  // forge-3f3m: a floating window sits in the container it opened in, but it is
+  // not one of the group's tabs.
+  describe("A floating window in a tabbed group", () => {
+    let container, a, b, float;
+
+    beforeEach(() => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      monitor.layout = LAYOUT_TYPES.HSPLIT;
+      container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      container.layout = LAYOUT_TYPES.TABBED;
+      a = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+      b = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+      float = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+      a.mode = WINDOW_MODES.TILE;
+      b.mode = WINDOW_MODES.TILE;
+      float.mode = WINDOW_MODES.FLOAT;
+    });
+
+    it("exits tabbed when the second-to-last tab closes", () => {
+      ctx.tree.removeNode(b);
+
+      expect(container.layout).toBe(LAYOUT_TYPES.HSPLIT);
+      expect(container.childNodes).toEqual([a, float]);
+    });
+
+    it("exits tabbed when the second-to-last tab moves out", () => {
+      vi.spyOn(ctx.tree, "next").mockReturnValue(-1);
+
+      ctx.tree.move(b, MotionDirection.LEFT);
+
+      expect(b.parentNode).not.toBe(container);
+      expect(container.layout).toBe(LAYOUT_TYPES.HSPLIT);
+    });
+
+    // The float keeps the container: removing it with the last tab would take
+    // the float out of the tree while its window is still open.
+    it("keeps the container, with its float, when the last tab closes", () => {
+      ctx.tree.removeNode(a);
+      ctx.tree.removeNode(b);
+
+      expect(container.parentNode).toBeTruthy();
+      expect(container.childNodes).toEqual([float]);
     });
   });
 
