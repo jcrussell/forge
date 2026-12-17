@@ -71,8 +71,9 @@ tiles, and each one it opens later (or just that window, when another rule outra
 an app-wide one). Press either again to tile. A floating
 window keeps its place in the tree and returns there when tiled again. Like any
 window it can end up behind a tile you focus later; **Always on Top mode for floating
-windows** in Preferences keeps floats above. Some windows float automatically;
-[window rules](rules.md) control which.
+windows** in Preferences keeps floats above; turning it off takes off the pins it
+set and keeps the ones you set with the window menu's **Always on Top**. Some windows
+float automatically; [window rules](rules.md) control which.
 
 ## Drag to tile
 

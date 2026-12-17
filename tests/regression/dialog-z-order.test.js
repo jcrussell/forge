@@ -160,7 +160,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
     });
   });
 
-  describe("cleanupAlwaysFloat unpins every float, dialogs included", () => {
+  describe("cleanupAlwaysFloat unpins every float Forge pinned, dialogs included", () => {
     it("removes is_above() from a dialog window (no dialog exception)", () => {
       const dialog = createMockWindow({
         id: 3001,
@@ -171,8 +171,9 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, dialog);
 
-      // Simulate the dialog having been pinned (e.g. always-on-top was on).
+      // Simulate Forge having pinned the dialog (always-on-top was on).
       dialog.make_above();
+      dialog._forgeSetAbove = true;
       nodeWindow.mode = WINDOW_MODES.FLOAT;
       expect(dialog.is_above()).toBe(true);
 
@@ -191,6 +192,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, normal);
 
       normal.make_above();
+      normal._forgeSetAbove = true;
       nodeWindow.mode = WINDOW_MODES.FLOAT;
       expect(normal.is_above()).toBe(true);
 

@@ -46,6 +46,7 @@ describe("Bug forge-h7ba: float paths skip finalized windows", () => {
 
     const live = addFloat({ id: 8002 });
     live.make_above(); // is_above() === true
+    live._forgeSetAbove = true;
 
     let liveUnmade = false;
     const realUnmake = live.unmake_above.bind(live);
