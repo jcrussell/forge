@@ -153,4 +153,52 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     // Neither pending unpin was cancelled by the other (the shared-id bug).
     expect(removeSpy).not.toHaveBeenCalled();
   });
+
+  // forge-dq9b: the transient pin on a float demoted under a fullscreen window
+  // (forge-zo4) was never unpinned, since the float carries Forge's float pin,
+  // so the float stayed above the fullscreen window.
+  it("does not pin a float demoted under a fullscreen window", () => {
+    const timeouts = [];
+    vi.spyOn(GLib, "timeout_add").mockImplementation((priority, interval, callback) => {
+      timeouts.push(callback);
+      return 42;
+    });
+    ctx.settings.set_boolean("float-always-on-top-enabled", true);
+    nodeB.mode = WINDOW_MODES.FLOAT;
+    winB.make_above();
+    winB._forgeSetAbove = true;
+    winA.make_fullscreen();
+    ctx.windowManager._reconcileFullscreenFloatDemotion();
+    expect(nodeB._aboveDemotedForFullscreen).toBe(true);
+
+    ctx.tree._activateWindowNode(nodeB);
+    timeouts.forEach((callback) => callback());
+
+    expect(winB.is_above()).toBe(false);
+    expect(nodeB._aboveDemotedForFullscreen).toBe(true);
+  });
+
+  it("takes the focus pin again on a demoted float that tiles", () => {
+    const timeouts = [];
+    vi.spyOn(GLib, "timeout_add").mockImplementation((priority, interval, callback) => {
+      timeouts.push(callback);
+      return 42;
+    });
+    ctx.settings.set_boolean("float-always-on-top-enabled", true);
+    nodeB.mode = WINDOW_MODES.FLOAT;
+    winB.make_above();
+    winB._forgeSetAbove = true;
+    winA.make_fullscreen();
+    ctx.windowManager._reconcileFullscreenFloatDemotion();
+    expect(nodeB._aboveDemotedForFullscreen).toBe(true);
+
+    nodeB.float = false;
+    expect(nodeB._aboveDemotedForFullscreen).toBe(false);
+
+    ctx.tree._activateWindowNode(nodeB);
+    expect(winB.is_above()).toBe(true);
+    expect(timeouts).toHaveLength(1);
+    timeouts[0]();
+    expect(winB.is_above()).toBe(false);
+  });
 });
