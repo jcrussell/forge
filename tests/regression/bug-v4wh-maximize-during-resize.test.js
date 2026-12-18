@@ -54,18 +54,17 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
     node1.mode = WINDOW_MODES.TILE;
     node1.percent = 0.5;
     node1.rect = { x: 0, y: 0, width: 960, height: 1080 };
-    // Live keyboard-resize grab state (as _handleGrabOpBegin would leave it).
-    node1.initRect = { x: 0, y: 0, width: 960, height: 1080 };
-    node1.initGrabOp = GrabOp.RESIZING_E;
-    node1.grabMode = GRAB_TYPES.RESIZING;
 
     const node2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
     node2.mode = WINDOW_MODES.TILE;
     node2.percent = 0.5;
     node2.rect = { x: 960, y: 0, width: 960, height: 1080 };
 
-    ctx.windowManager.grabOp = GrabOp.RESIZING_E;
+    // The keyboard resize's grab, begun as resize() begins it.
     global.display.get_focus_window.mockReturnValue(metaWindow1);
+    ctx.windowManager._handleGrabOpBegin(global.display, metaWindow1, GrabOp.KEYBOARD_RESIZING_E);
+    expect(node1.grabMode).toBe(GRAB_TYPES.RESIZING);
+    expect(ctx.windowManager._draggedNodeWindow).toBe(node1);
 
     return { metaWindow1, node1, node2 };
   }
@@ -100,6 +99,20 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
     expect(node2.percent).toBeCloseTo(0.5, 5);
     expect(metaWindow1.maximized_vertically).toBe(false);
     expect(node1.grabMode).toBeNull();
+  });
+
+  it("lets go of the window whose edge-snap it rejects, so the render places it", () => {
+    const { metaWindow1, node1 } = buildResizingSplit();
+
+    metaWindow1.maximized_vertically = true;
+    metaWindow1.move_resize_frame(false, 0, 0, 960, 1000);
+    ctx.windowManager.updateMetaPositionSize(metaWindow1, "size-changed");
+
+    expect(node1.grabMode).toBeNull();
+    expect(ctx.windowManager._draggedNodeWindow).toBeNull();
+    expect(ctx.windowManager.grabOp).toBeNull();
+    ctx.windowManager.move(metaWindow1, { x: 0, y: 0, width: 960, height: 1080 });
+    expect(metaWindow1.get_frame_rect().height).toBe(1080);
   });
 
   it("ends the grab without unmaximizing a window still awaiting its first frame", () => {

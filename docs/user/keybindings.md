@@ -18,7 +18,7 @@ Focus also accepts the arrow keys.
 | Toggle split direction | `Super+g` |
 | Split vertically / horizontally | `Super+v` / `Super+z` |
 | Stacked / tabbed layout | `Super+Shift+s` / `Super+Shift+t` |
-| Swap with the last active window | `Super+Return` |
+| Swap with the last active window on the same monitor | `Super+Return` |
 | Equal sizes | `Super+=` |
 | Snap 1/3 left / center | `Ctrl+Alt+d` / `Ctrl+Alt+c` |
 | Toggle tiling / tiling on this workspace | `Super+w` / `Super+Shift+w` |
@@ -41,6 +41,9 @@ Preferences → Keyboard.
 
 Next/previous walks the focused window's tiled siblings, which is the
 unambiguous way to cycle a stacked or tabbed container.
+
+A shortcut needs a modifier other than Shift unless its key types nothing, such
+as `F12`, `Print` or a media key; Preferences rejects `a` or `Shift+a` alone.
 
 ## GNOME shortcuts Forge takes over
 

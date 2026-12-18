@@ -9,8 +9,8 @@ import { createWindowManagerFixture } from "../mocks/helpers/index.js";
  * survivor's handler) or missed the right one (leaking handlers past disable()).
  *
  * Fix: store the workspace object in the map value and disconnect from THAT object;
- * and on workspaces-reordered, destroy() (now object-anchored) before reloadTree so
- * the map is rebuilt against the current index→object association.
+ * and on workspaces-reordered, rekey the map to each stored workspace's new index
+ * (forge-5k87).
  */
 describe("Bug forge-gw2c: workspace signal map is object-anchored", () => {
   let ctx, wsm, A, B, C;
@@ -60,14 +60,18 @@ describe("Bug forge-gw2c: workspace signal map is object-anchored", () => {
     expect(C.hasHandlers("window-added")).toBe(false);
   });
 
-  it("the workspaces-reordered handler rebuilds the signal map (destroy + reload)", () => {
-    const destroySpy = vi.spyOn(wsm, "destroy");
-    const reload = vi.spyOn(ctx.windowManager, "reloadTree").mockImplementation(() => {});
-
+  it("the workspaces-reordered handler rekeys the map to the new indices", () => {
     ctx.windowManager._bindSignals();
-    ctx.workspaceManager.emit("workspaces-reordered");
+    vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
 
-    expect(destroySpy).toHaveBeenCalled();
-    expect(reload).toHaveBeenCalledWith("workspaces-reordered");
+    // A moves from index 0 to 2: B is now 0, C is 1
+    ctx.workspaceManager.reorder_workspace(A, 2);
+
+    const signals = wsm._workspaceSignals;
+    expect([0, 1, 2].map((i) => signals.get(i).workspace)).toEqual([B, C, A]);
+    wsm.unbindWorkspaceSignals(2);
+    expect(A.hasHandlers("window-added")).toBe(false);
+    expect(B.hasHandlers("window-added")).toBe(true);
+    expect(C.hasHandlers("window-added")).toBe(true);
   });
 });

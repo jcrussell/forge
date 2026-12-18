@@ -161,6 +161,27 @@ class TestWorkspaceMonocle:
         shell_proxy.invoke_forge_action(
             {"name": "LayoutStackedToggle"}, focus_window="leftmost", also_activate=True
         )
+
+        # Without two distinct groups there is one group and a loose window,
+        # whose tab was never in a decoration, so 2 tabs show with or without
+        # the fix and the test could not fail.
+        def group_layouts() -> list:
+            found = []
+
+            def walk(node):
+                if node.get("layout") in ("TABBED", "STACKED") and node.get("children"):
+                    found.append(node["layout"])
+                for child in node.get("children") or []:
+                    walk(child)
+
+            walk(shell_proxy.get_forge_tree())
+            return sorted(found)
+
+        wait_for(
+            group_layouts,
+            predicate=lambda layouts: layouts == ["STACKED", "TABBED"],
+            message="the tree does not hold one TABBED and one STACKED container",
+        )
         shell_proxy.invoke_forge_action(MONOCLE_ACTION)
 
         def shown_tabs() -> int:

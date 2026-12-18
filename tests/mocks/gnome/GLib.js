@@ -72,6 +72,12 @@ export const Source = {
   remove: (id) => true,
 };
 
+// Strictly increasing, so events in a test order like real time.
+let monotonicTime = 0;
+export function get_monotonic_time() {
+  return ++monotonicTime;
+}
+
 export function mkdir_with_parents(path, mode) {
   // Mock directory creation - return 0 for success
   return 0;
@@ -95,4 +101,5 @@ export default {
   source_remove,
   Source,
   mkdir_with_parents,
+  get_monotonic_time,
 };

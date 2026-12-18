@@ -69,16 +69,27 @@ as is. `Super+=` evens them out again. Unbound by default (`window-golden-ratio`
 writes a [window rule](rules.md) that floats every open window of the app, above the
 tiles, and each one it opens later (or just that window, when another rule outranks
 an app-wide one). Press either again to tile. A floating
-window keeps its place in the tree and returns there when tiled again. Like any
-window it can end up behind a tile you focus later; **Always on Top mode for floating
-windows** in Preferences keeps floats above. Some windows float automatically;
-[window rules](rules.md) control which.
+window keeps its place in the tree and returns there when tiled again. While it
+floats, the other windows of its container fill its space and keep the sizes you
+gave them; when it tiles again it takes an equal share and they keep their
+proportions. So does a window a [window rule](rules.md) or Always on Top floats,
+and a tile you minimize and restore. A workspace or monitor set not to tile keeps
+every window's size for when it tiles again. Like any window it can end up behind a
+tile you focus later; **Always on Top mode for floating windows** in Preferences
+keeps floats above; turning it off takes off the pins it set and keeps the ones you
+set with the window menu's **Always on Top**, and so does disabling Forge. With
+tiling off, a window that floats for its own reason (a window rule, a dialog, a
+fixed size) is pinned too; one that floats only because tiling is off is not. A
+pinned float drops below a fullscreen window on its monitor, and a fullscreen float
+is not pinned; both get the pin when fullscreen ends. Some
+windows float automatically; [window rules](rules.md) control which.
 
 ## Drag to tile
 
 Drag a window over another and a preview shows where it will land (left, right, top,
 bottom or center); drop to tile it there. A center drop makes a tabbed or stacked
-container (**Drag-and-drop behavior**, `dnd-center-layout`).
+container (**Drag-and-drop behavior**, `dnd-center-layout`). Escape cancels the drag:
+the window goes back to its place and nothing moves.
 
 **Drag-and-drop modifier key** (Preferences → Keyboard, `mod-mask-mouse-tile`)
 makes tiling happen only while that key is held. The default, `None`, tiles every

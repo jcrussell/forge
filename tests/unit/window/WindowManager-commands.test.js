@@ -131,7 +131,7 @@ describe("WindowManager - Command System", () => {
     });
 
     it("should render tree after move", () => {
-      const action = { name: "Move", direction: "down" };
+      const action = { name: "Move", direction: "right" };
 
       wm().command(action);
 

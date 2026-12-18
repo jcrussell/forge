@@ -273,6 +273,7 @@ export function createTreeFixture(options = {}) {
   if (fullExtWm) {
     Object.assign(mockWindowManager, {
       move: vi.fn(),
+      _keepsMaximizedTile: vi.fn(() => false),
       movePointerWith: vi.fn(),
       getPointer: vi.fn(() => [100, 100]),
       focusMetaWindow: null,

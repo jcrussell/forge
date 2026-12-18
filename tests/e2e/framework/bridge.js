@@ -1124,9 +1124,17 @@
           } catch (e) {}
         }
 
-        // Real drop happens HERE: _handleGrabOpEnd sees allowDragDropTile()===true and calls
-        // moveWindowToPointer(focusNodeWindow) using the nodeWinAtPointer the last move resolved,
-        // then _grabCleanup destroys the preview hint.
+        // Real drop happens HERE: _handleGrabOpEnd sees allowDragDropTile()===true and a moved
+        // window, and calls moveWindowToPointer(focusNodeWindow) using the nodeWinAtPointer the
+        // last move resolved, then _grabCleanup destroys the preview hint. Mutter moves a dragged
+        // window with the pointer and a drag Escape cancels ends where it began, so move SRC off
+        // its begin frame first (centred on the drop point, or 1 px beside its start).
+        const [ex, ey] = waypoints[waypoints.length - 1];
+        const sr = src.get_frame_rect();
+        let frameX = Math.round(ex - sr.width / 2);
+        const frameY = Math.round(ey - sr.height / 2);
+        if (frameX === sr.x && frameY === sr.y) frameX += 1;
+        src.move_frame(true, frameX, frameY);
         wm._handleGrabOpEnd(display, src, grabOp);
         ended = true;
         return JSON.stringify({ ok: true, zone, waypoints: waypoints.length, trail });
@@ -1434,7 +1442,12 @@
           (o) => !(o.wmClass === wmClass && !o.wmId && !o.wmTitle && o.mode === "float")
         );
         cfg.windowProps = props;
-        return String(before - props.overrides.length);
+        const removed = before - props.overrides.length;
+        // As ConfigReload after a hand edit (docs/user/rules.md): the window manager's
+        // rules and the windows they decide follow the file. Without it the next float
+        // toggle or close re-reads the file and drops the rule without deciding anyone.
+        if (removed) ext.extWm?.reloadWindowOverrides(false);
+        return String(removed);
       } catch (e) {
         return "0";
       }

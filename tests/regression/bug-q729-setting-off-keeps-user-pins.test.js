@@ -1,0 +1,63 @@
+import { describe, it, expect } from "vitest";
+import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
+
+/**
+ * forge-q729: turning float-always-on-top-enabled off unpinned every float
+ * that was above, the ones the user pinned ("Always on Top") too; a window
+ * that floated only for that pin then tiled. Only Forge's pins are lifted.
+ */
+describe("forge-q729: turning float-always-on-top off lifts only Forge's pins", () => {
+  it("keeps the user's pin, and the float it makes", () => {
+    const ctx = createWindowManagerFixture({ settings: { "float-always-on-top-enabled": true } });
+    const wm = ctx.windowManager;
+    const track = (overrides) => {
+      const win = createMockWindow({ workspace: ctx.workspaces[0], ...overrides });
+      wm.trackWindow(ctx.display, win);
+      return win;
+    };
+    const forgeFloat = track({ id: "F", title: "F", allows_resize: false });
+    const userFloat = track({ id: "U", title: "U" });
+    userFloat.make_above();
+    wm.processFloats();
+    expect(wm.findNodeWindow(userFloat).isFloat()).toBe(true);
+    expect(forgeFloat.is_above()).toBe(true);
+    expect(forgeFloat._forgeSetAbove).toBe(true);
+
+    ctx.settings.set_boolean("float-always-on-top-enabled", false);
+    wm._onSettingsChanged("float-always-on-top-enabled");
+    // The render that follows re-decides each window's mode.
+    wm.processFloats();
+
+    expect(forgeFloat.is_above()).toBe(false);
+    expect(forgeFloat._forgeSetAbove).toBe(false);
+    expect(wm.findNodeWindow(forgeFloat).isFloat()).toBe(true);
+    expect(userFloat.is_above()).toBe(true);
+    expect(wm.findNodeWindow(userFloat).isFloat()).toBe(true);
+    ctx.cleanup();
+  });
+
+  it("clears a Forge pin lowered for a fullscreen window", () => {
+    const ctx = createWindowManagerFixture({ settings: { "float-always-on-top-enabled": true } });
+    const wm = ctx.windowManager;
+    const win = createMockWindow({
+      workspace: ctx.workspaces[0],
+      id: "F",
+      title: "F",
+      allows_resize: false,
+    });
+    wm.trackWindow(ctx.display, win);
+    wm.processFloats();
+    const node = wm.findNodeWindow(win);
+    expect(win._forgeSetAbove).toBe(true);
+    // As _reconcileFullscreenFloatDemotion leaves it: Forge's pin, lowered.
+    wm._withSuppressedAboveHandler(() => win.unmake_above());
+    node._aboveDemotedForFullscreen = true;
+
+    ctx.settings.set_boolean("float-always-on-top-enabled", false);
+    wm._onSettingsChanged("float-always-on-top-enabled");
+
+    expect(win._forgeSetAbove).toBe(false);
+    expect(node._aboveDemotedForFullscreen).toBe(false);
+    ctx.cleanup();
+  });
+});

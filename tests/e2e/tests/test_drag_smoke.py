@@ -35,3 +35,18 @@ def test_drag_smoke(shell_proxy, three_windows):
     assert _has_layout(after, {"STACKED", "TABBED"}), (
         "no stacked/tabbed container after center-drop — reparent did not execute"
     )
+
+
+def test_drag_path_smoke(shell_proxy, three_windows):
+    """The fuzzer's grab-loop drag (bridge.fuzzDragPath) drops through _handleGrabOpEnd:
+    Forge drops only a window Mutter moved, so the bridge moves SRC with the pointer as
+    Mutter does. A center-drop of the leftmost window on the rightmost nests the two."""
+    before = shell_proxy.get_forge_tree()
+    assert not _has_layout(before, {"STACKED", "TABBED"}), "unexpected stacked/tabbed pre-drag"
+    res = shell_proxy.fuzz_drag_path("leftmost", "rightmost", "center")
+    time.sleep(1.0)
+    after = shell_proxy.get_forge_tree()
+    assert isinstance(res, dict) and res.get("ok"), "fuzzDragPath failed: %s" % (res,)
+    assert _has_layout(after, {"STACKED", "TABBED"}), (
+        "no stacked/tabbed container after a center-drop drag path: %s" % (res,)
+    )

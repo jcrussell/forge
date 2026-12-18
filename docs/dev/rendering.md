@@ -35,7 +35,9 @@ every future `renderTree()` would no-op and new windows would stay floating.
 
 ## `processFloats()` — `window.js`
 
-Runs **every render**, unconditionally re-deciding tile-vs-float for each window:
+Runs **every render**, re-deciding tile-vs-float for each window except one
+mid-drag and one Mutter has unmanaged (its close animation, whose null workspace
+would read as one that tiles; [hazards.md 2a](hazards.md#2a-unmanaged-but-not-finalized-window)):
 
 ```
 nodeWindow.float = isFloatingExempt(w) || !workspaceTiled(w) || !monitorTiled(w)
@@ -86,12 +88,16 @@ A fullscreen window keeps `mode === TILE` (fullscreen doesn't change node mode),
 - `apply()` must **filter `is_fullscreen`** out of its tiled children, or it
   re-slices the fullscreen window to a split rect.
 - `apply()` also **skips a maximize Forge keeps** (`_keepsMaximizedTile`): the
-  sole tiled window on its monitor, or a placed window's full maximize while no
-  other tiled window on its monitor has focus. `move()` would unmaximize it, so
+  sole tiled window on its monitor (except one `window-maximize-on-single`
+  maximized, once that setting is off or a screen-edge margin is set:
+  `_maximizesOnSingle`), or a placed window's full maximize while
+  no other tiled window on its monitor has focus. `move()` would unmaximize it, so
   the focus render that re-slices it is what ends the maximize. The same
   predicate decides whether `updateMetaPositionSize()` rejects a maximize.
 - `handleMaximizeOnSingle()` (`window.js`) maximizes the sole tiled window per
-  monitor — but must **skip a lone fullscreen window** (it reads as not-maximized).
+  monitor while `_maximizesOnSingle()` holds (the setting is on and no
+  `window-margin-*` is set) — but must **skip a lone fullscreen window** (it reads
+  as not-maximized).
 - `updateDecorationLayout()` (`window.js`) hides decorations on monitors with a
   maximized/fullscreen window, and its filter must also exclude **minimized**
   windows.
@@ -108,10 +114,12 @@ reload**. It is invoked only from `enable()` and the no-`mo{m}ws{n}`-node fallba
 inside `trackWindow` (`reloadTree`, `window.js`).
 
 Everything else **preserves** the tree by routing to `renderTree` (which never
-clears containers): workareas-changed, workspace add/remove, active-workspace, and
-monitors-changed all re-track or re-render without wiping. So a plain resume or
-monitor change does **not** lose layout — only a window-created event that can't
-find its monitor/workspace node does. Confirm the trigger from logs before
+clears containers): workareas-changed, workspace add/remove/reorder,
+active-workspace, and monitors-changed all re-track or re-render without wiping. A
+reorder renames the `ws{n}`/`mo{m}ws{n}` nodes from the workspace signal map
+(`renumberWorkspacesAfterReorder`) and reloads only if the map cannot place a node.
+So a plain resume or monitor change does **not** lose layout — only a window-created
+event that can't find its monitor/workspace node does. Confirm the trigger from logs before
 "fixing" lost-layout reports.
 
 ## Floating subsystem
@@ -131,8 +139,20 @@ keeps its tree node, it is not detached.
   so any code changing a float's above-state must run *after* `processFloats` in the
   same idle. To put a float beneath a fullscreen window you need `unmake_above()`
   **and** `lower()` (unpin alone doesn't restack); restore re-raises with
-  `make_above()`. Guard Forge's own toggles with a suppress flag so `notify::above`
-  isn't read as a user pin.
+  `make_above()`. A pinned float that is itself fullscreen is unpinned the same way
+  (not lowered) while it is fullscreen, so no fullscreen window holds Forge's pin
+  (Bug #289); the float setter gives a float that is fullscreen when it would pin it
+  the same lowered pin, which the reconcile restores when fullscreen ends. Guard Forge's own toggles with a suppress flag so `notify::above`
+  isn't read as a user pin. While renders are suppressed `renderTree` runs the
+  fullscreen reconcile at once, and so do `restoreAlwaysFloat` and
+  `_pinWithTilingOff` after they pin. With tiling off no render runs, so
+  `_pinWithTilingOff` pins a window that floats for its own reason
+  (`_floatsForOwnReason`, as `processFloats` decides it) when it is tracked, when
+  its class, title or type changes and when it moves to another workspace or
+  monitor, and lifts Forge's pin from one that no longer does; a change to
+  `workspace-skip-tile` or `monitor-skip-tile` and a rules reload re-decide every
+  window's pin (`_pinAllWithTilingOff`). `restoreAlwaysFloat` pins only those.
+  `disable()` lifts every pin Forge holds (`_liftForgePin`) and leaves the user's.
 
 ## CSS / theme engine
 
@@ -143,6 +163,14 @@ the bundled value, and `removeCssOverride` (the Reset buttons) drops it, so a ch
 to the bundled CSS reaches every user without a version bump. `migrateConfig` (`lib/shared/migrate.js`) first converts the pre-overrides full copy
 (`convertLegacyStylesheet`) and renames it `stylesheet.css.migrated`. Preferences bumps
 `css-updated` after a write and the shell reloads St.
+The shell writes too, but only `focus-border-radius` and `tabbed-tab-margin`:
+`syncSettingsToCss()` runs at `enable()` and when either key changes, so a value set
+by gsettings or a `settings.json` import reaches the stylesheet without Preferences.
+It re-reads `overrides.css` before writing, so edits Preferences made are kept.
+Preferences does not re-read: it writes from the copy it loaded when it opened. Its
+spin rows are bound to the same two keys and write the same values, so the shell's
+writes survive, but a hand edit made while Preferences is open is lost on its next
+save.
 `updateDecorationLayout()` / `updateBorderLayout()` apply the style classes to the
 actors. User view: [theming.md](../user/theming.md).
 

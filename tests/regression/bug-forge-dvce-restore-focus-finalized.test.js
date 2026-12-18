@@ -46,6 +46,7 @@ describe("Bug forge-dvce: focus restore skips finalized siblings", () => {
       transientAncestors: [],
       siblings: [{ nodeValue: dead }, { nodeValue: live }],
       workspaceNode: ctx.tree.findAncestor(monitor, NODE_TYPES.WORKSPACE),
+      rank: () => 0,
     };
 
     expect(() => ctx.windowManager._restoreFocusAfterWindowClosed(restore)).not.toThrow();

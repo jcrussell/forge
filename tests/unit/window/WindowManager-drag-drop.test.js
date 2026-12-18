@@ -336,7 +336,7 @@ describe("WindowManager - Drag and Drop Tiling", () => {
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
-      expect(swapSpy).toHaveBeenCalledWith(nodeWindow1, nodeWindow2);
+      expect(swapSpy).toHaveBeenCalledWith(nodeWindow2, nodeWindow1);
     });
   });
 

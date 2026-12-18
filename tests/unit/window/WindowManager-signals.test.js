@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { createWindowManagerFixture } from "../../mocks/helpers/index.js";
+import {
+  createWindowManagerFixture,
+  createWindowNode,
+  getWorkspaceAndMonitor,
+} from "../../mocks/helpers/index.js";
 
 /**
  * The display, window manager, workspace manager, settings and overview live as
@@ -59,5 +63,37 @@ describe("WindowManager - singleton signal teardown", () => {
     expect(() => ctx.windowManager._removeSignals()).toThrow("teardown failed");
 
     expect(counts()).toEqual(before);
+  });
+});
+
+describe("WindowManager - window signal release", () => {
+  let ctx;
+
+  beforeEach(() => {
+    ctx = createWindowManagerFixture();
+    ctx.display.get_tab_list = vi.fn(() => []);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    ctx.cleanup();
+  });
+
+  it("releases the actor of a window in its close animation", () => {
+    // Mutter clears the window's compositor actor at unmanage; the actor lives on
+    // until the close animation ends, with Forge's destroy handler still on it.
+    const { monitor } = getWorkspaceAndMonitor(ctx.windowManager);
+    const { metaWindow } = createWindowNode(ctx.windowManager.tree, monitor);
+    const windowActor = metaWindow.get_compositor_private();
+    ctx.windowManager._bindSignals();
+    ctx.windowManager._bindWindowSignals(metaWindow, windowActor);
+    const [destroyId] = windowActor.actorSignals;
+    const disconnectSpy = vi.spyOn(windowActor, "disconnect");
+    metaWindow.get_compositor_private = vi.fn(() => null);
+
+    ctx.windowManager._removeSignals();
+
+    expect(disconnectSpy).toHaveBeenCalledWith(destroyId);
+    expect(windowActor.actorSignals).toBeUndefined();
   });
 });

@@ -86,11 +86,32 @@ export function createMockWorkspaceManager(options = {}) {
   const wsArray =
     workspaces || Array.from({ length: workspaceCount }, (_, i) => new Workspace({ index: i }));
 
+  let activeIndex = activeWorkspaceIndex;
+
   const workspaceManager = addSignalSupport({
     get_n_workspaces: vi.fn(() => wsArray.length),
     get_workspace_by_index: vi.fn((i) => wsArray[i] || new Workspace({ index: i })),
-    get_active_workspace_index: vi.fn(() => activeWorkspaceIndex),
-    get_active_workspace: vi.fn(() => wsArray[activeWorkspaceIndex]),
+    get_active_workspace_index: vi.fn(() => activeIndex),
+    get_active_workspace: vi.fn(() => wsArray[activeIndex]),
+    // Mutter's meta_workspace_manager_reorder_workspace: move the workspace,
+    // emit active-workspace-changed if the active index moved, then
+    // notify::workspace-index on each workspace whose index changed, then
+    // workspaces-reordered (no arguments, no per-window signal).
+    reorder_workspace: vi.fn((workspace, newIndex) => {
+      const index = wsArray.indexOf(workspace);
+      if (index === -1 || newIndex === index) return;
+      const active = wsArray[activeIndex];
+      wsArray.splice(index, 1);
+      wsArray.splice(newIndex, 0, workspace);
+      wsArray.forEach((ws, i) => (ws._index = i));
+      const oldActiveIndex = activeIndex;
+      activeIndex = wsArray.indexOf(active);
+      if (activeIndex !== oldActiveIndex) workspaceManager.emit("active-workspace-changed");
+      for (let i = Math.min(index, newIndex); i <= Math.max(index, newIndex); i++) {
+        wsArray[i].emit("notify::workspace-index");
+      }
+      workspaceManager.emit("workspaces-reordered");
+    }),
   });
 
   return { workspaceManager, workspaces: wsArray };

@@ -38,6 +38,39 @@ class TestMaximizeCompat:
             message="single remaining window should be maximized via the compat shim",
         )
 
+    def test_maximize_on_single_tiles_inside_margins(
+        self, shell_proxy, window_helper, restore_settings, two_windows
+    ):
+        """With a screen-edge margin the lone window is tiled inside it, not
+        maximized over it; without the margin it is maximized (forge-8te2)."""
+        restore_settings.set("window-maximize-on-single", True)
+        restore_settings.set("window-margin-left", 100)
+        work_area_x = window_helper.get_workspace_rect()["x"]
+
+        shell_proxy.close_one_window()
+        wait_for_window_count(shell_proxy, 1)
+
+        def left() -> int:
+            return shell_proxy.get_windows()[0]["rect"]["x"]
+
+        wait_for(
+            left,
+            predicate=lambda x: x >= work_area_x + 90,
+            message="the lone window is not inside the left margin",
+        )
+        shell_proxy.wait_for_forge_settled()
+        assert shell_proxy.count_maximized_windows() == 0, (
+            "the lone window was maximized over the screen-edge margin"
+        )
+        assert left() >= work_area_x + 90
+
+        restore_settings.set("window-margin-left", 0)
+        wait_for(
+            shell_proxy.count_maximized_windows,
+            predicate=lambda n: n == 1,
+            message="the lone window was not maximized once the margin was gone",
+        )
+
     def test_maximized_lone_window_stays_tiled(self, shell_proxy, restore_settings, two_windows):
         """A window maximize-on-single maximized stays a TILE node.
 

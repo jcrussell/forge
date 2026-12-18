@@ -423,7 +423,8 @@ class ShellProxy:
         only per-instance wmId entries) and clean_workspace never
         touches rules.json — so a test that floats the editor class and then
         fails mid-run would leak a persistent float into every later test.
-        Returns the number of overrides removed.
+        When it removes one, the window manager reloads its rules, as
+        ConfigReload does. Returns the number of overrides removed.
         """
         self._ensure_bridge()
         result = self.eval(

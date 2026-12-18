@@ -12,6 +12,7 @@ come back, and no stale manager has rebuilt a tree of its own.
 
 import json
 
+import pytest
 from framework.constants import FORGE_UUID, Timeout
 from framework.wait import wait_for, wait_for_layout_settled, wait_for_stable
 from fuzz.engine import EXT_STATE_ACTIVE, EXT_STATE_INACTIVE, LogScanner
@@ -203,4 +204,61 @@ def test_reenable_keeps_a_window_float(shell_proxy, input_sim, window_helper, te
     assert width < workspace["width"] * 0.9, (
         f"the window should still float after a re-enable; got width {width} "
         f"of {workspace['width']}"
+    )
+
+
+# {window id: is_above} for the normal windows of the active workspace
+ABOVE_BY_ID = r"""
+(() => {
+  const ws = global.workspace_manager.get_active_workspace();
+  const wins = global.display.list_all_windows().filter(
+    (w) => w.get_window_type() === Meta.WindowType.NORMAL && w.get_workspace() === ws);
+  return JSON.stringify(Object.fromEntries(wins.map((w) => [String(w.get_id()), w.is_above()])));
+})()
+"""
+
+
+def _above_by_id(shell_proxy):
+    result = shell_proxy.eval(ABOVE_BY_ID)
+    return result if isinstance(result, dict) else json.loads(result)
+
+
+@pytest.mark.parametrize("tiling", [True, False], ids=["tiling-on", "tiling-off"])
+def test_disable_lifts_forge_pins(shell_proxy, restore_settings, two_windows, tiling):
+    """forge-74yh: disabling Forge lifts the always-on-top pins it set and keeps the
+    user's; enabling it again pins its float again, with tiling on or off (a screen
+    lock can disable and enable Forge)."""
+    restore_settings.set_float_always_on_top(True)
+    shell_proxy.ensure_focus()
+    shell_proxy.invoke_forge_action(
+        {"name": "FloatToggle", "x": "center", "y": "center", "width": 0.65, "height": 0.75}
+    )
+    pinned = wait_for(
+        lambda: [i for i, above in _above_by_id(shell_proxy).items() if above],
+        predicate=lambda ids: len(ids) == 1,
+        message="the floated window was not pinned always-on-top",
+    )
+    forge_id = pinned[0]
+    user_id = shell_proxy.eval(
+        "(() => { const w = global.display.list_all_windows().find((w) =>"
+        " w.get_window_type() === Meta.WindowType.NORMAL && !w.is_above()"
+        " && w.get_workspace() === global.workspace_manager.get_active_workspace());"
+        " w.make_above(); return String(w.get_id()); })()"
+    )
+    if not tiling:
+        restore_settings.set_tiling_mode_enabled(False)
+    shell_proxy.wait_for_forge_settled()
+
+    try:
+        _set_forge_enabled(shell_proxy, False)
+        above = _above_by_id(shell_proxy)
+        assert above[forge_id] is False, f"Forge's pin outlived the disable: {above}"
+        assert above[user_id] is True, f"the disable lifted the user's pin: {above}"
+    finally:
+        _set_forge_enabled(shell_proxy, True)
+
+    wait_for(
+        lambda: _above_by_id(shell_proxy),
+        predicate=lambda above: above.get(forge_id) is True and above.get(user_id) is True,
+        message="the re-enable did not pin Forge's float again",
     )

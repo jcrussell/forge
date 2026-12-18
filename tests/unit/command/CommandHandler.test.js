@@ -74,6 +74,7 @@ describe("CommandHandler", () => {
       queueEvent: vi.fn(),
       updateGroupFocus: vi.fn(),
       movePointerWith: vi.fn(),
+      sameParentMonitor: vi.fn(() => true),
       determineSplitLayout: vi.fn(() => LAYOUT_TYPES.HSPLIT),
       applyDefaultLayoutToContainer: vi.fn(),
       floatAllWindows: vi.fn(),
@@ -364,6 +365,15 @@ describe("CommandHandler", () => {
 
       expect(mockTree.findNode).toHaveBeenCalledWith(lastActiveWindow);
       expect(mockTree.findNode).not.toHaveBeenCalledWith(elsewhere);
+    });
+
+    it("should not swap with a window on another monitor", () => {
+      ctx.display.get_tab_list.mockReturnValue([mockMetaWindow, onActiveWorkspace()]);
+      mockWm.sameParentMonitor.mockReturnValue(false);
+
+      commandHandler.execute({ name: "WindowSwapLastActive" });
+
+      expect(mockTree.swapPairs).not.toHaveBeenCalled();
     });
 
     it("should not swap when the focused window is the only one", () => {
