@@ -45,9 +45,8 @@ describe("Bug forge-b602: cross-container resize with a null grandparent does no
     const w1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, mw1);
     w1.mode = WINDOW_MODES.TILE;
     w1.percent = 0.5;
-    w1.initRect = { x: 0, y: 0, width: 960, height: 1080 };
+    wm.grab.initRect = { x: 0, y: 0, width: 960, height: 1080 };
     w1.rect = { x: 0, y: 0, width: 960, height: 1080 };
-    w1.initGrabOp = GrabOp.RESIZING_E;
 
     // Sibling container (parent B) with two tiled children.
     const conB = createContainerNode(monitor, LAYOUT_TYPES.VSPLIT, {
@@ -80,7 +79,7 @@ describe("Bug forge-b602: cross-container resize with a null grandparent does no
 
     vi.spyOn(ctx.tree, "nextVisible").mockReturnValue(w3);
 
-    wm.grabOp = GrabOp.RESIZING_E;
+    wm.grab.op = GrabOp.RESIZING_E;
     global.display.get_focus_window.mockReturnValue(mw1);
     mw1.move_resize_frame(false, 0, 0, 1100, 1080);
 

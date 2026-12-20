@@ -6,6 +6,7 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 import { Rectangle } from "../mocks/gnome/Meta.js";
 
@@ -40,10 +41,9 @@ describe("a centre drop on a window in a container with no rect yet", () => {
       NODE_TYPES.WINDOW,
       createMockWindow({ rect, workspace: ctx.workspaces[0] })
     );
-    dragged.mode = WINDOW_MODES.GRAB_TILE;
+    holdDrag(ctx.windowManager, dragged, target);
     expect(con.rect).toBeNull();
     setPointer(960, 540);
-    ctx.windowManager.nodeWinAtPointer = target;
 
     expect(() => ctx.windowManager.moveWindowToPointer(dragged, false)).not.toThrow();
     expect(dragged.parentNode).toBe(con);

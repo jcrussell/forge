@@ -66,9 +66,8 @@ describe("Bug #305: Resize keeps the non-adjacent boundary fixed", () => {
     const n1 = nodes[0];
     const onScreen = 300 - gap * 2;
     // initRect = removeGapOnRect(renderRect) = full slice (300).
-    n1.initRect = { x: 0, y: 0, width: 300, height: 600 };
-    n1.initGrabOp = GrabOp.RESIZING_E;
-    ctx.windowManager.grabOp = GrabOp.RESIZING_E;
+    ctx.windowManager.grab.initRect = { x: 0, y: 0, width: 300, height: 600 };
+    ctx.windowManager.grab.op = GrabOp.RESIZING_E;
     win1.get_frame_rect = () =>
       new Rectangle({ x: gap, y: gap, width: onScreen + growBy, height: 600 - gap * 2 });
     ctx.display.get_focus_window.mockReturnValue(win1);

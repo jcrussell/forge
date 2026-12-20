@@ -80,9 +80,8 @@ describe("Bug #497: tabbed/stacked container resizes against its sibling", () =>
 
   // Drag WinA's right edge so its frame grows by `growBy` px.
   function dragRight(nodeA, winA, growBy) {
-    nodeA.initRect = { x: 0, y: 0, width: 450, height: 600 };
-    nodeA.initGrabOp = GrabOp.RESIZING_E;
-    ctx.windowManager.grabOp = GrabOp.RESIZING_E;
+    ctx.windowManager.grab.initRect = { x: 0, y: 0, width: 450, height: 600 };
+    ctx.windowManager.grab.op = GrabOp.RESIZING_E;
     winA.get_frame_rect = () => new Rectangle({ x: 0, y: 0, width: 450 + growBy, height: 600 });
     ctx.display.get_focus_window.mockReturnValue(winA);
     ctx.windowManager._handleResizing(nodeA);

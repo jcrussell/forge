@@ -74,7 +74,7 @@ describe("forge-xom3: stale sortedWindows entry during a tile drag", () => {
     // Pointer hovering over the right half where both the dead and live
     // windows are located.
     setPointer(1400, 540);
-    wm()._grabStartPointer = [200, 200]; // pointer moved => use the live pointer
+    wm().grab.startPointer = [200, 200]; // pointer moved => use the live pointer
 
     let result;
     expect(() => {

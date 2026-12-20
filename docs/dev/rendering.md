@@ -35,6 +35,33 @@ updateBorderLayout()                 // focus/split borders
 scheduled, every future `renderTree()` would no-op and new windows would stay
 floating.
 
+## Grabs — `grab.js`
+
+Mutter runs one pointer grab at a time and `resize()` one keyboard resize, so
+everything Forge keeps about a grab is one record, `WindowManager.grab` (`Grab`):
+its state, the grabbed window and node, the op, the begin frame and pointer, the
+resize snapshots (`initRect`, the resize pairs' `pairInitRects`, the enclosing
+stacked/tabbed containers' `ancestorRects`), `laidOut`, the drop `preview` and its
+`target`. Nodes carry none of it.
+
+| State | Entered by | While in it |
+|---|---|---|
+| `IDLE` | `release()` | — |
+| `MOVE_TILE` | a move grab of a tile | the tile is out of the layout (`GRAB_TILE`), the render is frozen, motion previews the drop |
+| `MOVE_FLOAT` | a move of a float or an untracked window, an op that is neither | motion does nothing |
+| `RESIZE` | a pointer resize | motion lays the neighbours out live |
+| `KEY_RESIZE` | `resize()` | each press resizes from the first press's snapshot; the `manual-resize-end` timer ends it 120 ms after the last |
+
+Each event is a `Grab` method that does its own work: `begin`, `motion`, `end`,
+`keyResize`, `keyTimeout`, `maximized`, `gone` (the grabbed window closed or
+was released) and `disable`. A begin while another grab is held lets go of it
+first; a begin of the window a keyboard resize holds keeps its snapshot.
+`release()` is the one way out: it destroys the preview, cancels the timer,
+puts a dragged tile back in the layout and resets every field. `move()` skips
+the window the grab holds, except a keyboard resize the render lays out with its
+neighbours (`laidOut`). The window manager reads the record's fields; only
+`grab.js` writes them.
+
 ## `processFloats()` — `window.js`
 
 Runs **every render**, re-deciding tile-vs-float for each window except one
@@ -64,7 +91,7 @@ float decision is never re-evaluated.
 Every tiled window is positioned here. It early-returns on a missing/grabbed/
 **fullscreen** window and otherwise always calls `Compat.unmaximize()` before
 `move_resize_frame`. The exception to "grabbed" is a keyboard resize of a tiled
-window with a resize pair (`node.grabLaidOut`, cleared in `_grabCleanup`):
+window with a resize pair (`grab.laidOut`, see [Grabs](#grabs)):
 `resize()` sets the percents from the size it asks for and the render places
 that window with its neighbours, so a held key stops at a neighbour's minimum
 size. A float or a lone window is moved directly and the render leaves it alone.

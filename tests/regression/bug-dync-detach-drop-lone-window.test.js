@@ -7,6 +7,7 @@ import {
   createContainerNode,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 import { Rectangle } from "../mocks/gnome/Meta.js";
 
@@ -51,8 +52,7 @@ describe("forge-dync: a detach drop never moves a monitor", () => {
   /** Drag `dragged` onto the left edge of `target` and drop it there. */
   function dropOnLeftEdge(dragged, target) {
     const rect = target.nodeValue.get_frame_rect();
-    dragged.mode = WINDOW_MODES.GRAB_TILE;
-    ctx.windowManager.nodeWinAtPointer = target;
+    holdDrag(ctx.windowManager, dragged, target);
     setPointer(rect.x + 20, rect.y + rect.height / 2);
     ctx.windowManager.moveWindowToPointer(dragged, false);
     dragged.mode = WINDOW_MODES.TILE;

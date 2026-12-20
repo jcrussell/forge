@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
+import { GRAB_STATES } from "../../../lib/extension/grab.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import {
   createMockWindow,
@@ -261,7 +262,7 @@ describe("WindowManager - Resize Operations", () => {
   });
 
   describe("resize() - Grab Operation Handling", () => {
-    it("should call _handleGrabOpBegin at start of resize", () => {
+    it("should begin the grab at start of resize", () => {
       const metaWindow = createMockWindow({
         rect: new Rectangle({ x: 100, y: 100, width: 800, height: 600 }),
         workspace: ctx.workspaces[0],
@@ -269,11 +270,11 @@ describe("WindowManager - Resize Operations", () => {
 
       ctx.display.get_focus_window.mockReturnValue(metaWindow);
 
-      const beginSpy = vi.spyOn(wm(), "_handleGrabOpBegin");
+      const beginSpy = vi.spyOn(wm().grab, "begin");
 
       wm().resize(GrabOp.RESIZING_E, 50);
 
-      expect(beginSpy).toHaveBeenCalledWith(ctx.display, metaWindow, GrabOp.RESIZING_E);
+      expect(beginSpy).toHaveBeenCalledWith(GrabOp.RESIZING_E);
     });
 
     it("should schedule a debounced grab-end (forge-5v6/#532)", () => {
@@ -375,7 +376,7 @@ describe("WindowManager - Resize Operations", () => {
       wm().resize(GrabOp.RESIZING_E, 50);
 
       // Bug #6: resize() passes skipOffscreenClamp so move() resizes only.
-      // forge-t7qh: and commitDuringGrab so the just-set grabMode doesn't make
+      // forge-t7qh: and commitDuringGrab so the grab just held doesn't make
       // move() bail before committing the frame (keyboard resize would no-op).
       // A keyboard resize is the user's, so Mutter treats it as a user action.
       expect(moveSpy).toHaveBeenCalledWith(metaWindow, expect.any(Object), null, {
@@ -472,7 +473,7 @@ describe("WindowManager - Resize Operations", () => {
       ctx.display.get_focus_window.mockReturnValue(null);
 
       const moveSpy = vi.spyOn(wm(), "move");
-      const beginSpy = vi.spyOn(wm(), "_handleGrabOpBegin");
+      const beginSpy = vi.spyOn(wm().grab, "begin");
 
       wm().resize(GrabOp.RESIZING_E, 50);
 
@@ -505,21 +506,23 @@ describe("WindowManager - Resize Operations", () => {
       // Arm the debounced grab-end for window A.
       ctx.display.get_focus_window.mockReturnValue(winA);
       wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-      expect(nodeA.grabMode).toBeTruthy();
-      expect(wm()._manualResizeEndWindow).toBe(winA);
+      expect(wm().grab.holds(nodeA)).toBe(true);
+      expect(wm().grab.window).toBe(winA);
+      const initA = wm().grab.initRect;
 
-      const cleanupSpy = vi.spyOn(wm(), "_grabCleanup");
+      const releaseSpy = vi.spyOn(wm().grab, "release");
 
-      // Focus drifts to B; a resize within the debounce must flush A's grab first
-      // (window.js ~706-714) so A's node isn't stranded with grabMode/initRect.
+      // Focus drifts to B; a resize within the debounce must let go of A's grab
+      // first, so A is not stranded in it.
       ctx.display.get_focus_window.mockReturnValue(winB);
       wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
 
-      expect(cleanupSpy).toHaveBeenCalledWith(nodeA);
-      expect(nodeA.grabMode).toBeNull();
-      expect(nodeA.initRect).toBeNull();
+      expect(releaseSpy).toHaveBeenCalled();
+      expect(wm().grab.holds(nodeA)).toBe(false);
+      expect(wm().grab.initRect).not.toBe(initA);
       // The pending end now belongs to B.
-      expect(wm()._manualResizeEndWindow).toBe(winB);
+      expect(wm().grab.state).toBe(GRAB_STATES.KEY_RESIZE);
+      expect(wm().grab.window).toBe(winB);
     });
   });
 });

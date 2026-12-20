@@ -7,6 +7,7 @@ import {
   createContainerNode,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../../mocks/helpers/index.js";
 import { MotionDirection } from "../../mocks/gnome/Meta.js";
 
@@ -109,13 +110,11 @@ function runSession(seed, hits) {
       [0.5, 0.05],
       [0.5, 0.95],
     ]);
-    node.mode = WINDOW_MODES.GRAB_TILE;
-    wm.nodeWinAtPointer = target;
+    holdDrag(wm, node, target);
     setPointer(rect.x + rect.width * fx, rect.y + rect.height * fy);
     wm.moveWindowToPointer(node, false);
     // As the grab's end does
-    node.mode = WINDOW_MODES.TILE;
-    wm.nodeWinAtPointer = null;
+    wm.grab.release();
   }
 
   const steps = {
@@ -255,8 +254,7 @@ describe("known container-chain producers", () => {
     const [a, b] = groupOverSplit();
     expect(rules()).toEqual([]);
 
-    b.mode = WINDOW_MODES.GRAB_TILE;
-    ctx.windowManager.nodeWinAtPointer = a;
+    holdDrag(ctx.windowManager, b, a);
     setPointer(SIZE.width / 2, SIZE.height / 2);
     ctx.windowManager.moveWindowToPointer(b, false);
 

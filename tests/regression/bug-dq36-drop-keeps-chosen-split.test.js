@@ -7,6 +7,7 @@ import {
   createContainerNode,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 import { Rectangle } from "../mocks/gnome/Meta.js";
 
@@ -40,11 +41,11 @@ describe("forge-dq36: a drop keeps the split it picks", () => {
       node.mode = mode;
       return node;
     };
-    const dragged = add(own, WINDOW_MODES.GRAB_TILE);
+    const dragged = add(own, WINDOW_MODES.TILE);
     const target = add(container, WINDOW_MODES.TILE);
 
     // The bottom edge of the target: below it, in a vertical split
-    ctx.windowManager.nodeWinAtPointer = target;
+    holdDrag(ctx.windowManager, dragged, target);
     setPointer(960, 1060);
     ctx.windowManager.moveWindowToPointer(dragged, false);
 

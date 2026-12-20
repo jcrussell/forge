@@ -7,6 +7,7 @@ import {
   getWorkspaceAndMonitor,
   createContainerNode,
   setPointer,
+  holdDrag,
 } from "../../mocks/helpers/index.js";
 import { Rectangle } from "../../mocks/gnome/Meta.js";
 
@@ -22,6 +23,9 @@ import { Rectangle } from "../../mocks/gnome/Meta.js";
  * - detachWindow + split() path
  * - Multiple windows in various layouts
  */
+
+// The mode argument that creates the window held in a tile drag
+const DRAGGED = "dragged";
 
 describe("WindowManager - moveWindowToPointer Comprehensive", () => {
   let ctx;
@@ -47,7 +51,8 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       workspace: workspace0(),
     });
     const nodeWindow = ctx.tree.createNode(parent.nodeValue, NODE_TYPES.WINDOW, metaWindow);
-    nodeWindow.mode = mode;
+    nodeWindow.mode = mode === DRAGGED ? WINDOW_MODES.TILE : mode;
+    if (mode === DRAGGED) holdDrag(wm(), nodeWindow);
     return { nodeWindow, metaWindow };
   }
 
@@ -76,7 +81,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       });
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       // Should not throw
       expect(() => wm().moveWindowToPointer(null, false)).not.toThrow();
@@ -98,7 +103,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       );
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       const initialParent = dragged.parentNode;
 
@@ -113,11 +118,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = null;
+      wm().grab.target = null;
 
       const initialParent = dragged.parentNode;
 
@@ -132,14 +137,14 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Create invalid node (missing nodeValue)
       const invalidNode = { parentNode: monitor, nodeValue: null };
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = invalidNode;
+      wm().grab.target = invalidNode;
 
       const initialParent = dragged.parentNode;
 
@@ -167,12 +172,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Left edge (0-30% of width)
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -197,12 +202,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Top edge (0-30% of height)
       setPointer(960, 100);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -227,12 +232,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Right edge (70-100% of width)
       setPointer(1800, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -257,12 +262,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Bottom edge (70-100% of height)
       setPointer(960, 1000);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -299,11 +304,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -331,11 +336,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(1800, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -365,11 +370,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(960, 100);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -397,11 +402,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(960, 1000);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -430,12 +435,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Center region
       setPointer(960, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -480,12 +485,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop on left edge of target
       setPointer(50, 270);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -523,12 +528,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 540, width: 1920, height: 540 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop on top edge of target
       setPointer(480, 50);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -559,12 +564,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop on left edge of target (only window in container)
       setPointer(50, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       const childCountBefore = container.childNodes.length;
 
@@ -600,11 +605,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -636,11 +641,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(1800, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -671,11 +676,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(960, 100);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -706,11 +711,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(960, 1000);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -756,12 +761,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Center drop
       setPointer(480, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -798,12 +803,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Center drop
       setPointer(480, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -844,12 +849,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 360 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop LEFT on win2
       setPointer(100, 540);
-      wm().nodeWinAtPointer = win2;
+      wm().grab.target = win2;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -884,12 +889,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 640, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop TOP on win2
       setPointer(960, 100);
-      wm().nodeWinAtPointer = win2;
+      wm().grab.target = win2;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -911,12 +916,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop TOP on target (only 2 windows)
       setPointer(480, 100);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       const containersBefore = monitor.childNodes.filter(
         (c) => c.nodeType === NODE_TYPES.CON
@@ -960,12 +965,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 640, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop RIGHT on win3
       setPointer(1800, 540);
-      wm().nodeWinAtPointer = win3;
+      wm().grab.target = win3;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1000,12 +1005,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 360 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Drop TOP on win2 (middle window)
       setPointer(960, 400);
-      wm().nodeWinAtPointer = win2;
+      wm().grab.target = win2;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1041,12 +1046,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       });
       const rect = { x: 960, y: 0, width: 960, height: 1080 };
       createWindowWithRect(group, rect);
-      const { nodeWindow: dragged } = createWindowWithRect(group, rect, WINDOW_MODES.GRAB_TILE);
+      const { nodeWindow: dragged } = createWindowWithRect(group, rect, DRAGGED);
       const tab = dragged.tab;
       group.decoration.add_child(tab);
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1069,7 +1074,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Add a mock tab with null parent. remove_child must NOT be invoked when
@@ -1083,7 +1088,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       dragged.tab = mockTab;
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1112,7 +1117,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Add a mock tab that throws on get_parent
@@ -1124,7 +1129,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       dragged.tab = mockTab;
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       // Should not throw - error is caught internally
       expect(() => wm().moveWindowToPointer(dragged, false)).not.toThrow();
@@ -1156,7 +1161,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       const previewHint = {
@@ -1166,10 +1171,10 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      dragged.previewHint = previewHint;
+      wm().grab.preview = previewHint;
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, true);
 
@@ -1195,7 +1200,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       const previewHint = {
@@ -1205,10 +1210,10 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      dragged.previewHint = previewHint;
+      wm().grab.preview = previewHint;
 
       setPointer(960, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, true);
 
@@ -1234,7 +1239,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       const previewHint = {
@@ -1244,10 +1249,10 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      dragged.previewHint = previewHint;
+      wm().grab.preview = previewHint;
 
       setPointer(960, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, true);
 
@@ -1261,7 +1266,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       const previewHint = {
@@ -1271,10 +1276,10 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      dragged.previewHint = previewHint;
+      wm().grab.preview = previewHint;
 
       // No nodeWinAtPointer set
-      wm().nodeWinAtPointer = null;
+      wm().grab.target = null;
 
       wm().moveWindowToPointer(dragged, true);
 
@@ -1317,7 +1322,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         workspace: workspace0(),
       });
       const dragged = ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      dragged.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), dragged);
 
       target.percent = 0.7;
       dragged.percent = 0.3;
@@ -1325,7 +1330,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       container2.percent = 0.4;
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1373,11 +1378,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1416,11 +1421,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 540 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(960, 600);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1454,11 +1459,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(480, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       const swapSpy = vi.spyOn(ctx.tree, "swapPairs");
 
@@ -1480,11 +1485,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 540, width: 1920, height: 540 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(960, 270);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       const swapSpy = vi.spyOn(ctx.tree, "swapPairs");
 
@@ -1522,10 +1527,10 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         workspace: workspace0(),
       });
       const dragged = ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      dragged.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), dragged);
 
       setPointer(480, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       const swapSpy = vi.spyOn(ctx.tree, "swapPairs");
 
@@ -1553,12 +1558,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1000, height: 1000 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Exactly at 30% boundary (should be left region)
       setPointer(299, 500);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1583,12 +1588,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1000, height: 1000 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Just past 30% (should be center region if also past top/bottom)
       setPointer(350, 500);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       const swapSpy = vi.spyOn(ctx.tree, "swapPairs");
 
@@ -1609,12 +1614,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1000, height: 1000 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       // Top-left corner (both left and top regions)
       setPointer(100, 100);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1654,11 +1659,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 540 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(100, 270);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1694,11 +1699,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         container2,
         { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 
@@ -1727,11 +1732,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
+        DRAGGED
       );
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = target;
+      wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
 

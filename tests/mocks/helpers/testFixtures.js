@@ -12,6 +12,7 @@ import { addSignalSupport } from "./signalMixin.js";
 import { WindowManager } from "../../../lib/extension/window.js";
 import { Tree, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { Timers } from "../../../lib/shared/timers.js";
+import { Grab } from "../../../lib/extension/grab.js";
 
 /**
  * Default settings values used across tests
@@ -287,6 +288,9 @@ export function createTreeFixture(options = {}) {
       floatingWindow: vi.fn(() => false),
     });
   }
+
+  // No grab in progress
+  mockWindowManager.grab = new Grab(mockWindowManager);
 
   // Create Tree
   const tree = new Tree(mockWindowManager);
