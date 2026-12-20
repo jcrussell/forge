@@ -230,12 +230,15 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     return this.above || false;
   }
 
+  // meta_window_set_above: no change, no notify::above
   make_above() {
+    if (this.above) return;
     this.above = true;
     this.emit("notify::above");
   }
 
   unmake_above() {
+    if (!this.above) return;
     this.above = false;
     this.emit("notify::above");
   }
