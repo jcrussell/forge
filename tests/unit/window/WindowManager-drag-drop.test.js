@@ -528,12 +528,10 @@ describe("WindowManager - Drag and Drop Tiling", () => {
 
       wm().nodeWinAtPointer = nodeWindow1;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(nodeWindow3, false);
 
-      // Should have called split to detach window
-      expect(splitSpy).toHaveBeenCalled();
+      // Out of the stack's order, first: the stacked monitor is the group
+      expect(monitor.childNodes).toEqual([nodeWindow3, nodeWindow1, nodeWindow2]);
     });
 
     it("should keep stacked container valid after window detachment", () => {
@@ -570,17 +568,15 @@ describe("WindowManager - Drag and Drop Tiling", () => {
 
       wm().moveWindowToPointer(nodeWindow3, false);
 
-      // The dragged window is detached into a new HSPLIT container under the
-      // monitor (the drop re-creates the node, so locate it by metaWindow).
-      const draggedNode = ctx.tree.findNode(metaWindow3);
-      expect(draggedNode).not.toBeNull();
-      expect(draggedNode.parentNode.nodeType).toBe(NODE_TYPES.CON);
-      expect(draggedNode.parentNode.layout).toBe(LAYOUT_TYPES.HSPLIT);
+      // The dragged window keeps its node and lands on the monitor itself
+      expect(ctx.tree.findNode(metaWindow3)).toBe(nodeWindow3);
+      expect(nodeWindow3.parentNode).toBe(monitor);
+      expect(ctx.tree.verifyIntegrity()).toEqual([]);
 
-      // The stacked container keeps exactly the two non-dragged windows and stays
-      // a direct-child parent of both (not collapsed into a 1-child invalid state).
+      // The stacked container keeps the two non-dragged windows in their order
+      // and stays a direct-child parent of both.
       expect(monitor.layout).toBe(LAYOUT_TYPES.STACKED);
-      const stackedWindows = monitor.childNodes.filter((c) => c.nodeType === NODE_TYPES.WINDOW);
+      const stackedWindows = monitor.childNodes.filter((c) => c !== nodeWindow3);
       expect(stackedWindows).toEqual([nodeWindow1, nodeWindow2]);
     });
   });

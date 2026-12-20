@@ -1,7 +1,8 @@
 # Multi-monitor
 
 Each monitor has its own tree per workspace, split to suit its shape: landscape
-monitors split horizontally, portrait ones vertically.
+monitors split horizontally, portrait ones vertically. A monitor whose last
+window closes goes back to that split.
 
 ## Where new windows open
 

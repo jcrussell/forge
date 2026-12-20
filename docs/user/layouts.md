@@ -16,7 +16,8 @@ bottom). New windows join the focused container.
   focused window's shape instead. A direction chosen with `Super+v` / `Super+z`
   still wins.
 - **Auto re-orient on close** (`auto-reorient-on-close`, off) flips a split to match
-  its shape when a child closes. It overrides directions you set by hand.
+  its shape when a child closes, moves out or is dragged out. It overrides directions
+  you set by hand.
 
 ## Stacked and tabbed
 

@@ -15,8 +15,8 @@ import { MotionDirection } from "../../mocks/gnome/Meta.js";
  * Each seed builds one or two monitors with a few windows and runs 40 steps
  * drawn from: add a window (on a monitor, in a container or after a window),
  * close one, move it in each direction, swap it, the Split, LayoutToggle,
- * stacked and tabbed commands, float or minimize it, drop it on another tile
- * at a random zone, and toggle monocle. The window manager's own methods run;
+ * stacked and tabbed commands, float or minimize it, drop it on another window
+ * (a tile, or one that floated before the drop) at a random zone, and toggle monocle. The window manager's own methods run;
  * render is stubbed, so cleanTree never tidies up after a step: each step must
  * leave the tree valid by itself (no empty container, no container chain,
  * every monitor in place), and no step but a close takes a window node out of
@@ -31,15 +31,7 @@ const STEPS = 40;
 const MAX_WINDOWS = 8;
 
 /** @type {{bead: string, step: string, rule: string}[]} */
-const KNOWN = [
-  // A move or drop leaves a container holding only a container, which
-  // render's cleanTree flattens afterwards
-  ...["drop", "moveLeft", "moveRight", "moveUp", "moveDown"].map((step) => ({
-    bead: "forge-l1qb.6",
-    step,
-    rule: "con-chain",
-  })),
-];
+const KNOWN = [];
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -99,9 +91,12 @@ function runSession(seed, hits) {
     return node;
   }
 
-  /** Drag `node` onto another tile and drop it at a random zone. */
+  /**
+   * Drag `node` onto another window and drop it at a random zone. The drag
+   * finds a tile, but the target may float before the drop.
+   */
   function drop(node) {
-    const targets = tiles().filter((t) => t !== node);
+    const targets = windows().filter((t) => t !== node);
     if (!node.isTile() || node.nodeValue.minimized || targets.length === 0) return;
     const target = pick(rng, targets);
     const rect = target.nodeValue.get_frame_rect();

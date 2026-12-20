@@ -35,15 +35,6 @@ describe("known layout bugs", () => {
     check("H[C A]");
   });
 
-  it.fails("a move at the edge leaves a float its place (forge-m74h)", () => {
-    screen.build("H[A B C]");
-    screen.float("C");
-    screen.move("B", "Right");
-    check("H[A B]");
-    screen.float("C");
-    check("H[A B C]");
-  });
-
   it.fails.each(["minimize", "float"])(
     "resize and expand beside a window that does not tile (%s, forge-zyqo)",
     (leave) => {

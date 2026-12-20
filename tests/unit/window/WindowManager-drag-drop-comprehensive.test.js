@@ -280,7 +280,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
   // ============================================================================
 
   describe("Tabbed Container Edge Drops", () => {
-    it("should detach window from tabbed container when dropping on LEFT edge", () => {
+    it("lands in a tabbed monitor when dropping on LEFT edge", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.TABBED;
 
@@ -305,14 +305,14 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(100, 540);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
+      // The tabbed monitor is the group: the window lands in it, before the tile
+      expect(dragged.parentNode).toBe(monitor);
+      expect(monitor.childNodes.indexOf(dragged)).toBeLessThan(monitor.childNodes.indexOf(target));
     });
 
-    it("should detach window from tabbed container when dropping on RIGHT edge", () => {
+    it("lands in a tabbed monitor when dropping on RIGHT edge", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.TABBED;
 
@@ -337,14 +337,16 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(1800, 540);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
+      // The tabbed monitor is the group: the window lands in it, after the tile
+      expect(dragged.parentNode).toBe(monitor);
+      expect(monitor.childNodes.indexOf(dragged)).toBeGreaterThan(
+        monitor.childNodes.indexOf(target)
+      );
     });
 
-    it("should detach window from tabbed container when dropping on TOP edge", () => {
+    it("lands in a tabbed monitor when dropping on TOP edge", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.TABBED;
 
@@ -369,14 +371,14 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(960, 100);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
+      // The tabbed monitor is the group: the window lands in it, before the tile
+      expect(dragged.parentNode).toBe(monitor);
+      expect(monitor.childNodes.indexOf(dragged)).toBeLessThan(monitor.childNodes.indexOf(target));
     });
 
-    it("should detach window from tabbed container when dropping on BOTTOM edge", () => {
+    it("lands in a tabbed monitor when dropping on BOTTOM edge", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.TABBED;
 
@@ -401,11 +403,13 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(960, 1000);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
+      // The tabbed monitor is the group: the window lands in it, after the tile
+      expect(dragged.parentNode).toBe(monitor);
+      expect(monitor.childNodes.indexOf(dragged)).toBeGreaterThan(
+        monitor.childNodes.indexOf(target)
+      );
     });
 
     it("should add window to tabbed container when dropping on CENTER", () => {
@@ -602,17 +606,13 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(100, 540);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      // Should call split to detach from stacked
-      expect(splitSpy).toHaveBeenCalled();
-      // A LEFT drop prepends: the dragged window is detached into a new CON
-      // that lands BEFORE target in the monitor (split-called alone passed for
-      // an append too — assert the ordering the test name promises).
+      expect(dragged.parentNode).toBe(monitor);
+      // A LEFT drop prepends: the dragged window lands BEFORE target in the
+      // monitor, which is the group.
       const leftMonitor = target.parentNode;
-      expect(leftMonitor.childNodes.indexOf(dragged.parentNode)).toBeLessThan(
+      expect(leftMonitor.childNodes.indexOf(dragged)).toBeLessThan(
         leftMonitor.childNodes.indexOf(target)
       );
     });
@@ -642,14 +642,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(1800, 540);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
-      // A RIGHT drop appends: the detached dragged CON lands AFTER target.
+      expect(dragged.parentNode).toBe(monitor);
+      // A RIGHT drop appends: the dragged window lands AFTER target.
       const rightMonitor = target.parentNode;
-      expect(rightMonitor.childNodes.indexOf(dragged.parentNode)).toBeGreaterThan(
+      expect(rightMonitor.childNodes.indexOf(dragged)).toBeGreaterThan(
         rightMonitor.childNodes.indexOf(target)
       );
     });
@@ -679,14 +677,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(960, 100);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
-      // A TOP drop prepends: the detached dragged CON lands BEFORE target.
+      expect(dragged.parentNode).toBe(monitor);
+      // A TOP drop prepends: the dragged window lands BEFORE target.
       const topMonitor = target.parentNode;
-      expect(topMonitor.childNodes.indexOf(dragged.parentNode)).toBeLessThan(
+      expect(topMonitor.childNodes.indexOf(dragged)).toBeLessThan(
         topMonitor.childNodes.indexOf(target)
       );
     });
@@ -716,14 +712,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(960, 1000);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
-      // A BOTTOM drop appends: the detached dragged CON lands AFTER target.
+      expect(dragged.parentNode).toBe(monitor);
+      // A BOTTOM drop appends: the dragged window lands AFTER target.
       const bottomMonitor = target.parentNode;
-      expect(bottomMonitor.childNodes.indexOf(dragged.parentNode)).toBeGreaterThan(
+      expect(bottomMonitor.childNodes.indexOf(dragged)).toBeGreaterThan(
         bottomMonitor.childNodes.indexOf(target)
       );
     });
@@ -1029,7 +1023,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
   // ============================================================================
 
   describe("Tab Decoration Handling", () => {
-    it("should handle tab decoration removal gracefully", () => {
+    it("takes the dragged window's tab out of the group it leaves", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.HSPLIT;
 
@@ -1039,26 +1033,27 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         width: 960,
         height: 1080,
       });
-      const { nodeWindow: dragged } = createWindowWithRect(
-        monitor,
-        { x: 960, y: 0, width: 960, height: 1080 },
-        WINDOW_MODES.GRAB_TILE
-      );
-
-      // Add a mock tab with a stable parent so we can assert cleanup.
-      const tabParent = { remove_child: vi.fn() };
-      const mockTab = {
-        get_parent: vi.fn(() => tabParent),
-      };
-      dragged.tab = mockTab;
+      const group = createContainer(monitor, LAYOUT_TYPES.TABBED, {
+        x: 960,
+        y: 0,
+        width: 960,
+        height: 1080,
+      });
+      const rect = { x: 960, y: 0, width: 960, height: 1080 };
+      createWindowWithRect(group, rect);
+      const { nodeWindow: dragged } = createWindowWithRect(group, rect, WINDOW_MODES.GRAB_TILE);
+      const tab = dragged.tab;
+      group.decoration.add_child(tab);
 
       setPointer(100, 540);
       wm().nodeWinAtPointer = target;
 
       wm().moveWindowToPointer(dragged, false);
 
-      // Bug #328: the dragged window's tab decoration is detached from its parent.
-      expect(tabParent.remove_child).toHaveBeenCalledWith(mockTab);
+      // Bug #328: the tab leaves the group's strip with the window, which keeps it
+      expect(dragged.parentNode).toBe(monitor);
+      expect(group.decoration.contains(tab)).toBe(false);
+      expect(dragged.tab).toBe(tab);
     });
 
     it("should handle tab decoration removal when parent is null", () => {
@@ -1293,7 +1288,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
   // ============================================================================
 
   describe("Reset Sibling Percent", () => {
-    it("should call resetSiblingPercent on both old and new parent", () => {
+    it("evens out the shares where the window lands and removes the container it empties", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.HSPLIT;
 
@@ -1324,16 +1319,22 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const dragged = ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       dragged.mode = WINDOW_MODES.GRAB_TILE;
 
-      const resetSpy = vi.spyOn(ctx.tree, "resetSiblingPercent");
+      target.percent = 0.7;
+      dragged.percent = 0.3;
+      container1.percent = 0.6;
+      container2.percent = 0.4;
 
       setPointer(100, 540);
       wm().nodeWinAtPointer = target;
 
       wm().moveWindowToPointer(dragged, false);
 
-      // Should be called for both the new container and the old parent
-      expect(resetSpy).toHaveBeenCalled();
-      expect(resetSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+      // The container the drop emptied is gone and its share went to the
+      // other; the windows of the container it landed in share it evenly
+      expect(monitor.childNodes).toEqual([container1]);
+      expect(container1.percent).toBe(1);
+      expect(container1.childNodes).toEqual([dragged, target]);
+      expect([dragged.percent, target.percent]).toEqual([0, 0]);
     });
   });
 
@@ -1378,12 +1379,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(100, 540);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      // Should call split because stackedCon is not monitor parent
-      expect(splitSpy).toHaveBeenCalled();
+      // Beside the stacked container, outside it
+      expect(monitor.childNodes).toEqual([dragged, stackedCon]);
+      expect(stackedCon.childNodes).toEqual([target, other]);
     });
 
     it("should insert window before stacked CON when dropping TOP", () => {
@@ -1422,11 +1422,10 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       setPointer(960, 600);
       wm().nodeWinAtPointer = target;
 
-      const splitSpy = vi.spyOn(ctx.tree, "split");
-
       wm().moveWindowToPointer(dragged, false);
 
-      expect(splitSpy).toHaveBeenCalled();
+      expect(monitor.childNodes).toEqual([dragged, stackedCon]);
+      expect(stackedCon.childNodes).toEqual([target, other]);
     });
   });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { LAYOUT_TYPES } from "../../../lib/extension/tree.js";
+import { NODE_TYPES, LAYOUT_TYPES, POSITION } from "../../../lib/extension/tree.js";
+import { MotionDirection } from "../../mocks/gnome/Meta.js";
 import {
   createTreeFixture,
   createWindowNode,
@@ -9,9 +10,10 @@ import {
 import { takeLoggedErrors } from "../../mocks/helpers/logError.js";
 
 /**
- * Tree.detach is the one way a node leaves its container (forge-l1qb.6).
+ * Tree.detach is the one way a node leaves its container (forge-l1qb.6), and
+ * Tree.attach the way a detached node goes back in.
  */
-describe("Tree.detach", () => {
+describe("Tree.detach and Tree.attach", () => {
   let ctx;
   let monitor;
 
@@ -87,5 +89,33 @@ describe("Tree.detach", () => {
     ctx.tree.detach(b);
 
     expect(ctx.tree.attachNode).toBeNull();
+  });
+
+  it("attaches before or after an anchor, or first or last without one", () => {
+    const [a, b] = [win(monitor), win(monitor)];
+    const nodes = [1, 2, 3, 4].map(() => win(monitor));
+    nodes.forEach((n) => ctx.tree.detach(n));
+
+    ctx.tree.attach(nodes[0], monitor, a, POSITION.BEFORE);
+    ctx.tree.attach(nodes[1], monitor, a, POSITION.AFTER);
+    ctx.tree.attach(nodes[2], monitor, null, POSITION.BEFORE);
+    ctx.tree.attach(nodes[3], monitor, null, POSITION.AFTER);
+
+    expect(monitor.childNodes).toEqual([nodes[2], nodes[0], a, nodes[1], b, nodes[3]]);
+    expect(ctx.tree.getNodeByType(NODE_TYPES.WINDOW)).toHaveLength(6);
+    expect(ctx.tree.verifyIntegrity()).toEqual([]);
+  });
+
+  it("moves into a container the detach flattens: the node lands where its children went", () => {
+    const outer = createContainerNode(monitor, LAYOUT_TYPES.HSPLIT);
+    const w = win(outer);
+    const inner = createContainerNode(outer, LAYOUT_TYPES.VSPLIT);
+    const [a, b] = [win(inner), win(inner)];
+
+    expect(ctx.tree.move(w, MotionDirection.RIGHT)).toBe(true);
+
+    expect(outer.layout).toBe(LAYOUT_TYPES.VSPLIT);
+    expect(outer.childNodes).toEqual([w, a, b]);
+    expect(ctx.tree.verifyIntegrity()).toEqual([]);
   });
 });
