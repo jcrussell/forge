@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import GLib from "gi://GLib";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
+import { GRAB_STATES } from "../../../lib/extension/grab.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import {
   createWindowManagerFixture,
@@ -98,7 +99,21 @@ function allNodes(tree) {
   return out;
 }
 
-// What a held grab leaves behind, in the window manager and on nodes.
+// What a grab keeps, besides its state: every field is back to null after a release.
+const RECORD_FIELDS = [
+  "window",
+  "node",
+  "op",
+  "startFrame",
+  "startPointer",
+  "initRect",
+  "pairInitRects",
+  "ancestorRects",
+  "laidOut",
+  "preview",
+  "target",
+];
+// What nodes kept of a grab before it was one record: nothing may set them again.
 const NODE_GRAB_FIELDS = [
   "grabMode",
   "initGrabOp",
@@ -107,13 +122,6 @@ const NODE_GRAB_FIELDS = [
   "grabLaidOut",
   "grabbedTabbedAncestors",
   "previewHint",
-];
-const WM_GRAB_FIELDS = [
-  "grabOp",
-  "_draggedNodeWindow",
-  "nodeWinAtPointer",
-  "_grabStartFrame",
-  "_manualResizeEndWindow",
 ];
 
 /** Whether the render is frozen for a grab (tiling off is not a freeze) */
@@ -124,7 +132,8 @@ function renderFrozen(wm) {
 /** What the window manager and the nodes still keep of a grab */
 function grabResidue(wm, nodes) {
   const residue = [];
-  for (const field of WM_GRAB_FIELDS) if (wm[field]) residue.push(`wm.${field}`);
+  if (wm.grab.state !== GRAB_STATES.IDLE) residue.push(`grab ${wm.grab.state}`);
+  for (const field of RECORD_FIELDS) if (wm.grab[field]) residue.push(`grab.${field}`);
   if (renderFrozen(wm)) residue.push("render frozen");
   for (const node of nodes) {
     for (const field of NODE_GRAB_FIELDS) if (node[field]) residue.push(`${node}.${field}`);
@@ -133,9 +142,9 @@ function grabResidue(wm, nodes) {
   return residue;
 }
 
-/** The drop preview actors shown now */
-function previewsOf(wm, nodes) {
-  return nodes.map((n) => n.previewHint).filter(Boolean);
+/** The drop preview actor shown now */
+function previewsOf(wm) {
+  return wm.grab.preview ? [wm.grab.preview] : [];
 }
 
 function runSession(seed) {
@@ -293,7 +302,7 @@ function runSession(seed) {
           disabled = true;
           break;
       }
-      if (!disabled) previewsOf(wm, allNodes(tree)).forEach((p) => seen.add(p));
+      if (!disabled) previewsOf(wm).forEach((p) => seen.add(p));
     }
 
     // Let go as Mutter would: the held grab ends, the keyboard resize times out.
@@ -320,13 +329,9 @@ function runSession(seed) {
   return failures;
 }
 
-// Sessions that fail until the grab is one record (forge-l1qb.10), by index in
-// SEEDS: a reload during a tile drag leaves the render frozen (forge-pqmm); a
-// begin whose end never came strands the first window's grab; disable leaves
-// the grab and its freeze behind.
-const RELOAD_FAILS = [5, 10, 18, 20, 31];
-const OTHER_FAILS = [7, 15, 16, 22, 23, 30, 34, 37, 40, 41, 46, 47, 48, 55, 56, 60, 61];
-const KNOWN_FAILING = new Set([...RELOAD_FAILS, ...OTHER_FAILS].map((i) => SEEDS[i]));
+// Sessions that fail until a reload during a tile drag lets go of the drag
+// (forge-pqmm), by index in SEEDS: the render stays frozen.
+const KNOWN_FAILING = new Set([5, 10, 18, 20].map((i) => SEEDS[i]));
 
 describe("WindowManager - grab-sequence fuzzer", () => {
   for (const seed of SEEDS) {

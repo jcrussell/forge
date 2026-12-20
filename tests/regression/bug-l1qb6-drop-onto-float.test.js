@@ -6,14 +6,9 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 import { Rectangle } from "../mocks/gnome/Meta.js";
-
-/** Hold `node` in a tile drag; `target` is the window under the pointer. */
-const holdDrag = (wm, node, target) => {
-  node.mode = WINDOW_MODES.GRAB_TILE;
-  wm.nodeWinAtPointer = target;
-};
 
 /**
  * A drop takes the dragged window out of the tree before it lands (Tree.detach),

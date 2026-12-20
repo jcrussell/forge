@@ -57,9 +57,8 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
       nodeWindow1.percent = 0.5;
-      nodeWindow1.initRect = { x: 0, y: 0, width: 960, height: 1080 };
+      wm().grab.initRect = { x: 0, y: 0, width: 960, height: 1080 };
       nodeWindow1.rect = { x: 0, y: 0, width: 960, height: 1080 };
-      nodeWindow1.initGrabOp = GrabOp.RESIZING_E;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
@@ -69,7 +68,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       // Drag the right edge: frame grows 960 -> 1100 (changePx = +140).
       metaWindow1.move_resize_frame(false, 0, 0, 1100, 1080);
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
       global.display.get_focus_window.mockReturnValue(metaWindow1);
 
       wm()._handleResizing(nodeWindow1);
@@ -92,13 +91,12 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
       nodeWindow1.percent = 0.5;
-      nodeWindow1.initRect = { x: 0, y: 0, width: 960, height: 1080 };
+      wm().grab.initRect = { x: 0, y: 0, width: 960, height: 1080 };
       nodeWindow1.rect = { x: 0, y: 0, width: 960, height: 1080 };
-      nodeWindow1.initGrabOp = GrabOp.RESIZING_E;
 
       metaWindow1.move_resize_frame(false, 0, 0, 1100, 1080);
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
       global.display.get_focus_window.mockReturnValue(metaWindow1);
 
       const pairSpy = vi.spyOn(wm(), "_resizePairFor");
@@ -125,9 +123,8 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
       nodeWindow1.percent = 0.5;
-      nodeWindow1.initRect = { x: 0, y: 0, width: 960, height: 1080 };
+      wm().grab.initRect = { x: 0, y: 0, width: 960, height: 1080 };
       nodeWindow1.rect = { x: 0, y: 0, width: 960, height: 1080 };
-      nodeWindow1.initGrabOp = GrabOp.RESIZING_E;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
@@ -136,7 +133,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       metaWindow1.move_resize_frame(false, 0, 0, 1100, 1080);
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
       global.display.get_focus_window.mockReturnValue(metaWindow1);
 
       wm()._handleResizing(nodeWindow1);
@@ -169,14 +166,13 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
       nodeWindow2.percent = 0.5;
-      nodeWindow2.initRect = { x: 960, y: 0, width: 960, height: 1080 };
+      wm().grab.initRect = { x: 960, y: 0, width: 960, height: 1080 };
       nodeWindow2.rect = { x: 960, y: 0, width: 960, height: 1080 };
-      nodeWindow2.initGrabOp = GrabOp.RESIZING_W;
 
       // Drag window2's LEFT edge leftward: frame grows 960 -> 1120, x 960 -> 800.
       metaWindow2.move_resize_frame(false, 800, 0, 1120, 1080);
 
-      wm().grabOp = GrabOp.RESIZING_W;
+      wm().grab.op = GrabOp.RESIZING_W;
       global.display.get_focus_window.mockReturnValue(metaWindow2);
 
       wm()._handleResizing(nodeWindow2);
@@ -204,9 +200,8 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
       nodeWindow1.percent = 0.5;
-      nodeWindow1.initRect = { x: 0, y: 0, width: 1920, height: 540 };
+      wm().grab.initRect = { x: 0, y: 0, width: 1920, height: 540 };
       nodeWindow1.rect = { x: 0, y: 0, width: 1920, height: 540 };
-      nodeWindow1.initGrabOp = GrabOp.RESIZING_S;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
@@ -216,7 +211,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       // Drag the bottom edge: frame grows 540 -> 700 (changePx = +160).
       metaWindow1.move_resize_frame(false, 0, 0, 1920, 700);
 
-      wm().grabOp = GrabOp.RESIZING_S;
+      wm().grab.op = GrabOp.RESIZING_S;
       global.display.get_focus_window.mockReturnValue(metaWindow1);
 
       wm()._handleResizing(nodeWindow1);
@@ -248,14 +243,13 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
       nodeWindow2.percent = 0.5;
-      nodeWindow2.initRect = { x: 0, y: 540, width: 1920, height: 540 };
+      wm().grab.initRect = { x: 0, y: 540, width: 1920, height: 540 };
       nodeWindow2.rect = { x: 0, y: 540, width: 1920, height: 540 };
-      nodeWindow2.initGrabOp = GrabOp.RESIZING_N;
 
       // Drag window2's TOP edge upward: frame grows 540 -> 680, y 540 -> 400.
       metaWindow2.move_resize_frame(false, 0, 400, 1920, 680);
 
-      wm().grabOp = GrabOp.RESIZING_N;
+      wm().grab.op = GrabOp.RESIZING_N;
       global.display.get_focus_window.mockReturnValue(metaWindow2);
 
       wm()._handleResizing(nodeWindow2);
@@ -292,15 +286,14 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
       container.layout = containerLayout;
       container.percent = 0.5;
-      container.initRect = { x: 0, y: 0, width: 960, height: 1080 };
+      wm().grab.ancestorRects = new Map([[container, { x: 0, y: 0, width: 960, height: 1080 }]]);
       container.rect = { x: 0, y: 0, width: 960, height: 1080 };
 
       const tab1 = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, metaTab1);
       tab1.mode = WINDOW_MODES.TILE;
       tab1.percent = 0.5;
-      tab1.initRect = { x: 0, y: 0, width: 960, height: 1080 };
+      wm().grab.initRect = { x: 0, y: 0, width: 960, height: 1080 };
       tab1.rect = { x: 0, y: 0, width: 960, height: 1080 };
-      tab1.initGrabOp = GrabOp.RESIZING_E;
 
       const tab2 = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, metaTab2);
       tab2.mode = WINDOW_MODES.TILE;
@@ -314,7 +307,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       // Drag tab1's right edge: its frame (== container frame) grows 960 -> 1100.
       metaTab1.move_resize_frame(false, 0, 0, 1100, 1080);
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
       global.display.get_focus_window.mockReturnValue(metaTab1);
 
       return { container, tab1, tab2, sibling };
@@ -369,9 +362,8 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
       nodeWindow1.percent = 0.333;
-      nodeWindow1.initRect = { x: 0, y: 0, width: 640, height: 1080 };
+      wm().grab.initRect = { x: 0, y: 0, width: 640, height: 1080 };
       nodeWindow1.rect = { x: 0, y: 0, width: 640, height: 1080 };
-      nodeWindow1.initGrabOp = GrabOp.RESIZING_E;
 
       // Window 2 is floating - the immediate right neighbor, must be skipped.
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
@@ -386,7 +378,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       metaWindow1.move_resize_frame(false, 0, 0, 800, 1080);
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
       global.display.get_focus_window.mockReturnValue(metaWindow1);
 
       wm()._handleResizing(nodeWindow1);
@@ -422,9 +414,8 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
       nodeWindow1.percent = 0.333;
-      nodeWindow1.initRect = { x: 0, y: 0, width: 640, height: 1080 };
+      wm().grab.initRect = { x: 0, y: 0, width: 640, height: 1080 };
       nodeWindow1.rect = { x: 0, y: 0, width: 640, height: 1080 };
-      nodeWindow1.initGrabOp = GrabOp.RESIZING_E;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
@@ -438,7 +429,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       metaWindow1.move_resize_frame(false, 0, 0, 800, 1080);
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
       global.display.get_focus_window.mockReturnValue(metaWindow1);
 
       wm()._handleResizing(nodeWindow1);
@@ -465,14 +456,13 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
       nodeWindow1.percent = 1.0;
-      nodeWindow1.initRect = { x: 0, y: 0, width: 1920, height: 1080 };
+      wm().grab.initRect = { x: 0, y: 0, width: 1920, height: 1080 };
       nodeWindow1.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-      nodeWindow1.initGrabOp = GrabOp.RESIZING_E;
 
       // Even with a real frame delta, a lone tiled child has no resize pair.
       metaWindow1.move_resize_frame(false, 0, 0, 2000, 1080);
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
       global.display.get_focus_window.mockReturnValue(metaWindow1);
 
       const initialPercent = nodeWindow1.percent;
@@ -495,9 +485,9 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
-      nodeWindow.initRect = { x: 100, y: 0, width: 960, height: 1080 };
+      wm().grab.initRect = { x: 100, y: 0, width: 960, height: 1080 };
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
 
       const moveSpy = vi.spyOn(metaWindow, "move_frame");
 
@@ -518,9 +508,9 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
-      nodeWindow.initRect = { x: 0, y: 100, width: 1920, height: 540 };
+      wm().grab.initRect = { x: 0, y: 100, width: 1920, height: 540 };
 
-      wm().grabOp = GrabOp.RESIZING_S;
+      wm().grab.op = GrabOp.RESIZING_S;
 
       const moveSpy = vi.spyOn(metaWindow, "move_frame");
 
@@ -540,9 +530,9 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
-      nodeWindow.initRect = { x: 100, y: 100, width: 960, height: 540 };
+      wm().grab.initRect = { x: 100, y: 100, width: 960, height: 540 };
 
-      wm().grabOp = GrabOp.RESIZING_E;
+      wm().grab.op = GrabOp.RESIZING_E;
 
       const moveSpy = vi.spyOn(metaWindow, "move_frame");
 

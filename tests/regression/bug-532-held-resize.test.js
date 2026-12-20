@@ -65,14 +65,14 @@ describe("Bug #532: held resize keeps the grab open and accumulates", () => {
   it("does not end the grab between rapid repeats (single frozen initRect)", () => {
     const amount = 10;
     ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_E, amount);
-    const firstInit = node1.initRect;
+    const firstInit = ctx.windowManager.grab.initRect;
     expect(firstInit).toBeTruthy();
 
     ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_E, amount);
     ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_E, amount);
 
     // The grab is still open: initRect is preserved (same object), not reset.
-    expect(node1.initRect).toBe(firstInit);
+    expect(ctx.windowManager.grab.initRect).toBe(firstInit);
     // A single debounced grab-end is pending (the fix), and the shared event
     // queue is NOT used per-repeat (the old behaviour).
     expect(ctx.windowManager.timers.has("manual-resize-end")).toBe(true);

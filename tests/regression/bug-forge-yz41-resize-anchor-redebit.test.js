@@ -20,7 +20,7 @@ import { Rectangle, GrabOp, MotionDirection } from "../mocks/gnome/Meta.js";
  * rects, so the cumulative changePx is re-debited against an already-debited live
  * rect and the shared edge drifts past the pointer.
  *
- * Fix: snapshot those rects via _pairInitRect too, so changePx is always measured
+ * Fix: snapshot those rects via the grab's pairInitRect too, so changePx is always measured
  * against the grab-begin geometry.
  */
 describe("Bug forge-yz41: container/cross-parent resize anchors on grab-begin snapshot", () => {
@@ -76,9 +76,8 @@ describe("Bug forge-yz41: container/cross-parent resize anchors on grab-begin sn
   }
 
   function dragRight(nodeA, winA, growBy) {
-    nodeA.initRect = { x: 0, y: 0, width: 450, height: 600 };
-    nodeA.initGrabOp = GrabOp.RESIZING_E;
-    ctx.windowManager.grabOp = GrabOp.RESIZING_E;
+    ctx.windowManager.grab.initRect = { x: 0, y: 0, width: 450, height: 600 };
+    ctx.windowManager.grab.op = GrabOp.RESIZING_E;
     winA.get_frame_rect = () => new Rectangle({ x: 0, y: 0, width: 450 + growBy, height: 600 });
     ctx.display.get_focus_window.mockReturnValue(winA);
     ctx.windowManager._handleResizing(nodeA);

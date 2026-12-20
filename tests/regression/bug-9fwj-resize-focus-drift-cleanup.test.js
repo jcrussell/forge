@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
-import { GRAB_TYPES } from "../../lib/extension/window.js";
+import { GRAB_STATES } from "../../lib/extension/grab.js";
 import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
@@ -56,7 +56,7 @@ describe("Bug forge-9fwj: keyboard-resize debounce cleans the arming node on foc
         rect: new Rectangle({ x: 0, y: 0, width: 800, height: 600 }),
       },
     });
-    const { nodeWindow: nodeB, metaWindow: winB } = createWindowNode(ctx.tree, monitor, {
+    const { metaWindow: winB } = createWindowNode(ctx.tree, monitor, {
       windowOverrides: {
         id: "win-B",
         workspace,
@@ -76,10 +76,10 @@ describe("Bug forge-9fwj: keyboard-resize debounce cleans the arming node on foc
     wm.resize(GrabOp.KEYBOARD_RESIZING_E, 50);
 
     // Precondition: the resize actually armed A's grab state (non-vacuous).
-    expect(nodeA.grabMode).toBe(GRAB_TYPES.RESIZING);
-    expect(nodeA.initRect).not.toBe(null);
-    expect(wm._draggedNodeWindow).toBe(nodeA);
-    expect(wm.grabOp).toBe(GrabOp.KEYBOARD_RESIZING_E);
+    expect(wm.grab.state).toBe(GRAB_STATES.KEY_RESIZE);
+    expect(wm.grab.initRect).not.toBe(null);
+    expect(wm.grab.node).toBe(nodeA);
+    expect(wm.grab.op).toBe(GrabOp.KEYBOARD_RESIZING_E);
     expect(typeof endCb).toBe("function");
 
     // Focus is stolen by B, which issues NO grab-op-begin, and the user never
@@ -88,13 +88,12 @@ describe("Bug forge-9fwj: keyboard-resize debounce cleans the arming node on foc
     expect(() => endCb()).not.toThrow();
 
     // The arming window A must NOT be left with stale grab state...
-    expect(nodeA.grabMode).toBe(null);
-    expect(nodeA.initRect).toBe(null);
+    expect(wm.grab.state).toBe(GRAB_STATES.IDLE);
+    expect(wm.grab.node).toBe(null);
+    expect(wm.grab.initRect).toBe(null);
     // ...and the live grab op is cleared (forge-leqs), so later size-changed
     // handling takes the normal render path, not the no-op resize branch.
-    expect(wm.grabOp).toBe(null);
-    // B, which never armed a grab, is untouched.
-    expect(nodeB.grabMode).toBe(null);
+    expect(wm.grab.op).toBe(null);
 
     void winB;
   });

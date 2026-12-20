@@ -6,6 +6,7 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 import { Rectangle } from "../mocks/gnome/Meta.js";
 
@@ -57,7 +58,7 @@ describe("Bug #151: touch/stylus drag target resolution", () => {
       workspace: workspace0(),
     });
     const nodeB = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaB);
-    nodeB.mode = WINDOW_MODES.GRAB_TILE;
+    holdDrag(wm(), nodeB);
 
     // What trackCurrentMonWs builds at grab begin: stack-sorted tiled windows
     // excluding the dragged one.
@@ -71,7 +72,7 @@ describe("Bug #151: touch/stylus drag target resolution", () => {
 
     // Mouse pointer parked over C since before the grab.
     setPointer(1400, 540);
-    wm()._grabStartPointer = [1400, 540];
+    wm().grab.startPointer = [1400, 540];
 
     expect(wm().findNodeWindowAtPointer(nodeB)).toBe(nodeA);
   });
@@ -82,7 +83,7 @@ describe("Bug #151: touch/stylus drag target resolution", () => {
     // Pointer moved during the grab: it is live, trust it even though the
     // dragged frame is elsewhere.
     setPointer(1400, 540);
-    wm()._grabStartPointer = [200, 200];
+    wm().grab.startPointer = [200, 200];
 
     expect(wm().findNodeWindowAtPointer(nodeB)).toBe(nodeC);
   });
@@ -91,7 +92,7 @@ describe("Bug #151: touch/stylus drag target resolution", () => {
     const { nodeB, nodeC } = buildScene();
 
     setPointer(1400, 540);
-    wm()._grabStartPointer = null;
+    wm().grab.startPointer = null;
 
     expect(wm().findNodeWindowAtPointer(nodeB)).toBe(nodeC);
   });
@@ -100,8 +101,8 @@ describe("Bug #151: touch/stylus drag target resolution", () => {
     const { nodeA, nodeB } = buildScene();
 
     setPointer(1400, 540);
-    wm()._grabStartPointer = [1400, 540];
-    wm().nodeWinAtPointer = nodeA;
+    wm().grab.startPointer = [1400, 540];
+    wm().grab.target = nodeA;
 
     // Frame-derived reference is B's frame top-center (300, 108): the TOP zone
     // of A. The stale pointer (1400, 540) is outside A entirely, so today the

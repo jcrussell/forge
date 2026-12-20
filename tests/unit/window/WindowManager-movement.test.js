@@ -6,7 +6,9 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
   createWindowNode,
+  holdResize,
 } from "../../mocks/helpers/index.js";
+import { GrabOp } from "../../mocks/gnome/Meta.js";
 
 /**
  * WindowManager movement and positioning tests
@@ -126,14 +128,14 @@ describe("WindowManager - Movement & Positioning", () => {
 
   describe("move", () => {
     it("should not move a window under a live interactive grab", () => {
-      // forge-r2k9: the guard reads Forge's own grab state (node.grabMode set by
-      // _handleGrabOpBegin), not the phantom metaWindow.grabbed property that
+      // forge-r2k9: the guard reads Forge's own grab state (the window manager's
+      // grab, held from grab-op-begin), not the phantom metaWindow.grabbed property that
       // production never sets.
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const metaWindow = createMockWindow({ workspace: ctx.workspaces[0] });
       const node = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
       node.mode = WINDOW_MODES.TILE;
-      node.grabMode = "RESIZING";
+      holdResize(wm(), node, GrabOp.RESIZING_E);
 
       const moveFrameSpy = vi.spyOn(metaWindow, "move_frame");
       const rect = { x: 100, y: 100, width: 800, height: 600 };

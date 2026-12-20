@@ -21,10 +21,14 @@ import { GrabOp } from "../mocks/gnome/Meta.js";
  * baked in by _normalizeSiblingPercents.
  *
  * Fix: record the exact ancestors snapshotted at grab-begin and clear those in
- * cleanup, independent of any reparent.
+ * cleanup, independent of any reparent. The snapshots now live in the grab
+ * (ancestorRects, keyed by container), which release() drops whole.
  */
-describe("forge-ue92: _grabCleanup clears the pre-reparent container snapshot", () => {
+describe("forge-ue92: the grab's release clears the pre-reparent container snapshot", () => {
   let ctx;
+
+  // The grab keeps the containers' snapshots, keyed by the container, until it lets go
+  const snapshotOf = (container) => ctx.windowManager.grab.ancestorRects?.get(container) ?? null;
 
   beforeEach(() => {
     ctx = createWindowManagerFixture();
@@ -80,18 +84,18 @@ describe("forge-ue92: _grabCleanup clears the pre-reparent container snapshot", 
 
     // Grab begins while nodeA is still inside the tabbed container.
     ctx.windowManager._handleGrabOpBegin(ctx.display, winA, GrabOp.RESIZING_E);
-    expect(container.initRect).toBeTruthy(); // container was snapshotted
+    expect(snapshotOf(container)).toBeTruthy(); // container was snapshotted
 
     // The drag reparents nodeA OUT of the container (what moveWindowToPointer does
-    // at grab end, before _grabCleanup runs).
+    // at grab end, before the grab lets go).
     ctx.tree.detach(nodeA);
     ctx.tree.attach(nodeA, monitor);
     expect(nodeA.parentNode).toBe(monitor);
 
-    ctx.windowManager._grabCleanup(nodeA);
+    ctx.windowManager.grab.release();
 
     // The now-detached container's stale snapshot must still be cleared.
-    expect(container.initRect).toBeNull();
+    expect(snapshotOf(container)).toBeNull();
   });
 
   it("still clears the container snapshot on a plain in-place resize (no regression)", () => {
@@ -99,11 +103,11 @@ describe("forge-ue92: _grabCleanup clears the pre-reparent container snapshot", 
     ctx.display.get_focus_window.mockReturnValue(winA);
 
     ctx.windowManager._handleGrabOpBegin(ctx.display, winA, GrabOp.RESIZING_E);
-    expect(container.initRect).toBeTruthy();
+    expect(snapshotOf(container)).toBeTruthy();
 
     // No reparent this time — cleanup on the still-nested node.
-    ctx.windowManager._grabCleanup(nodeA);
+    ctx.windowManager.grab.release();
 
-    expect(container.initRect).toBeNull();
+    expect(snapshotOf(container)).toBeNull();
   });
 });

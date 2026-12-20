@@ -44,9 +44,8 @@ describe("Bug forge-34c6: cross-container resize at a parent boundary does not t
     const w1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, mw1);
     w1.mode = WINDOW_MODES.TILE;
     w1.percent = 0.5;
-    w1.initRect = { x: 0, y: 0, width: 960, height: 1080 };
+    wm.grab.initRect = { x: 0, y: 0, width: 960, height: 1080 };
     w1.rect = { x: 0, y: 0, width: 960, height: 1080 };
-    w1.initGrabOp = GrabOp.RESIZING_E;
 
     // Sibling container (parent B) with two tiled children. Its FIRST child is
     // the resize pair, so RESIZING_E (position AFTER) computes index 0 - 1 = -1.
@@ -75,7 +74,7 @@ describe("Bug forge-34c6: cross-container resize at a parent boundary does not t
     // Force the resize pair to be conB's first child (a different parent than w1).
     vi.spyOn(ctx.tree, "nextVisible").mockReturnValue(w2);
 
-    wm.grabOp = GrabOp.RESIZING_E;
+    wm.grab.op = GrabOp.RESIZING_E;
     global.display.get_focus_window.mockReturnValue(mw1);
     mw1.move_resize_frame(false, 0, 0, 1100, 1080);
 

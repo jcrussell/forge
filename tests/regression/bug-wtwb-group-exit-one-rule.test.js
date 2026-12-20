@@ -8,6 +8,7 @@ import {
   createContainerNode,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 import { MotionDirection, Rectangle } from "../mocks/gnome/Meta.js";
 
@@ -107,8 +108,7 @@ describe("forge-wtwb: a move or a drop leaves a group as a close does", () => {
       );
       target.mode = WINDOW_MODES.TILE;
       const dragged = nodes[0];
-      dragged.mode = WINDOW_MODES.GRAB_TILE;
-      ctx.windowManager.nodeWinAtPointer = target;
+      holdDrag(ctx.windowManager, dragged, target);
       setPointer(1900, 540);
 
       ctx.windowManager.moveWindowToPointer(dragged, false);

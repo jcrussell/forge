@@ -93,9 +93,8 @@ describe("Bug forge-hs6l - resize toward a floating last sibling", () => {
     const middle = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaMiddle);
     middle.mode = WINDOW_MODES.TILE;
     middle.percent = 0.5;
-    middle.initRect = { x: 640, y: 0, width: 640, height: 1080 };
+    wm().grab.initRect = { x: 640, y: 0, width: 640, height: 1080 };
     middle.rect = { x: 640, y: 0, width: 640, height: 1080 };
-    middle.initGrabOp = GrabOp.RESIZING_E;
 
     // Rightmost is FLOAT and is the last child: the resize-pair walk runs off
     // the end of the HSPLIT into the monitor boundary.
@@ -106,7 +105,7 @@ describe("Bug forge-hs6l - resize toward a floating last sibling", () => {
 
     metaMiddle._frameRect = new Rectangle({ x: 640, y: 0, width: 800, height: 1080 });
 
-    wm().grabOp = GrabOp.RESIZING_E;
+    wm().grab.op = GrabOp.RESIZING_E;
     global.display.get_focus_window.mockReturnValue(metaMiddle);
 
     expect(() => wm()._handleResizing(middle)).not.toThrow();
