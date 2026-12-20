@@ -135,6 +135,26 @@ teardown keeps firing against a dead object.
 - **Gap:** no `no-untracked-timeout` rule and no central register/clear helper —
   the next site can silently reintroduce the leak. Future work.
 
+### 7. Loose per-window state
+A field Forge keeps on a `Meta.Window` as its own expando (`_forgeSetAbove`,
+`_forgeRequestedRect`, ...) is cleared on the paths its author thought of and
+left on the others, so a window Forge lets go of (disable, a type change, unmanage)
+carries a stale value into the next track.
+
+- **Guardrail (blocking):** everything Forge keeps about a window is one record,
+  `_forge`, read and written only through `Utils.windowState()` and forgotten in
+  one call, `Utils.resetWindowState()`, from `_releaseWindow` and the `unmanaged`
+  handler. A `no-restricted-syntax` selector in `eslint.config.js` bans any
+  `_forge*` member outside `utils.js` (test:
+  `tests/unit/eslint-rules/window-state-owner.test.js`), so a new field lands in
+  the record.
+- **Kept on purpose:** the reset keeps the pin markers, which `disable()` lifts
+  after it releases the windows, and the focus time, which orders focus across a
+  re-enable.
+- **Gap:** `_forgeStackTimeoutId` (the Wayland focus pin's timer) is exempt until
+  it becomes a Timers key (forge-l1qb.3); `windowSignals` and the first-frame
+  flags (`forgeAwaitingFirstFrame`, `forgeNewDialog`) are still loose.
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME

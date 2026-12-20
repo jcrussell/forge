@@ -7,6 +7,7 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-zo4 (#460): always-on-top floats render over a fullscreen window.
@@ -42,7 +43,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     node.mode = mode;
     if (forgeAbove) {
       win.make_above();
-      win._forgeSetAbove = true;
+      windowState(win).setAbove = true;
     }
     return { win, node };
   }
@@ -58,7 +59,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     expect(float.win.is_above()).toBe(false);
     expect(float.node._aboveDemotedForFullscreen).toBe(true);
     // The pin intent is preserved so the float can be restored.
-    expect(float.win._forgeSetAbove).toBe(true);
+    expect(windowState(float.win).setAbove).toBe(true);
   });
 
   it("lowers the demoted float so it drops below the fullscreen window", () => {
@@ -215,7 +216,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager.disable();
 
     expect(float.win.is_above()).toBe(false);
-    expect(float.win._forgeSetAbove).toBe(false);
+    expect(windowState(float.win).setAbove).toBe(false);
     expect(float.node._aboveDemotedForFullscreen).toBeFalsy();
   });
 

@@ -9,6 +9,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { MotionDirection } from "../mocks/gnome/Meta.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-jnfk: the Bug #416 Wayland stacking block in Tree.focus() referenced
@@ -129,7 +130,7 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     // winB is transiently pinned above, but Forge's own pin must not read as a
     // user "Always on Top" overlay (which isFloatingExempt would float out).
     expect(winB.is_above()).toBe(true);
-    expect(winB._forgeTransientAbove).toBe(true);
+    expect(windowState(winB).transientAbove).toBe(true);
     expect(ctx.windowManager.isFloatingExempt(winB)).toBe(false);
   });
 
@@ -166,7 +167,7 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     ctx.settings.set_boolean("float-always-on-top-enabled", true);
     nodeB.mode = WINDOW_MODES.FLOAT;
     winB.make_above();
-    winB._forgeSetAbove = true;
+    windowState(winB).setAbove = true;
     winA.make_fullscreen();
     ctx.windowManager._reconcileFullscreenFloatDemotion();
     expect(nodeB._aboveDemotedForFullscreen).toBe(true);
@@ -187,7 +188,7 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     ctx.settings.set_boolean("float-always-on-top-enabled", true);
     nodeB.mode = WINDOW_MODES.FLOAT;
     winB.make_above();
-    winB._forgeSetAbove = true;
+    windowState(winB).setAbove = true;
     winA.make_fullscreen();
     ctx.windowManager._reconcileFullscreenFloatDemotion();
     expect(nodeB._aboveDemotedForFullscreen).toBe(true);

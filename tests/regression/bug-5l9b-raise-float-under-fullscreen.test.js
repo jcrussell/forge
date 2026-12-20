@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { WINDOW_MODES } from "../../lib/extension/window.js";
 import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-5l9b (CI e2e on cc27b2d, F39/GNOME 45): the "focus" handler queues a
@@ -42,7 +43,7 @@ describe("forge-5l9b: queued raise-float must not undo the fullscreen demotion",
     const node = wm().tree.findNode(win);
     node.mode = WINDOW_MODES.FLOAT;
     win.make_above();
-    win._forgeSetAbove = true;
+    windowState(win).setAbove = true;
     return { win, node };
   }
 

@@ -75,7 +75,7 @@ true`. Mutter records a window's monitor, where it returns it after a monitor
 change, only for a user action or `move_to_monitor()`, so `move()` calls
 `move_to_monitor()` first when the target lands on another monitor.
 
-`move()` records the rect it asked for in `_forgeRequestedRect`. On Wayland the
+`move()` records the rect it asked for in the window's record (`Utils.windowState(metaWindow).requestedRect`). On Wayland the
 frame only changes when the app commits, and GNOME 45-48 drop a request that
 matches the current frame, so an app can commit an older request afterwards.
 `updateMetaPositionSize()` renders again when a tiled window's frame differs from

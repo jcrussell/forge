@@ -6,6 +6,7 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-5k24: with float-always-on-top-enabled, the float setter pins the
@@ -125,7 +126,7 @@ describe("forge-5k24: Forge's float pin is not a user Always-on-Top pin", () => 
     win.make_above();
     ctx.windowManager.processFloats();
     expect(node.isFloat()).toBe(true);
-    expect(win._forgeSetAbove).toBeFalsy();
+    expect(windowState(win).setAbove).toBeFalsy();
     ctx.windowManager.processFloats();
     expect(node.isFloat()).toBe(true);
   });
