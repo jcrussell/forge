@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import GLib from "gi://GLib";
 import { GRAB_STATES } from "../../../lib/extension/grab.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
@@ -35,7 +36,10 @@ describe("Grab", () => {
     wm.renderTree("test");
   });
 
-  afterEach(() => ctx.cleanup());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    ctx.cleanup();
+  });
 
   /** A tile drag of `a` whose pointer is over `b`, with the preview up */
   function dragAOverB() {
@@ -66,5 +70,158 @@ describe("Grab", () => {
     wm._handleGrabOpEnd(ctx.display, a.nodeValue, GrabOp.MOVING_UNCONSTRAINED);
     expect(drop).not.toHaveBeenCalled();
     expect(wm.grab.state).toBe(GRAB_STATES.IDLE);
+  });
+
+  // The events a grab sees, each as the window manager receives it. `a` is the
+  // window the grab holds; `b` is another tile.
+  const EVENTS = {
+    begin: () => {
+      ctx.display.get_focus_window.mockReturnValue(b.nodeValue);
+      wm._handleGrabOpBegin(ctx.display, b.nodeValue, GrabOp.MOVING);
+    },
+    end: () => wm._handleGrabOpEnd(ctx.display, a.nodeValue, wm.grab.op),
+    motion: () => {
+      a.nodeValue.move_frame(true, 40, 40);
+      wm.updateMetaPositionSize(a.nodeValue, "test");
+    },
+    keyResize: () => wm.resize(GrabOp.KEYBOARD_RESIZING_E, 10),
+    keyTimeout: () => fireTimeouts(),
+    maximized: () => {
+      a.nodeValue.maximize();
+      wm.updateMetaPositionSize(a.nodeValue, "test");
+    },
+    gone: () => wm.windowDestroy(a.nodeValue.get_compositor_private()),
+    tilingOff: () => {
+      ctx.settings.set_boolean("tiling-mode-enabled", false);
+      wm._onSettingsChanged("tiling-mode-enabled");
+    },
+    reload: () => wm.reloadTree("test"),
+    disable: () => wm.disable(),
+  };
+
+  // How each state is entered, holding `a`.
+  const ENTER = {
+    IDLE: () => {},
+    MOVE_TILE: () => wm._handleGrabOpBegin(ctx.display, a.nodeValue, GrabOp.MOVING),
+    MOVE_FLOAT: () => {
+      a.mode = WINDOW_MODES.FLOAT;
+      wm._handleGrabOpBegin(ctx.display, a.nodeValue, GrabOp.MOVING);
+    },
+    RESIZE: () => wm._handleGrabOpBegin(ctx.display, a.nodeValue, GrabOp.RESIZING_E),
+    KEY_RESIZE: () => wm.resize(GrabOp.KEYBOARD_RESIZING_E, 10),
+  };
+
+  // The state each event leads to, from each state. A maximize ends a resize
+  // because Forge keeps or rejects it; a float's maximize is the user's, and a
+  // dragged tile is no tile while dragged. Tiling off and a reload take a tile
+  // drag out of the layout: it goes on as a plain move.
+  const { IDLE, MOVE_TILE, MOVE_FLOAT, RESIZE, KEY_RESIZE } = GRAB_STATES;
+  const TABLE = {
+    IDLE: {
+      begin: MOVE_TILE,
+      end: IDLE,
+      motion: IDLE,
+      keyResize: KEY_RESIZE,
+      keyTimeout: IDLE,
+      maximized: IDLE,
+      gone: IDLE,
+      tilingOff: IDLE,
+      reload: IDLE,
+      disable: IDLE,
+    },
+    MOVE_TILE: {
+      begin: MOVE_TILE,
+      end: IDLE,
+      motion: MOVE_TILE,
+      keyResize: KEY_RESIZE,
+      keyTimeout: MOVE_TILE,
+      maximized: MOVE_TILE,
+      gone: IDLE,
+      tilingOff: MOVE_FLOAT,
+      reload: MOVE_FLOAT,
+      disable: IDLE,
+    },
+    MOVE_FLOAT: {
+      begin: MOVE_TILE,
+      end: IDLE,
+      motion: MOVE_FLOAT,
+      keyResize: KEY_RESIZE,
+      keyTimeout: MOVE_FLOAT,
+      maximized: MOVE_FLOAT,
+      gone: IDLE,
+      tilingOff: MOVE_FLOAT,
+      reload: MOVE_FLOAT,
+      disable: IDLE,
+    },
+    RESIZE: {
+      begin: MOVE_TILE,
+      end: IDLE,
+      motion: RESIZE,
+      keyResize: KEY_RESIZE,
+      keyTimeout: RESIZE,
+      maximized: IDLE,
+      gone: IDLE,
+      tilingOff: RESIZE,
+      reload: RESIZE,
+      disable: IDLE,
+    },
+    KEY_RESIZE: {
+      begin: MOVE_TILE,
+      end: IDLE,
+      motion: KEY_RESIZE,
+      keyResize: KEY_RESIZE,
+      keyTimeout: IDLE,
+      maximized: IDLE,
+      gone: IDLE,
+      tilingOff: KEY_RESIZE,
+      reload: KEY_RESIZE,
+      disable: IDLE,
+    },
+  };
+
+  let pending;
+  function fireTimeouts() {
+    for (const [id, run] of [...pending]) {
+      pending.delete(id);
+      run();
+    }
+  }
+
+  describe("every state has a row for every event", () => {
+    it("covers every state and event", () => {
+      expect(Object.keys(TABLE).sort()).toEqual(Object.values(GRAB_STATES).sort());
+      for (const row of Object.values(TABLE)) {
+        expect(Object.keys(row).sort()).toEqual(Object.keys(EVENTS).sort());
+      }
+    });
+
+    // Until a reload lets go of a tile drag (forge-pqmm)
+    const KNOWN_FAILING = new Set(["MOVE_TILE reload"]);
+    for (const [state, row] of Object.entries(TABLE)) {
+      for (const [event, next] of Object.entries(row)) {
+        const run = KNOWN_FAILING.has(`${state} ${event}`) ? it.fails : it;
+        run(`${state} --${event}--> ${next}`, () => {
+          pending = new Map();
+          let nextId = 1;
+          vi.spyOn(GLib, "timeout_add").mockImplementation((_p, _ms, run) => {
+            pending.set(nextId, run);
+            return nextId++;
+          });
+          vi.spyOn(GLib.Source, "remove").mockImplementation((id) => pending.delete(id));
+          ctx.display.get_tab_list.mockImplementation(() => [a.nodeValue, b.nodeValue]);
+          ctx.display.get_focus_window.mockReturnValue(a.nodeValue);
+
+          ENTER[state]();
+          expect(wm.grab.state).toBe(state);
+          EVENTS[event]();
+
+          expect(wm.grab.state).toBe(next);
+          // Only a tile drag freezes the render and holds a node out of the layout
+          expect(wm.renderFrozen).toBe(next === MOVE_TILE);
+          if (next !== MOVE_TILE && wm._tree) expect(wm._tree.dragged).toBeNull();
+          if (next === IDLE) expect(wm.grab.node).toBeNull();
+        });
+      }
+    }
   });
 });
