@@ -20,6 +20,8 @@ import {
   isHorizontalZone,
   isBeforeZone,
   isDesktopWindow,
+  windowState,
+  resetWindowState,
 } from "../../../lib/extension/utils.js";
 import { ORIENTATION_TYPES, POSITION } from "../../../lib/extension/tree.js";
 import { GRAB_TYPES } from "../../../lib/extension/window.js";
@@ -632,6 +634,40 @@ describe("Utility Functions", () => {
 
     it("should return undefined for unknown direction", () => {
       expect(oppositeDirectionOf(999)).toBeUndefined();
+    });
+  });
+
+  describe("windowState / resetWindowState", () => {
+    it("gives a window one record for its life", () => {
+      const win = createMockWindow();
+      const state = windowState(win);
+      expect(state).toEqual({
+        setAbove: false,
+        transientAbove: false,
+        requestedRect: null,
+        focusTime: null,
+      });
+      expect(windowState(win)).toBe(state);
+      expect(windowState(createMockWindow())).not.toBe(state);
+    });
+
+    it("forgets the requested rect in place and keeps the pins and focus time", () => {
+      const win = createMockWindow();
+      const state = windowState(win);
+      Object.assign(state, {
+        setAbove: true,
+        transientAbove: true,
+        requestedRect: { x: 1, y: 2, width: 3, height: 4 },
+        focusTime: 42,
+      });
+      resetWindowState(win);
+      expect(windowState(win)).toBe(state);
+      expect(state).toEqual({
+        setAbove: true,
+        transientAbove: true,
+        requestedRect: null,
+        focusTime: 42,
+      });
     });
   });
 });

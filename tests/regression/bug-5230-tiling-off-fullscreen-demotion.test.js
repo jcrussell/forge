@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
 import { WindowManager } from "../../lib/extension/window.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-5230: the fullscreen float demotion (forge-zo4) ran only from renders,
@@ -49,7 +50,7 @@ describe("forge-5230: with tiling off, floats drop below a fullscreen window", (
 
     setFullscreen(other, true);
     expect(float.is_above()).toBe(false);
-    expect(float._forgeSetAbove).toBe(true);
+    expect(windowState(float).setAbove).toBe(true);
 
     setFullscreen(other, false);
     expect(float.is_above()).toBe(true);
@@ -67,7 +68,7 @@ describe("forge-5230: with tiling off, floats drop below a fullscreen window", (
     [float, other].forEach((w) => wm.trackWindow(ctx.display, w));
 
     expect(float.is_above()).toBe(false);
-    expect(float._forgeSetAbove).toBe(true);
+    expect(windowState(float).setAbove).toBe(true);
   });
 
   it("does not pin a float above a fullscreen window when the setting turns on", () => {
@@ -80,7 +81,7 @@ describe("forge-5230: with tiling off, floats drop below a fullscreen window", (
     wm._onSettingsChanged("float-always-on-top-enabled");
 
     expect(float.is_above()).toBe(false);
-    expect(float._forgeSetAbove).toBe(true);
+    expect(windowState(float).setAbove).toBe(true);
   });
 
   // A class rule floats it (a fixed-size window tiles while fullscreen).

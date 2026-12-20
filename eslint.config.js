@@ -90,6 +90,19 @@ const gnome51Removed = [
   },
 ];
 
+// What Forge keeps about a Meta.Window is one record, `_forge`, reached only
+// through Utils.windowState and forgotten through Utils.resetWindowState, so a
+// new field lands where the release resets it, not as another loose expando
+// nothing clears. _forgeStackTimeoutId is exempt until it becomes a Timers key
+// (forge-l1qb.3).
+const windowStateOwned = [
+  {
+    selector: "MemberExpression[property.name=/^_forge(?!StackTimeoutId$)([A-Z]|$)/]",
+    message:
+      "Forge's state for a window is its record: use Utils.windowState(metaWindow), and add a field there.",
+  },
+];
+
 module.exports = [
   {
     // Lint for the extension's own ES-module sources under js.configs.recommended plus the
@@ -127,6 +140,13 @@ module.exports = [
       "local/no-untracked-connect": "error",
       "local/no-unguarded-window-deref": "error",
       "local/no-raw-window-activation": "error",
+      "no-restricted-syntax": ["error", ...gnome51Removed, ...windowStateOwned],
+    },
+  },
+  {
+    // The window state record's owner
+    files: ["lib/extension/utils.js"],
+    rules: {
       "no-restricted-syntax": ["error", ...gnome51Removed],
     },
   },
@@ -157,6 +177,7 @@ module.exports = [
       "no-restricted-syntax": [
         "error",
         ...gnome51Removed,
+        ...windowStateOwned,
         {
           selector: "CallExpression[callee.property.name=/^(connectObject|disconnectObject)$/]",
           message:
