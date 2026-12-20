@@ -35,6 +35,14 @@ adding a member to a mock or a signal to the list, run the contract test
 A member that only some GNOME versions have, or a helper the shell does not have
 at all, is listed in `tests/mocks/helpers/shellContract.js`.
 
+A test fails when the code it ran called `logError` (GJS's, which prints the error
+with its stack as a CRITICAL in the shell's log, where the e2e fuzz fails on it):
+`tests/setup.js` installs a recorder and checks it after each test. A test that
+makes Forge log on purpose takes the errors with `takeLoggedErrors()`
+(`tests/mocks/helpers/logError.js`) and checks them. `Logger.error` is not
+checked: it reports a condition Forge handles, such as an unreadable config file,
+and prints nothing in a release build.
+
 ## Version-gated behavior
 
 The suite runs as GNOME 47 (`PACKAGE_VERSION` in `tests/setup.js`), so `Compat`

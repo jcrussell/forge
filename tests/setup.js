@@ -1,6 +1,18 @@
 // Register global mocks before tests run
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 import * as GnomeMocks from "./mocks/gnome/index.js";
+import { logError, takeLoggedErrors } from "./mocks/helpers/logError.js";
+
+// GJS's logError, which the shell prints as a CRITICAL: a test that logged one
+// fails, as the e2e fuzz does on one in the shell log
+globalThis.logError = logError;
+afterEach(() => {
+  const errors = takeLoggedErrors();
+  if (errors.length > 0) {
+    const [{ message, error }] = errors;
+    throw new Error(`logged ${errors.length}, the first: ${message}: ${error}`, { cause: error });
+  }
+});
 
 // Mock the gi:// import scheme used by GNOME Shell ESM
 // The extension uses: import Meta from "gi://Meta"
