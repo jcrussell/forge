@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import Meta from "gi://Meta";
 import GLib from "gi://GLib";
 import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
-import { WINDOW_MODES } from "../../lib/extension/window.js";
 import {
   createMockWindow,
   createWindowManagerFixture,
@@ -71,7 +70,7 @@ describe("Bug forge-09kp: a queued focus-update keeps the drag freeze", () => {
     it(`stays frozen and queues no reflow during the drag (${layout ?? "split"})`, () => {
       const { a, focusUpdate } = focusFirst(layout);
       wm._handleGrabOpBegin(global.display, a, Meta.GrabOp.MOVING);
-      expect(wm.tree.findNode(a).mode).toBe(WINDOW_MODES.GRAB_TILE);
+      expect(wm.tree.dragged).toBe(wm.tree.findNode(a));
       const moveSpy = vi.spyOn(wm, "move");
 
       focusUpdate.callback();

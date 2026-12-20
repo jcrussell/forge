@@ -137,8 +137,8 @@ function grabResidue(wm, nodes) {
   if (renderFrozen(wm)) residue.push("render frozen");
   for (const node of nodes) {
     for (const field of NODE_GRAB_FIELDS) if (node[field]) residue.push(`${node}.${field}`);
-    if (node.mode === WINDOW_MODES.GRAB_TILE) residue.push(`${node} GRAB_TILE`);
   }
+  if (wm._tree?.dragged) residue.push(`tree.dragged ${wm._tree.dragged}`);
   return residue;
 }
 

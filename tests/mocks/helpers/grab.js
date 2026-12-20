@@ -3,7 +3,6 @@
  * progress holds it, for a test that drives one step of a grab without its begin.
  */
 import { GRAB_STATES } from "../../../lib/extension/grab.js";
-import { WINDOW_MODES } from "../../../lib/extension/window.js";
 
 /** Set fields of the window manager's grab. */
 export function setGrab(wm, fields) {
@@ -12,7 +11,7 @@ export function setGrab(wm, fields) {
 
 /** Hold `node` in a tile drag, as grab-op-begin leaves it; `target` is the window under the pointer. */
 export function holdDrag(wm, node, target) {
-  node.mode = WINDOW_MODES.GRAB_TILE;
+  wm.tree.dragged = node;
   setGrab(wm, { state: GRAB_STATES.MOVE_TILE, window: node.nodeValue, node });
   if (target !== undefined) wm.grab.target = target;
   return wm.grab;

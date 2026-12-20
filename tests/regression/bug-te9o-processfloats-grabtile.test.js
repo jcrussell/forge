@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { WINDOW_MODES } from "../../lib/extension/window.js";
 import { NODE_TYPES } from "../../lib/extension/tree.js";
 import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 
 /**
@@ -18,8 +19,10 @@ import {
  * and the window snaps back.
  *
  * Fix: processFloats skips GRAB_TILE nodes, mirroring getTiledChildren's exclusion.
+ * The drag is now the tree's `dragged` node, not a mode, and processFloats still
+ * leaves it alone.
  */
-describe("Bug forge-te9o: processFloats preserves GRAB_TILE", () => {
+describe("Bug forge-te9o: processFloats leaves the dragged node alone", () => {
   let ctx;
 
   beforeEach(() => {
@@ -28,7 +31,7 @@ describe("Bug forge-te9o: processFloats preserves GRAB_TILE", () => {
 
   afterEach(() => ctx.cleanup());
 
-  it("does not demote a GRAB_TILE (mid-drag) node to TILE", () => {
+  it("does not touch the dragged node's mode or drag", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const dragged = createMockWindow({ wm_class: "App1", id: 1001, allows_resize: true });
     const sibling = createMockWindow({ wm_class: "App2", id: 1002, allows_resize: true });
@@ -36,11 +39,14 @@ describe("Bug forge-te9o: processFloats preserves GRAB_TILE", () => {
     const siblingNode = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, sibling);
 
     siblingNode.mode = WINDOW_MODES.TILE;
-    draggedNode.mode = WINDOW_MODES.GRAB_TILE;
+    draggedNode.mode = WINDOW_MODES.TILE;
+    holdDrag(ctx.windowManager, draggedNode);
+    const floatSet = vi.spyOn(draggedNode, "float", "set");
 
     ctx.windowManager.processFloats();
 
-    expect(draggedNode.isGrabTile()).toBe(true);
+    expect(floatSet).not.toHaveBeenCalled();
+    expect(ctx.tree.dragged).toBe(draggedNode);
     // The regular tiled sibling is still processed normally.
     expect(siblingNode.isTile()).toBe(true);
   });
