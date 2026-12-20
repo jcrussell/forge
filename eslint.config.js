@@ -168,6 +168,50 @@ const treeOwned = [
   },
 ];
 
+// The grab in progress is one record, WindowManager.grab (lib/extension/grab.js),
+// which only grab.js writes (docs/dev/hazards.md § 13). Its fields were spread
+// over the window manager and the nodes, and each exit path cleared the ones its
+// author thought of (forge-leqs, forge-62ja, forge-h6z9, forge-zr6f, forge-ue92,
+// forge-pqmm). A write to a field of the record, to tree.dragged or to a node's
+// initRect / pairInitRects elsewhere is a grab field the release does not reset.
+const grabWriteMessage =
+  "The grab is one record that only grab.js writes: add a Grab method that does it, so release() resets it.";
+const grabRecordOwned = [
+  {
+    selector: "AssignmentExpression > MemberExpression.left[object.property.name='grab']",
+    message: grabWriteMessage,
+  },
+  {
+    selector: "AssignmentExpression > MemberExpression.left[object.name='grab']",
+    message: grabWriteMessage,
+  },
+  {
+    selector: "UpdateExpression > MemberExpression.argument[object.property.name='grab']",
+    message: grabWriteMessage,
+  },
+  {
+    selector:
+      "AssignmentExpression > MemberExpression.left[property.name=/^(dragged|initRect|pairInitRects)$/]",
+    message: grabWriteMessage,
+  },
+];
+// What the grab record replaced, banned everywhere in the shell (grab.js too):
+// a loose grab field, the GRAB_TILE mode, or the render freeze flag the MOVE_TILE
+// state now is.
+const grabOldFieldMessage =
+  "Grab state lives in the grab record (grab.js): read WindowManager.grab, tree.dragged or renderFrozen.";
+const grabOldFields = [
+  {
+    selector:
+      "MemberExpression[property.name=/^(grabOp|_draggedNodeWindow|nodeWinAtPointer|_grabStartFrame|_grabStartPointer|_manualResizeEndWindow|_freezeRender|_refreezeAfterRender|freezeRender|unfreezeRender|initGrabOp|grabLaidOut|grabbedTabbedAncestors|previewHint|GRAB_TILE|isGrabTile)$/]",
+    message: grabOldFieldMessage,
+  },
+  {
+    selector: "MemberExpression[property.name='grabMode']:not([object.name='Utils'])",
+    message: grabOldFieldMessage,
+  },
+];
+
 module.exports = [
   {
     // Lint for the extension's own ES-module sources under js.configs.recommended plus the
@@ -212,6 +256,8 @@ module.exports = [
         ...windowStateOwned,
         ...workspaceIndexKeys,
         ...treeOwned,
+        ...grabRecordOwned,
+        ...grabOldFields,
       ],
     },
   },
@@ -230,6 +276,8 @@ module.exports = [
         ...ruleModeOutsideRules,
         ...workspaceIndexKeys,
         ...treeOwned,
+        ...grabRecordOwned,
+        ...grabOldFields,
       ],
     },
   },
@@ -243,6 +291,8 @@ module.exports = [
         ...windowStateOwned,
         ...ruleModeOutsideRules,
         ...workspaceIndexKeys,
+        ...grabRecordOwned,
+        ...grabOldFields,
       ],
     },
   },
@@ -256,6 +306,23 @@ module.exports = [
         ...ruleModeOutsideRules,
         ...workspaceIndexKeys,
         ...treeOwned,
+        ...grabRecordOwned,
+        ...grabOldFields,
+      ],
+    },
+  },
+  {
+    // The grab record's owner
+    files: ["lib/extension/grab.js"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...gnome51Removed,
+        ...windowStateOwned,
+        ...ruleModeOutsideRules,
+        ...workspaceIndexKeys,
+        ...treeOwned,
+        ...grabOldFields,
       ],
     },
   },
@@ -271,6 +338,8 @@ module.exports = [
           message: "rules.js imports nothing: the window manager passes it the facts it reads.",
         },
         ...treeOwned,
+        ...grabRecordOwned,
+        ...grabOldFields,
       ],
       "no-restricted-globals": ["error", "global", "imports"],
     },

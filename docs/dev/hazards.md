@@ -294,6 +294,40 @@ original node outside the tree.
   `WorkspaceManager.sortWorkspaceNodes` reorders the root's children through an
   alias the lint does not see.
 
+### 13. Grab state spread over the window manager and the nodes
+What Forge kept about a grab lived in window-manager fields (`grabOp`,
+`_draggedNodeWindow`, `nodeWinAtPointer`, `_grabStartFrame`,
+`_manualResizeEndWindow`, the render freeze), on the grabbed node (`grabMode`,
+`initRect`, `pairInitRects`, `grabLaidOut`, `previewHint`, the `GRAB_TILE` mode)
+and on its containers (`initRect`). Each way out of a grab cleared the ones its
+author thought of: a stale op after a focus-lost end (forge-leqs, forge-62ja), a
+window stranded mid-resize by another window's begin (forge-h6z9, forge-zr6f), a
+container snapshot left after a reparent (forge-ue92), a freeze stranded or
+lifted early (forge-ds8f, forge-09kp, forge-8g78), a drag a mode write took away
+(forge-te9o, forge-j9fo), and a reload during a drag (forge-pqmm).
+
+- **Mechanism:** one record, `WindowManager.grab` (`grab.js` `Grab`): a state
+  (`IDLE`, `MOVE_TILE`, `MOVE_FLOAT`, `RESIZE`, `KEY_RESIZE`) and the fields of the
+  grab in progress. Each event is a method that does its own work, and `release()`
+  is the one way out, resetting every field. A dragged tile keeps `TILE` and is
+  `tree.dragged`, and the render freeze is the `MOVE_TILE` state
+  ([rendering.md](rendering.md#grabs--grabjs)).
+- **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on a
+  write to a field of `grab` (`x.grab.f = …`, `grab.f = …`), to `dragged`, or to an
+  `initRect` / `pairInitRects` outside `grab.js`, and on the fields the record
+  replaced (`grabOp`, `grabMode`, `previewHint`, `GRAB_TILE`, `freezeRender`, …)
+  anywhere, in every block that sets the rule for shell code
+  (`tests/unit/eslint-rules/grab-record-owner.test.js`).
+- **Guardrail (tests):** `tests/unit/grab/grab.test.js` names the state each
+  event leads to from each state; seeded sessions
+  (`tests/unit/window/WindowManager-grab-fuzz.test.js`) replay every event through
+  the real handlers and check that, once Mutter lets go, no grab is held, the
+  render is not frozen, no preview is left on screen and `move()` places every
+  window.
+- **Gap:** a write through `Object.assign` or an alias not named `grab` passes
+  the lint. Escape is told from a drop by the frame alone, which a Wayland window
+  Mutter must reconfigure to put back has not reached yet (forge-ceqh).
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME

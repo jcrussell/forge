@@ -64,6 +64,7 @@ describe("eslint.config.js: only tree.js links nodes", () => {
       'if (rule.mode === "float") {}',
       "tree.findNode(`ws${i}`);",
       "box.set_vertical(true);",
+      "node.previewHint = null;",
       "",
     ].join("\n");
     const found = (await messages(code, "lib/extension/tree.js")).map((m) => m.message);
@@ -73,11 +74,13 @@ describe("eslint.config.js: only tree.js links nodes", () => {
       expect.stringMatching(/Nodes are found by object/),
       expect.stringMatching(/ws\{n\}/),
       expect.stringMatching(/GNOME 51/),
+      expect.stringMatching(/grab record/),
     ]);
   });
 
   it.each([
     ["lib/extension/window.js", [/Utils\.windowState/, /rules\.js/, /found by object/]],
+    ["lib/extension/grab.js", [/Utils\.windowState/, /rules\.js/, /found by object/]],
     ["lib/extension/utils.js", [/rules\.js/, /found by object/]],
     ["lib/extension/rules.js", [/imports nothing/]],
     ["lib/shared/logger.js", [/Utils\.windowState/, /shell process/]],
