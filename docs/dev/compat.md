@@ -60,6 +60,11 @@ getter); those shims live there too.
 3. Replace every callsite with the shim.
 4. **Acceptance:** `grep -nE "metaWindow\.<changed-api>" lib/extension/ extension.js`
    should match **only** inside `compat.js`.
+5. If the unit-test mock gains the new API, give it its version range in `VERSIONS`
+   in `tests/mocks/helpers/shellContract.js`: the e2e contract test
+   (`tests/e2e/tests/test_mock_contract.py`) checks every member and signal a mock
+   defines on the real shell, and fails on a member present outside its range or
+   missing inside it.
 
 For the rare downstream-distro backport where version ≠ capability, switch that one
 shim's dispatch from the version constant to a feature check

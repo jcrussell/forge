@@ -11,6 +11,7 @@ lib/prefs/metadata.js
 
 # E2E testing
 e2e-results/
+tests/e2e/framework/mock-contract.json
 __pycache__/
 .pytest_cache/
 *.pyc

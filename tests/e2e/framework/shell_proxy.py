@@ -365,6 +365,34 @@ class ShellProxy:
             "globalThis._forgeTestBridge.moveFocusedWindowToMonitor(%d)" % int(monitor_index)
         )
 
+    def mock_contract_presence(self, real: str, members: list, signals: list) -> dict:
+        """Which of a mock object's members and signals the real object has.
+
+        Args:
+            real: JS expression for the real object, from mock-contract.json. In it `gi`
+                is imports.gi, `window` is a normal Meta.Window (one must be open) and
+                `backend` is the Clutter backend.
+            members: Member names the mock defines.
+            signals: Signal names the mock's kind lists.
+
+        Returns:
+            {"members": {name: bool}, "signals": {name: bool}}
+
+        Raises:
+            ShellProxyError: If `real` cannot be evaluated.
+        """
+        self._ensure_bridge()
+        return self.eval(
+            "(function () {"
+            " const gi = imports.gi;"
+            " const window = global.get_window_actors().map((a) => a.meta_window)"
+            ".find((w) => w.get_window_type() === gi.Meta.WindowType.NORMAL);"
+            " const backend = gi.Clutter.get_default_backend"
+            " ? gi.Clutter.get_default_backend() : global.stage.context.get_backend();"
+            " return globalThis._forgeTestBridge.mockContractPresence((%s), %s, %s);"
+            "})()" % (real, json.dumps(members), json.dumps(signals))
+        )
+
     def count_maximized_windows(self) -> int:
         """Count maximized windows on the active workspace, per Mutter's own state.
 

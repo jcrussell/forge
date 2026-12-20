@@ -2236,6 +2236,37 @@
       o.show();
       return "ok";
     },
+
+    // Which of the names the unit-test mocks give an object the real one has
+    // (framework/mock-contract.json, built by tests/mocks/helpers/shellContract.js).
+    // A signal is looked up on the object's GType; `name::*` must also take a
+    // detail; `notify::<property>` is checked as the property, since GObject
+    // accepts any detail on notify.
+    mockContractPresence(obj, members, signals) {
+      const GObject = imports.gi.GObject;
+      const hasSignal = (signal) => {
+        const [name, detail] = signal.split("::");
+        if (name === "notify" && detail !== "*") return detail.replace(/-/g, "_") in obj;
+        const id = GObject.signal_lookup(name, obj.constructor.$gtype);
+        if (!id || detail === undefined) return id !== 0;
+        return (GObject.signal_query(id).signal_flags & GObject.SignalFlags.DETAILED) !== 0;
+      };
+      const present = (names, test) => {
+        const result = {};
+        for (const name of names) {
+          try {
+            result[name] = test(name);
+          } catch (e) {
+            result[name] = false;
+          }
+        }
+        return result;
+      };
+      return JSON.stringify({
+        members: present(members, (name) => typeof obj[name] !== "undefined"),
+        signals: present(signals, hasSignal),
+      });
+    },
   };
 
   return "ok";
