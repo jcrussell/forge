@@ -183,6 +183,10 @@ little (forge-q729, forge-74yh), a fullscreen float that held the pin
 - **Coverage ratchet** — see [tests/README.md](../../tests/README.md#coverage).
 - **CSS property round-trip tests** (`tests/unit/css/roundtrip.test.js`) — seeded
   in-grammar stylesheets assert `stringify(parse(x))` is a fixed point.
+- **Setting effects table** (`tests/unit/window/WindowManager-setting-effects.test.js`)
+  — every key of the main GSettings schema has an entry in `SETTING_EFFECTS`
+  (`window.js`), so a new setting can't be forgotten by the settings-changed handler
+  ([architecture.md](architecture.md)).
 - **Regression corpus** (`tests/regression/bug-*.test.js`) — one pinned test per
   historical defect.
 

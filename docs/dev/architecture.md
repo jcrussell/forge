@@ -122,6 +122,12 @@ writes go through a symlink rather than replacing it.
 - **`overrides.css`**: the user's changes to the bundled `stylesheet.css`, owned by the
   theme manager ([rendering.md](rendering.md#css--theme-engine)).
 
+A change to a main-schema key reaches the window manager through `SETTING_EFFECTS`
+(`window.js`), which lists every key with what its change does: a render, some other
+handler, or nothing and why. A new key goes in that table; a unit test fails until it
+does, so a setting the layout reads can't keep its old value on screen until something
+unrelated renders (forge-0v0i).
+
 ### Defaults and user changes
 
 Every source keeps Forge's defaults and the user's changes apart, the way dconf keeps
