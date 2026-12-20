@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = {
   // Layouts
   "stacked-tiling-mode-enabled": true,
   "tabbed-tiling-mode-enabled": true,
+  "auto-exit-tabbed": true,
   "default-window-layout": "split",
   "stacked-tab-bar-height": 35,
   "tab-position": "top",
