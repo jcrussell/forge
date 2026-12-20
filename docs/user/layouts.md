@@ -25,7 +25,9 @@ The container shows one child at a time, with a title bar per child: stacked
 
 - Each mode can be turned off in Preferences → Tiling; its shortcut then does
   nothing.
-- **Auto exit tabbed tiling** (on) returns a container to a split when one tab is left.
+- **Auto exit tabbed tiling** (on) returns a tabbed container to a split when one
+  tab is left, whether the others closed, moved out or were dragged out. A floating
+  window is not a tab. A stacked container stays stacked.
 - **Default layout for new windows** (`default-window-layout`) sets the layout of a
   container a split creates.
 - Tab bar position and height are in Preferences → Appearance. `Ctrl+Alt+y` hides
