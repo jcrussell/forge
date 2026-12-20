@@ -123,6 +123,15 @@ describe("windows that leave", () => {
       check("V[A B]");
     });
 
+    it("at the edge leaves a float its place (forge-m74h)", () => {
+      screen.build("H[A B C]");
+      screen.float("C");
+      screen.move("B", "Right");
+      check("H[A B]");
+      screen.float("C");
+      check("H[A B C]");
+    });
+
     it("leaves a tabbed group of the rest", () => {
       screen.build("V[A T[B C D]]");
       screen.move("C", "Up");
@@ -211,6 +220,23 @@ describe("windows that leave", () => {
       check("H[B V[A C]]");
       screen.open("D");
       check("H[B V[A D C]]");
+    });
+
+    it.each([
+      ["right", "V[H[A T[B C]] D]", "V[H[T[B C] A] D]"],
+      ["left", "V[H[A T[B C]] D]", "V[H[A T[B C]] D]"],
+      ["bottom", "H[V[A S[B C]] D]", "H[V[S[B C] A] D]"],
+    ])("beside the group it shares a container with (%s)", (zone, before, after) => {
+      screen.build(before);
+      screen.drop("A", "C", zone);
+      check(after);
+    });
+
+    it("on the other tab of its group leaves it tabbed", () => {
+      screen.set("dnd-center-layout", "stacked");
+      screen.build("H[A T[B C]]");
+      screen.drop("C", "B", "center");
+      check("H[A T[B C]]");
     });
 
     it("on itself or put back changes nothing", () => {
