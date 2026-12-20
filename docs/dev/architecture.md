@@ -42,6 +42,15 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 ```
 
 - **`Node`** (`tree.js`) — one monitor, workspace, container (`CON`), or window.
+- **Workspace identity:** a `WORKSPACE` node's `nodeValue` is its
+  `Meta.Workspace`, and the root's children follow Mutter's index order. A
+  `MONITOR` node's `nodeValue` is its `St.Bin`, and it carries `monitorIndex`.
+  Look them up with `tree.workspaceNode(workspace)` and
+  `tree.monitorNode(workspace, monitorIndex)`. Mutter renumbers workspaces on a
+  removal or reorder without any per-window signal, so nothing in the tree is
+  keyed by a workspace index: indices appear only where GSettings stores them
+  (`workspace-skip-tile`, moved by `WorkspaceManager` on a removal or reorder)
+  and in display names.
 - **`Tree`** (`tree.js`) `extends Node`; its constructor calls
   `super(NODE_TYPES.ROOT, …)` (`tree.js`), so **the `Tree` instance *is* the
   root node** — there is no `tree.root` property. Walk from `tree` itself.
@@ -62,8 +71,8 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 | `focus.js` `FocusManager` | Focus tracking and the active-window signal lifecycle. |
 | `decoration.js` `DecorationManager` | Stacked/tabbed decorations and their actors. |
 | `keybindings.js` `Keybindings` | Registers shell keybindings → `CommandHandler`; drag modifier mask. |
-| `workspace.js` `WorkspaceManager` | Workspace nodes + per-workspace signal lifecycle + renumbering. |
-| `monitor.js` `MonitorManager` | Monitor-per-workspace nodes; split orientation per monitor geometry. |
+| `workspace.js` `WorkspaceManager` | Workspace nodes, each holding its `Meta.Workspace` (`Tree.workspaceNode`), and the per-workspace signal lifecycle. |
+| `monitor.js` `MonitorManager` | Monitor-per-workspace nodes, each carrying its monitor index (`Tree.monitorNode`); split orientation per monitor geometry. |
 | `cheatsheet.js` `Cheatsheet` | In-shell keybinding overlay (`Super+Shift+/`). |
 | `indicator.js` | Quick-settings panel toggle. |
 | `lib/shared/settings.js` `ConfigManager` | GSettings + JSON config (`rules.json`, layered over the bundled `config/windows.json`). |

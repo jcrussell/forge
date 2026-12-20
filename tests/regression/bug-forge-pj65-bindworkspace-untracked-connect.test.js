@@ -4,15 +4,15 @@ import { Workspace } from "../mocks/gnome/Meta.js";
 
 /**
  * Bug forge-pj65: bindWorkspaceSignals connected "window-added" UNCONDITIONALLY but
- * stored the signal id only when wsIndex >= 0. A workspace whose index() returns -1
- * (mid-removal/reorder during dynamic-workspace churn) got a handler connected on
- * the long-lived Meta.Workspace whose id was dropped on the floor — never
- * disconnected, surviving disable() and pinning the WindowManager.
+ * stored the signal id only when the workspace had an index >= 0. A workspace whose
+ * index() returned -1 got a handler connected on the long-lived Meta.Workspace whose
+ * id was dropped on the floor — never disconnected, surviving disable() and pinning
+ * the WindowManager.
  *
- * Fix: bail before connecting when wsIndex < 0, so no connect happens on the
- * untracked path.
+ * The ids are kept by workspace object, so every handler connected is one
+ * destroy() disconnects, whatever the workspace's index.
  */
-describe("Bug forge-pj65: no untracked connect on an index()<0 workspace", () => {
+describe("Bug forge-pj65: no untracked connect on a workspace", () => {
   let ctx, wsm;
 
   beforeEach(() => {
@@ -22,16 +22,14 @@ describe("Bug forge-pj65: no untracked connect on an index()<0 workspace", () =>
 
   afterEach(() => ctx.cleanup());
 
-  it("does not connect (or leak) a handler when the workspace index is -1", () => {
+  it("disconnects on destroy a handler bound on a workspace Mutter does not list", () => {
     const orphan = new Workspace({ index: -1 });
-    const trackedBefore = wsm._workspaceSignals.size;
 
     wsm.bindWorkspaceSignals(orphan);
+    wsm.bindWorkspaceSignals(orphan);
+    expect(orphan.getHandlerCount("window-added")).toBe(1);
 
-    // Pre-fix the handler was connected (hasHandlers === true) but never stored,
-    // so it could never be disconnected. Post-fix nothing is connected at all.
+    wsm.destroy();
     expect(orphan.hasHandlers("window-added")).toBe(false);
-    // And no untrackable entry was created either.
-    expect(wsm._workspaceSignals.size).toBe(trackedBefore);
   });
 });

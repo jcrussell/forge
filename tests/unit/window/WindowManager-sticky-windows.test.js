@@ -9,13 +9,14 @@ import {
 /**
  * Under workspaces-only-on-primary, windows on a non-primary monitor are sticky:
  * get_workspace() reports the active workspace, and no per-window
- * workspace-changed fires on a switch. Forge moves them to mo{m}ws{active} on
- * every switch, where directional focus/move look for them.
+ * workspace-changed fires on a switch. Forge moves them to the active
+ * workspace's monitor node on every switch, where directional focus/move look
+ * for them.
  */
 describe("WindowManager - sticky windows follow the active workspace", () => {
   let ctx;
   const wm = () => ctx.windowManager;
-  const mon = (m, ws) => ctx.tree.findNode(`mo${m}ws${ws}`);
+  const mon = (m, ws) => ctx.tree.monitorNode(ctx.workspaces[ws], m);
   const windowsOf = (node) => node.getNodeByType(NODE_TYPES.WINDOW).map((n) => n.nodeValue);
 
   // Monitor 1 is primary; monitor 0 is the sticky one.
@@ -133,14 +134,13 @@ describe("WindowManager - sticky windows follow the active workspace", () => {
     wm()._bindSignals();
 
     // Mutter appends ws3 and activates it before emitting workspace-added.
-    ctx.workspaceManager.get_n_workspaces.mockReturnValue(4);
-    activate(3);
-    ctx.workspaceManager.emit("active-workspace-changed");
-    expect(windowsOf(mon(0, 0))).toEqual([sticky]);
+    let duringSwitch;
+    ctx.workspaceManager.connect("active-workspace-changed", () => {
+      duringSwitch = windowsOf(mon(0, 0));
+    });
+    ctx.workspaceManager.append_new_workspace(true, 0);
 
-    // The mock emit does not prepend the emitter, as GObject does.
-    ctx.workspaceManager.emit("workspace-added", ctx.workspaceManager, 3);
-
+    expect(duringSwitch).toEqual([sticky]);
     expect(windowsOf(mon(0, 3))).toEqual([sticky]);
   });
 

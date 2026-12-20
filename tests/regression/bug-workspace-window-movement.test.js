@@ -7,7 +7,6 @@ import {
   getWorkspaceAndMonitor,
   createHorizontalLayout,
 } from "../mocks/helpers/index.js";
-import * as Utils from "../../lib/extension/utils.js";
 
 /**
  * Bug: Workspace Window Movement - Remaining windows don't expand / preserve proportions
@@ -310,24 +309,6 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       expect(afterSizes.length).toBe(2);
       expect(afterSizes[0]).toBe(960);
       expect(afterSizes[1]).toBe(960);
-    });
-  });
-
-  describe("workspaceIndex utility", () => {
-    it("should extract workspace index from nodeValue", () => {
-      // nodeValue format is "mo{monitorIndex}ws{workspaceIndex}"
-      expect(Utils.workspaceIndex("mo0ws0")).toBe(0);
-      expect(Utils.workspaceIndex("mo0ws1")).toBe(1);
-      expect(Utils.workspaceIndex("mo1ws0")).toBe(0);
-      expect(Utils.workspaceIndex("mo1ws5")).toBe(5);
-      expect(Utils.workspaceIndex("mo2ws10")).toBe(10);
-    });
-
-    it("should return -1 for invalid input", () => {
-      expect(Utils.workspaceIndex(null)).toBe(-1);
-      expect(Utils.workspaceIndex(undefined)).toBe(-1);
-      expect(Utils.workspaceIndex("")).toBe(-1);
-      expect(Utils.workspaceIndex("invalid")).toBe(-1);
     });
   });
 });

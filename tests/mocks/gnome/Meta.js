@@ -369,8 +369,14 @@ export class Workspace extends withSignals(class {}, { kind: "Meta.Workspace" })
     this._windows = [];
   }
 
+  // A workspace of a mock workspace manager has its position in the manager's
+  // list (_list), as meta_workspace_index() does. Mutter fails an assertion and
+  // returns -1 for a workspace no longer listed (a removed one); this throws.
   index() {
-    return this._index;
+    if (!this._list) return this._index;
+    const index = this._list.indexOf(this);
+    if (index < 0) throw new Error("meta_workspace_index: assertion 'ret >= 0' failed");
+    return index;
   }
 
   list_windows() {

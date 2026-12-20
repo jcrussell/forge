@@ -3,6 +3,7 @@ import St from "gi://St";
 import { Tree, Node, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import { Bin } from "../../mocks/gnome/St.js";
+import { Workspace } from "../../mocks/gnome/Meta.js";
 import {
   createMockWindow,
   createTreeFixture,
@@ -189,82 +190,78 @@ describe("Tree", () => {
   });
 
   describe("addWorkspace", () => {
+    /** A workspace Mutter has appended, not yet in the tree */
+    const appendWorkspace = () => {
+      const ws = new Workspace();
+      ws._list = ctx.workspaces;
+      ctx.workspaces.push(ws);
+      return ws;
+    };
+
     it("should add new workspace", () => {
-      ctx.workspaceManager.get_n_workspaces.mockReturnValue(2);
-      ctx.workspaceManager.get_workspace_by_index.mockImplementation((i) => ({
-        index: () => i,
-      }));
+      const ws = appendWorkspace();
 
       const initialCount = ctx.tree.nodeWorkpaces.length;
-      const result = ctx.tree.addWorkspace(1);
+      const result = ctx.tree.addWorkspace(ws);
 
       expect(result).toBe(true);
       expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount + 1);
+      expect(ctx.tree.workspaceNode(ws).nodeValue).toBe(ws);
     });
 
     it("should not add duplicate workspace", () => {
       const initialCount = ctx.tree.nodeWorkpaces.length;
 
-      // Try to add workspace that already exists (index 0)
-      const result = ctx.tree.addWorkspace(0);
+      const result = ctx.tree.addWorkspace(ctx.workspaces[0]);
 
       expect(result).toBe(false);
       expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount);
     });
 
     it("should set workspace layout to HSPLIT", () => {
-      ctx.workspaceManager.get_n_workspaces.mockReturnValue(2);
+      const ws = appendWorkspace();
 
-      ctx.tree.addWorkspace(1);
-      const workspace = ctx.tree.findNode("ws1");
+      ctx.tree.addWorkspace(ws);
 
-      if (workspace) {
-        expect(workspace.layout).toBe(LAYOUT_TYPES.HSPLIT);
-      }
+      expect(ctx.tree.workspaceNode(ws).layout).toBe(LAYOUT_TYPES.HSPLIT);
     });
 
     it("should create monitors for workspace", () => {
-      ctx.workspaceManager.get_n_workspaces.mockReturnValue(2);
       global.display.get_n_monitors.mockReturnValue(2);
+      const ws = appendWorkspace();
 
-      ctx.tree.addWorkspace(1);
-      const workspace = ctx.tree.findNode("ws1");
+      ctx.tree.addWorkspace(ws);
 
-      if (workspace) {
-        const monitors = workspace.getNodeByType(NODE_TYPES.MONITOR);
-        expect(monitors.length).toBe(2);
-      }
+      const monitors = ctx.tree.workspaceNode(ws).getNodeByType(NODE_TYPES.MONITOR);
+      expect(monitors.map((m) => m.monitorIndex)).toEqual([0, 1]);
+    });
+
+    it("places the node at its workspace's index", () => {
+      const ws = new Workspace();
+      ws._list = ctx.workspaces;
+      ctx.workspaces.unshift(ws);
+
+      ctx.tree.addWorkspace(ws);
+
+      expect(ctx.tree.childNodes.map((n) => n.nodeValue)).toEqual(ctx.workspaces);
     });
   });
 
   describe("removeWorkspace", () => {
     it("should remove existing workspace", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
-      const initialCount = workspaces.length;
+      const initialCount = ctx.tree.nodeWorkpaces.length;
 
-      if (initialCount > 0) {
-        const result = ctx.tree.removeWorkspace(0);
+      ctx.tree.removeWorkspace(ctx.tree.nodeWorkpaces[0]);
 
-        expect(result).toBe(true);
-        expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount - 1);
-      }
-    });
-
-    it("should return false for non-existent workspace", () => {
-      const result = ctx.tree.removeWorkspace(999);
-
-      expect(result).toBe(false);
+      expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount - 1);
     });
 
     it("should remove workspace from tree", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
+      const ws = ctx.workspaces[0];
 
-      if (workspaces.length > 0) {
-        ctx.tree.removeWorkspace(0);
+      ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ws));
 
-        const found = ctx.tree.findNode("ws0");
-        expect(found).toBeNull();
-      }
+      expect(ctx.tree.workspaceNode(ws)).toBeNull();
     });
   });
 

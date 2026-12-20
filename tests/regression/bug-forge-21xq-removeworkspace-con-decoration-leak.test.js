@@ -36,7 +36,7 @@ describe("Bug forge-21xq: removeWorkspace tears down descendant CON decorations"
 
   /** Build a TABBED container with a live decoration under ws1. */
   function tabbedConOnWs1() {
-    const monitor = ctx.tree.findNode("ws1").getNodeByType(NODE_TYPES.MONITOR)[0];
+    const monitor = ctx.tree.workspaceNode(ctx.workspaces[1]).getNodeByType(NODE_TYPES.MONITOR)[0];
     const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, LAYOUT_TYPES.HSPLIT);
     con.layout = LAYOUT_TYPES.TABBED;
     ctx.tree.createNode(con.nodeValue, NODE_TYPES.WINDOW, createMockWindow({ id: 1 }));
@@ -52,7 +52,7 @@ describe("Bug forge-21xq: removeWorkspace tears down descendant CON decorations"
     expect(decoration).toBeTruthy();
     expect(wg.contains(decoration)).toBe(true);
 
-    ctx.tree.removeWorkspace(1);
+    ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
     expect(wg.contains(decoration)).toBe(false);
     expect(con.decoration).toBeNull();
@@ -60,32 +60,32 @@ describe("Bug forge-21xq: removeWorkspace tears down descendant CON decorations"
 
   it("leaves a CON decoration on an unrelated workspace intact", () => {
     const wg = global.window_group;
-    const monitor = ctx.tree.findNode("ws0").getNodeByType(NODE_TYPES.MONITOR)[0];
+    const monitor = ctx.tree.workspaceNode(ctx.workspaces[0]).getNodeByType(NODE_TYPES.MONITOR)[0];
     const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, LAYOUT_TYPES.HSPLIT);
     con.layout = LAYOUT_TYPES.TABBED;
     con._createDecoration();
 
-    ctx.tree.removeWorkspace(1);
+    ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
     expect(wg.contains(con.decoration)).toBe(true);
   });
 
   it("still removes the workspace and its scaffold bins", () => {
     const wg = global.window_group;
-    const ws1 = ctx.tree.findNode("ws1");
+    const ws1 = ctx.tree.workspaceNode(ctx.workspaces[1]);
     const bins = [ws1.actorBin, ...ws1.getNodeByType(NODE_TYPES.MONITOR).map((m) => m.actorBin)];
     tabbedConOnWs1();
 
-    expect(ctx.tree.removeWorkspace(1)).toBe(true);
+    ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
-    expect(ctx.tree.findNode("ws1")).toBeFalsy();
+    expect(ctx.tree.workspaceNode(ctx.workspaces[1])).toBeFalsy();
     bins.forEach((bin) => expect(wg.contains(bin)).toBe(false));
   });
 
   it("does not throw when a CON has no decoration", () => {
-    const monitor = ctx.tree.findNode("ws1").getNodeByType(NODE_TYPES.MONITOR)[0];
+    const monitor = ctx.tree.workspaceNode(ctx.workspaces[1]).getNodeByType(NODE_TYPES.MONITOR)[0];
     ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, LAYOUT_TYPES.HSPLIT);
 
-    expect(() => ctx.tree.removeWorkspace(1)).not.toThrow();
+    expect(() => ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]))).not.toThrow();
   });
 });

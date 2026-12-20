@@ -227,8 +227,10 @@ in the shell: forge-0rb6 connected `monitors-changed` on `global.display`, which
   returns; catches class 1 at the type layer where the return is annotated. Needs
   the `@girs/*` ambient types (`types/ambient.d.ts`).
 - **`tree.verifyIntegrity()`** (dev builds) — parent-ref / cycle / duplicate /
-  empty-container invariants after tree mutations; the same rule family the e2e
-  fuzzer checks, run inline on every dev render (log-and-continue).
+  empty-container invariants after tree mutations, plus one `WORKSPACE` node per
+  Mutter workspace in index order (`workspace-sync`) and one `MONITOR` node per
+  monitor on each (`monitor-children`); the same rule family the e2e fuzzer
+  checks, run inline on every dev render (log-and-continue).
 - **Seeded e2e fuzzer** (`tests/e2e/fuzz/`) — stateless step executor with an
   oracle bundle (liveness eval, `fuzzCheckInvariants`, log scan) after every step;
   ddmin shrinker for repros. Invariant list: `tests/e2e/README.md`.
