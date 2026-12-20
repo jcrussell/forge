@@ -129,7 +129,7 @@ describe("WindowManager - Focus-Follows-Pointer Behavior", () => {
     it("should focus window under pointer when conditions are met", () => {
       wm().shouldFocusOnHover = true;
       wm().disabled = false;
-      global.Main.overview.visible = false;
+      ctx.overview.visible = false;
 
       const metaWindow = createMockWindow({
         rect: new Rectangle({ x: 0, y: 0, width: 1920, height: 1080 }),

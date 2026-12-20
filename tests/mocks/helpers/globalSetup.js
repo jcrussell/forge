@@ -6,6 +6,7 @@
  */
 
 import { vi } from "vitest";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { Workspace, Rectangle } from "../gnome/Meta.js";
 import { addSignalSupport, JS_EMITTER } from "./signalMixin.js";
 
@@ -270,17 +271,10 @@ export function installGnomeGlobals(options = {}) {
 
   let overview = null;
   if (options.overview !== false) {
-    if (!global.Main) global.Main = {};
-    const fresh = createMockOverview(options.overview || {});
-    if (global.Main.overview) {
-      // Reset the shared overview in place rather than replacing the reference,
-      // so module-namespace readers (window.js:28 `import * as Main`) observe
-      // per-test changes. See forge-7u3.
-      Object.assign(global.Main.overview, fresh);
-    } else {
-      global.Main.overview = fresh;
-    }
-    overview = global.Main.overview;
+    // Reset the overview of the mocked ui/main.js module in place: lib/ reads
+    // it through `import * as Main`, so a new object would not reach it
+    // (forge-7u3).
+    overview = Object.assign(Main.overview, createMockOverview(options.overview || {}));
   }
 
   // Common global functions
@@ -299,9 +293,7 @@ export function installGnomeGlobals(options = {}) {
     delete global.get_current_time;
     delete global.get_pointer;
     delete global.get_window_actors;
-    // Reset visibility in place; do NOT delete — that would sever the shared
-    // reference module readers rely on (forge-7u3).
-    if (global.Main && global.Main.overview) global.Main.overview.visible = false;
+    Main.overview.visible = false;
   };
 
   return {

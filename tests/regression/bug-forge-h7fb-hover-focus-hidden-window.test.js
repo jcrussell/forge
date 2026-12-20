@@ -140,7 +140,7 @@ describe("Bug forge-h7fb: focus-on-hover must skip windows the user cannot see",
     global.get_pointer = vi.fn(() => POINTER);
     wm().shouldFocusOnHover = true;
     wm().disabled = false;
-    global.Main.overview.visible = false;
+    ctx.overview.visible = false;
 
     wm()._focusWindowUnderPointer();
 

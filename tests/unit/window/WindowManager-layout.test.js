@@ -7,7 +7,7 @@ import {
   createWindowNode,
   setPointer,
 } from "../../mocks/helpers/index.js";
-import { Rectangle, WindowType } from "../../mocks/gnome/Meta.js";
+import { Rectangle } from "../../mocks/gnome/Meta.js";
 
 /**
  * WindowManager layout and mode behavior tests
@@ -47,16 +47,6 @@ describe("WindowManager - Layout and Mode Behaviors", () => {
 
     setPointer(960, 540);
     global.get_window_actors = vi.fn(() => []);
-
-    global.Main = {
-      overview: {
-        visible: false,
-      },
-    };
-
-    global.Meta = {
-      WindowType,
-    };
   });
 
   // Convenience accessor
