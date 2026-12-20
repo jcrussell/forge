@@ -16,6 +16,7 @@ describe("eslint.config.js: a window's state is its record", () => {
     "metaWindow._forgeTransientAbove = false;\n",
     "const r = metaWindow?._forgeRequestedRect;\n",
     "metaWindow._forge.requestedRect = null;\n",
+    "metaWindow._forgeStackTimeoutId = 0;\n",
   ])("flags %s outside utils.js", async (code) => {
     for (const filePath of ["lib/extension/window.js", "lib/extension/tree.js", "prefs.js"]) {
       const found = await messages(code, filePath);
@@ -30,10 +31,5 @@ describe("eslint.config.js: a window's state is its record", () => {
 
   it("does not flag names that only start with _forge (_forgetRemoved)", async () => {
     expect(await messages("tree._forgetRemoved(node);\n", "lib/extension/window.js")).toEqual([]);
-  });
-
-  it("exempts _forgeStackTimeoutId until it is a Timers key (forge-l1qb.3)", async () => {
-    const code = "metaWindow._forgeStackTimeoutId = 0;\n";
-    expect(await messages(code, "lib/extension/tree.js")).toEqual([]);
   });
 });
