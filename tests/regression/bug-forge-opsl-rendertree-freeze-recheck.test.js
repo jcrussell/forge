@@ -46,7 +46,7 @@ describe("Bug forge-opsl: a freeze applied after scheduling suppresses the queue
 
     // Unfrozen force render schedules the idle (no re-freeze owed).
     wm.renderTree("focus", true);
-    expect(wm._renderTreeSrcId).not.toBe(0);
+    expect(wm.timers.has("render")).toBe(true);
 
     // A different path freezes AFTER scheduling (grab-op-begin) — it does not
     // cancel the queued idle.
@@ -57,7 +57,7 @@ describe("Bug forge-opsl: a freeze applied after scheduling suppresses the queue
     // Pre-fix the idle ignored the freeze and reflowed the siblings; post-fix it
     // re-checks _freezeRender and bails before tree.render().
     expect(renderSpy).not.toHaveBeenCalled();
-    expect(wm._renderTreeSrcId).toBe(0);
+    expect(wm.timers.has("render")).toBe(false);
   });
 
   it("still renders normally when no freeze intervenes", () => {

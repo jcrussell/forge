@@ -2,10 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
 import { WorkspaceManager } from "../../lib/extension/workspace.js";
 import { createMockWindow, installGnomeGlobals } from "../mocks/helpers/index.js";
+import { Timers } from "../../lib/shared/timers.js";
 
 /**
  * forge-wqlx: the window-added handler scheduled its 200ms re-home timeout only
- * when the single shared `_wsWindowAddSrcId` was falsy, and the timeout closure
+ * when none was pending, and the timeout closure
  * captured just the FIRST event's metaWindow. So within any 200ms burst (session
  * restore, multi-window apps) only the first window's monitor re-home ran; every
  * other window was silently dropped until a later unrelated event.
@@ -25,7 +26,7 @@ describe("forge-wqlx: window-added debounce re-homes every window in a burst", (
     workspace = ctx.workspaces[0];
     extWm = {
       updateMetaWorkspaceMonitor: vi.fn(),
-      _wsWindowAddSrcId: 0,
+      timers: new Timers(),
       _wsWindowAddQueue: null,
     };
     workspaceManager = new WorkspaceManager({}, extWm);
@@ -67,7 +68,7 @@ describe("forge-wqlx: window-added debounce re-homes every window in a burst", (
       winB.get_monitor(),
       winB
     );
-    expect(extWm._wsWindowAddSrcId).toBe(0);
+    expect(extWm.timers.has("window-added")).toBe(false);
   });
 
   it("still flushes live windows when one queued window was finalized", () => {
@@ -91,6 +92,6 @@ describe("forge-wqlx: window-added debounce re-homes every window in a burst", (
       live.get_monitor(),
       live
     );
-    expect(extWm._wsWindowAddSrcId).toBe(0);
+    expect(extWm.timers.has("window-added")).toBe(false);
   });
 });

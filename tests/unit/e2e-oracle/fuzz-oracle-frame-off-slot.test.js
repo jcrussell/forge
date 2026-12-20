@@ -112,7 +112,7 @@ describe("fuzz oracle: frame-off-slot", () => {
 
   it("reports only that Forge is busy while it has a render pending", () => {
     tiled({ ...SLOT, x: 500 });
-    ctx.extWm._renderTreeSrcId = 7;
+    ctx.extWm.timers.timeout("render", 0, () => {});
     expect(JSON.parse(bridge.fuzzFrameMismatch())).toEqual({ violations: [], busy: true });
   });
 

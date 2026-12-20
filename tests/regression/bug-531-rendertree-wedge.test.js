@@ -4,9 +4,9 @@ import { createWindowManagerFixture } from "../mocks/helpers/testFixtures.js";
 
 /**
  * Bug #531 hardening: a JS throw inside renderTree's idle callback (or a
- * queued event's callback in queueEvent's drain loop) left the source id
- * (_renderTreeSrcId / _queueSourceId) stuck non-zero after GJS removed the
- * throwing source. Every later renderTree()/queueEvent() then no-oped
+ * queued event's callback in queueEvent's drain loop) left the source marked
+ * as scheduled after GJS removed the throwing source. Every later
+ * renderTree()/queueEvent() then no-oped
  * forever, so newly created windows stayed in their initial FLOAT mode —
  * "Forge can't tile".
  *
@@ -64,11 +64,11 @@ describe("Bug #531: render/queue wedge after a throwing callback", () => {
     const renderSpy = vi.spyOn(wm.tree, "render");
 
     wm.renderTree("t1");
-    expect(wm._renderTreeSrcId).not.toBe(0);
+    expect(wm.timers.has("render")).toBe(true);
     flush();
 
-    // The throwing pass must reset the id so the next render can schedule.
-    expect(wm._renderTreeSrcId).toBe(0);
+    // The throwing pass must not stay scheduled, or the next render cannot schedule.
+    expect(wm.timers.has("render")).toBe(false);
 
     wm.renderTree("t2");
     flush();
@@ -84,7 +84,7 @@ describe("Bug #531: render/queue wedge after a throwing callback", () => {
     });
     flush();
 
-    expect(wm._queueSourceId).toBe(0);
+    expect(wm.timers.has("event-queue")).toBe(false);
 
     const good = vi.fn();
     wm.queueEvent({ name: "good", callback: good });
@@ -104,6 +104,6 @@ describe("Bug #531: render/queue wedge after a throwing callback", () => {
     flush();
 
     expect(after).toHaveBeenCalled();
-    expect(wm._queueSourceId).toBe(0);
+    expect(wm.timers.has("event-queue")).toBe(false);
   });
 });

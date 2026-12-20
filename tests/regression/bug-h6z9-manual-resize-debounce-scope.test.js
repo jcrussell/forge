@@ -9,7 +9,7 @@ import {
 import { Rectangle, GrabOp } from "../mocks/gnome/Meta.js";
 
 /**
- * forge-h6z9: the debounced keyboard-resize grab-end (_manualResizeEndId) was a
+ * forge-h6z9: the debounced keyboard-resize grab-end (the manual-resize-end timer) was a
  * single instance-wide timer not scoped to its window/grab.
  *
  * (1) Restart-across-windows: a keyboard resize on window A armed the timer; a
@@ -91,12 +91,12 @@ describe("forge-h6z9: manual resize debounce scoped to its window/grab", () => {
   it("_handleGrabOpBegin cancels a pending manual-resize end so it can't fire into a new grab", () => {
     focus(winA);
     wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-    expect(wm()._manualResizeEndId).toBeTruthy();
+    expect(wm().timers.has("manual-resize-end")).toBe(true);
 
     // A real pointer grab begins on the same window <120ms later.
     wm()._handleGrabOpBegin(ctx.display, winA, GrabOp.MOVING);
 
-    expect(wm()._manualResizeEndId).toBeFalsy();
+    expect(wm().timers.has("manual-resize-end")).toBe(false);
   });
 
   // forge-zr6f: the cross product h6z9 left uncovered. Its flush lived inside
