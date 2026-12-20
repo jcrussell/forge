@@ -44,14 +44,14 @@ describe("Bug forge-obka.5: turning tiling off after scheduling suppresses the q
     const floatsSpy = vi.spyOn(wm, "processFloats");
 
     wm.renderTree("focus");
-    expect(wm._renderTreeSrcId).not.toBe(0);
+    expect(wm.timers.has("render")).toBe(true);
 
     wm.ext.settings.set_boolean("tiling-mode-enabled", false);
     flush();
 
     expect(renderSpy).not.toHaveBeenCalled();
     expect(floatsSpy).not.toHaveBeenCalled();
-    expect(wm._renderTreeSrcId).toBe(0);
+    expect(wm.timers.has("render")).toBe(false);
   });
 
   it("still renders when tiling stays on (control)", () => {

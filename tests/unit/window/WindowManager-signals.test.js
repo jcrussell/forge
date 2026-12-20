@@ -56,7 +56,7 @@ describe("WindowManager - singleton signal teardown", () => {
   it("_removeSignals releases every source when a later step throws", () => {
     const before = counts();
     ctx.windowManager._bindSignals();
-    vi.spyOn(ctx.windowManager, "_clearTimeoutId").mockImplementation(() => {
+    vi.spyOn(ctx.windowManager.timers, "clearAll").mockImplementation(() => {
       throw new Error("teardown failed");
     });
 

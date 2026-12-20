@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { WorkspaceManager } from "../../../lib/extension/workspace.js";
 import { Tree, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { installGnomeGlobals, createMockSettings } from "../../mocks/helpers/index.js";
+import { Timers } from "../../../lib/shared/timers.js";
 
 /**
  * WorkspaceManager unit tests
@@ -60,7 +61,7 @@ describe("WorkspaceManager", () => {
     mockExtWm = {
       determineSplitLayout: vi.fn(() => LAYOUT_TYPES.HSPLIT),
       updateMetaWorkspaceMonitor: vi.fn(),
-      _wsWindowAddSrcId: 0,
+      timers: new Timers(),
       ext: { settings: createMockSettings() },
     };
 

@@ -51,7 +51,7 @@ describe("Bug forge-2hbi: the event queue coalesces idempotent events", () => {
 
   /** Drop whatever tracking queued, so each test starts from an empty queue. */
   function drainQueue() {
-    while (wm._queueSourceId && tick());
+    while (wm.timers.has("event-queue") && tick());
   }
 
   it("runs a burst of focus-update events once", () => {

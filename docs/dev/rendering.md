@@ -5,15 +5,16 @@ How a tree mutation becomes on-screen geometry. Entry point: `renderTree()` in
 
 ## `renderTree(from, force)` — `window.js`
 
-Renders are **debounced** through a single `GLib.idle_add` source so the bursts of
-GNOME signals that follow one user action collapse into one layout pass.
+Renders are **debounced** through one idle, `timers.idle("render")`, so the bursts
+of GNOME signals that follow one user action collapse into one layout pass.
 
 - If render is frozen (mid-drag: only a **move** grab freezes it) or
   `tiling-mode-enabled` is off, it only refreshes decorations/borders and returns.
   A **resize** grab doesn't freeze: once `_handleResizing` has turned the
   resized window's size into percents, a normal render lays its neighbours out
   live, and `move()` skips the grabbed window itself.
-- Otherwise it schedules the idle body **once** (guarded by `_renderTreeSrcId`).
+- Otherwise it schedules the idle body **once** (the `"render"` key of
+  `WindowManager.timers`).
 
 The idle body first re-checks the same condition (`_renderSuppressed()`), so a
 freeze or tiling-off that lands after scheduling skips the render. Otherwise it
@@ -30,8 +31,9 @@ updateDecorationLayout()             // tab/stack decorations
 updateBorderLayout()                 // focus/split borders
 ```
 
-The source ID is reset in a `finally` (`window.js`): if a throw left it set,
-every future `renderTree()` would no-op and new windows would stay floating.
+`Timers` releases the key when the body returns or throws: if a throw left it
+scheduled, every future `renderTree()` would no-op and new windows would stay
+floating.
 
 ## `processFloats()` — `window.js`
 

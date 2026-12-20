@@ -53,12 +53,11 @@ describe("a grab-op-begin with no grab op is not a grab", () => {
 
   it("leaves a keyboard resize to its own debounced end", () => {
     wm.resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-    const pendingEnd = wm._manualResizeEndId;
-    expect(pendingEnd).toBeTruthy();
+    expect(wm.timers.has("manual-resize-end")).toBe(true);
 
     wm._handleGrabOpBegin(ctx.display, null, GrabOp.NONE);
 
-    expect(wm._manualResizeEndId).toBe(pendingEnd);
+    expect(wm.timers.has("manual-resize-end")).toBe(true);
     expect(wm.grabOp).toBe(GrabOp.KEYBOARD_RESIZING_E);
   });
 

@@ -11,6 +11,7 @@ import { installGnomeGlobals } from "./globalSetup.js";
 import { addSignalSupport } from "./signalMixin.js";
 import { WindowManager } from "../../../lib/extension/window.js";
 import { Tree, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
+import { Timers } from "../../../lib/shared/timers.js";
 
 /**
  * Default settings values used across tests
@@ -265,6 +266,7 @@ export function createTreeFixture(options = {}) {
         : LAYOUT_TYPES[defaultLayout] || LAYOUT_TYPES.HSPLIT
     ),
     bindWorkspaceSignals: vi.fn(),
+    timers: new Timers(),
     // Tree's minimum-size math counts the gaps around each window
     calculateGaps: vi.fn(() => 0),
   };
