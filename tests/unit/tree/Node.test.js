@@ -1,9 +1,19 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import St from "gi://St";
+import { installGnomeGlobals } from "../../mocks/helpers/globalSetup.js";
 
 describe("Node", () => {
+  // A container node puts its decoration in global.window_group
+  let globals;
+  beforeEach(() => {
+    globals = installGnomeGlobals();
+  });
+  afterEach(() => {
+    globals.cleanup();
+  });
+
   describe("appendChild", () => {
     let parent, child1, child2;
 

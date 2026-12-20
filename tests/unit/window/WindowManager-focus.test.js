@@ -263,7 +263,7 @@ describe("WindowManager - Pointer & Focus Management", () => {
       global.get_pointer.mockReturnValue([1500, 540]);
 
       // Set overview visible
-      global.Main.overview.visible = true;
+      ctx.overview.visible = true;
 
       const result = wm().canMovePointerInsideNodeWindow(nodeWindow);
 
