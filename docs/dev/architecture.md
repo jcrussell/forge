@@ -96,8 +96,9 @@ and crashes later.
   disconnect tolerates already-finalized windows (Bug #328).
 - Managers own their signals, e.g. `WorkspaceManager._workspaceSignals`, unbound in
   `removeWorkspace`/`destroy`.
-- Idle and timeout source IDs are cleared in a `finally`, so one throw can't wedge
-  them ([rendering.md](rendering.md#rendertreefrom-force--windowjs)).
+- Timeouts and idles go through a `Timers` instance (`lib/shared/timers.js`), which
+  removes them on teardown and releases a key whose callback throws, so one throw
+  can't wedge it ([hazards.md](hazards.md#6-glib-source-id-leaks)).
 
 [hazards.md § 3](hazards.md#3-signal-connectdisconnect-discipline) says which
 idiom each kind of source uses and why; hazards.md also lists the guardrails that

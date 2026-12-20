@@ -16,11 +16,12 @@ const js = require("@eslint/js");
 
 // Repo-local rules (forge-fhen.6): structural guards against recurring GNOME
 // hazard classes (raw Mutter maximize APIs, untracked signal connects, unguarded
-// window derefs). CommonJS require — this config file is CJS (no "type":"module").
+// window derefs, untracked main-loop sources). CommonJS require — this config file is CJS (no "type":"module").
 const localRules = {
   "no-raw-maximize-api": require("./eslint-rules/no-raw-maximize-api"),
   "no-raw-window-activation": require("./eslint-rules/no-raw-window-activation"),
   "no-untracked-connect": require("./eslint-rules/no-untracked-connect"),
+  "no-untracked-timeout": require("./eslint-rules/no-untracked-timeout"),
   "no-unguarded-window-deref": require("./eslint-rules/no-unguarded-window-deref"),
 };
 
@@ -147,6 +148,7 @@ module.exports = [
       // in forge-fhen.12 once the extension tree was clean.
       "local/no-raw-maximize-api": "error",
       "local/no-untracked-connect": "error",
+      "local/no-untracked-timeout": "error",
       "local/no-unguarded-window-deref": "error",
       "local/no-raw-window-activation": "error",
       "no-restricted-syntax": ["error", ...gnome51Removed, ...windowStateOwned],

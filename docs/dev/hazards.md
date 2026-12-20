@@ -129,11 +129,19 @@ Mutter 49) called directly, so it crashes on the other version.
 A `GLib.timeout_add` / `idle_add` whose id is not removed on the owning object's
 teardown keeps firing against a dead object.
 
-- **Guardrail (partial):** each owner stores its source id and removes it on
-  teardown (`config-sync.js`, `focus.js`, `window.js`), but there is no shared
-  helper and no static rule.
-- **Gap:** no `no-untracked-timeout` rule and no central register/clear helper —
-  the next site can silently reintroduce the leak. Future work.
+A related failure: an owner that guards "already scheduled" on a stored id never
+schedules again if a throwing callback skips the reset (#531, forge-7c7o).
+
+- **Guardrail (in-code):** `Timers` (`lib/shared/timers.js`) holds every timeout
+  and idle of its owner by key: `WindowManager.timers` (shared with the tree,
+  focus and workspace managers; a Meta.Window key is that window's stacking pin),
+  `ConfigSync._timers` and the prefs `EntryRow._timers`. A key is released when
+  its callback returns or throws, and the owner's teardown calls `clearAll()`
+  (`_removeSignals`, `destroy`, `vfunc_unroot`). The prefs process uses it too:
+  it needs only GLib.
+- **Guardrail (blocking):** `local/no-untracked-timeout` bans `GLib.timeout_add` /
+  `idle_add` / `Source.remove` / `source_remove` and `setTimeout` / `setInterval`
+  everywhere under `lib/`, prefs included, except `timers.js`.
 
 ### 7. Loose per-window state
 A field Forge keeps on a `Meta.Window` as its own expando (`_forgeSetAbove`,
