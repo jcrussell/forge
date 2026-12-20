@@ -7,6 +7,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../../mocks/helpers/index.js";
 import { windowState } from "../../../lib/extension/utils.js";
+import { PIN } from "../../../lib/extension/pin.js";
 
 /**
  * WindowManager batch float/unfloat operations tests
@@ -313,7 +314,7 @@ describe("WindowManager - Batch Float Operations", () => {
       nodeWindow2.mode = WINDOW_MODES.TILE;
 
       metaWindow1.above = true;
-      windowState(metaWindow1).setAbove = true;
+      windowState(metaWindow1).pin = PIN.FORGE;
 
       const unmakeAbove1 = vi.spyOn(metaWindow1, "unmake_above");
       const unmakeAbove2 = vi.spyOn(metaWindow2, "unmake_above");
@@ -355,8 +356,8 @@ describe("WindowManager - Batch Float Operations", () => {
 
       metaWindow1.above = true;
       metaWindow2.above = true;
-      windowState(metaWindow1).setAbove = true;
-      windowState(metaWindow2).setAbove = true;
+      windowState(metaWindow1).pin = PIN.FORGE;
+      windowState(metaWindow2).pin = PIN.FORGE;
 
       const unmakeAbove1 = vi.spyOn(metaWindow1, "unmake_above");
       const unmakeAbove2 = vi.spyOn(metaWindow2, "unmake_above");
@@ -441,7 +442,7 @@ describe("WindowManager - Batch Float Operations", () => {
 
       nodeWindow1.mode = WINDOW_MODES.FLOAT;
       metaWindow1.above = true;
-      windowState(metaWindow1).setAbove = true;
+      windowState(metaWindow1).pin = PIN.FORGE;
 
       const unmakeAboveSpy = vi.spyOn(metaWindow1, "unmake_above");
       const makeAboveSpy = vi.spyOn(metaWindow1, "make_above");

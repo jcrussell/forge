@@ -10,6 +10,7 @@ import {
 } from "../mocks/helpers/index.js";
 import { MotionDirection } from "../mocks/gnome/Meta.js";
 import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-jnfk: the Bug #416 Wayland stacking block in Tree.focus() referenced
@@ -27,7 +28,7 @@ import { windowState } from "../../lib/extension/utils.js";
  * so focusing faster than 50ms cancelled the previous window's pending
  * unmake_above() — leaving earlier windows stuck always-on-top, which
  * isFloatingExempt then float-ejected so they overlapped. The pin is now keyed
- * per-MetaWindow (_forgeStackTimeoutId) and flagged (_forgeTransientAbove) so
+ * per-MetaWindow (_forgeStackTimeoutId) and marked (pin state TRANSIENT) so
  * isFloatingExempt skips Forge's own transient pin.
  */
 describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
@@ -130,7 +131,7 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     // winB is transiently pinned above, but Forge's own pin must not read as a
     // user "Always on Top" overlay (which isFloatingExempt would float out).
     expect(winB.is_above()).toBe(true);
-    expect(windowState(winB).transientAbove).toBe(true);
+    expect(windowState(winB).pin).toBe(PIN.TRANSIENT);
     expect(ctx.windowManager.isFloatingExempt(winB)).toBe(false);
   });
 
@@ -167,16 +168,16 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     ctx.settings.set_boolean("float-always-on-top-enabled", true);
     nodeB.mode = WINDOW_MODES.FLOAT;
     winB.make_above();
-    windowState(winB).setAbove = true;
+    windowState(winB).pin = PIN.FORGE;
     winA.make_fullscreen();
     ctx.windowManager._reconcileFullscreenFloatDemotion();
-    expect(nodeB._aboveDemotedForFullscreen).toBe(true);
+    expect(windowState(nodeB.nodeValue).pin).toBe(PIN.DEMOTED);
 
     ctx.tree._activateWindowNode(nodeB);
     timeouts.forEach((callback) => callback());
 
     expect(winB.is_above()).toBe(false);
-    expect(nodeB._aboveDemotedForFullscreen).toBe(true);
+    expect(windowState(nodeB.nodeValue).pin).toBe(PIN.DEMOTED);
   });
 
   it("takes the focus pin again on a demoted float that tiles", () => {
@@ -188,13 +189,13 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     ctx.settings.set_boolean("float-always-on-top-enabled", true);
     nodeB.mode = WINDOW_MODES.FLOAT;
     winB.make_above();
-    windowState(winB).setAbove = true;
+    windowState(winB).pin = PIN.FORGE;
     winA.make_fullscreen();
     ctx.windowManager._reconcileFullscreenFloatDemotion();
-    expect(nodeB._aboveDemotedForFullscreen).toBe(true);
+    expect(windowState(nodeB.nodeValue).pin).toBe(PIN.DEMOTED);
 
     nodeB.float = false;
-    expect(nodeB._aboveDemotedForFullscreen).toBe(false);
+    expect(windowState(nodeB.nodeValue).pin).not.toBe(PIN.DEMOTED);
 
     ctx.tree._activateWindowNode(nodeB);
     expect(winB.is_above()).toBe(true);

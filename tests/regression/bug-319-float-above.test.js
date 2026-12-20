@@ -7,6 +7,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * Bug #319: Nautilus toggle float stuck in "always on top"
@@ -15,7 +16,7 @@ import { windowState } from "../../lib/extension/utils.js";
  * float mode and cannot be tiled again. Standard shortcuts don't respond.
  *
  * Root Cause: The toggleFloatingMode function directly sets nodeWindow.mode
- * instead of using the nodeWindow.float setter, which handles _forgeSetAbove
+ * instead of using the nodeWindow.float setter, which handles Forge's pin state
  * tracking for always-on-top state.
  */
 describe("Bug #319: Float always-on-top handling", () => {
@@ -32,8 +33,8 @@ describe("Bug #319: Float always-on-top handling", () => {
     ctx.cleanup();
   });
 
-  describe("_forgeSetAbove tracking", () => {
-    it("should track _forgeSetAbove when floating window with float-always-on-top enabled", () => {
+  describe("Forge pin tracking", () => {
+    it("should record Forge's pin when floating window with float-always-on-top enabled", () => {
       const nautilus = createMockWindow({
         wm_class: "org.gnome.Nautilus",
         id: 1001,
@@ -46,14 +47,14 @@ describe("Bug #319: Float always-on-top handling", () => {
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, nautilus);
       nodeWindow.mode = WINDOW_MODES.TILE;
 
-      // Initially, _forgeSetAbove should be undefined or false
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBeFalsy();
+      // Initially, Forge holds no pin
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
 
       // Float the window using the float setter (which toggleFloatingMode should use)
       nodeWindow.float = true;
 
-      // _forgeSetAbove should be set because float-always-on-top is enabled
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(true);
+      // Forge holds the pin because float-always-on-top is enabled
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.FORGE);
       expect(nautilus.is_above()).toBe(true);
     });
 
@@ -69,10 +70,10 @@ describe("Bug #319: Float always-on-top handling", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, nautilus);
 
-      // Float the window (sets _forgeSetAbove)
+      // Float the window (Forge pins it)
       nodeWindow.float = true;
 
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(true);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.FORGE);
       expect(nautilus.is_above()).toBe(true);
 
       // Unfloat the window
@@ -80,7 +81,7 @@ describe("Bug #319: Float always-on-top handling", () => {
 
       // Bug #319: Window should no longer be above
       expect(nautilus.is_above()).toBe(false);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(false);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("should not clear always-on-top if user set it manually", () => {
@@ -99,10 +100,10 @@ describe("Bug #319: Float always-on-top handling", () => {
       nautilus.make_above();
       expect(nautilus.is_above()).toBe(true);
 
-      // Float the window - _forgeSetAbove should NOT be set because window was already above
+      // Float the window - Forge should NOT take the pin because window was already above
       nodeWindow.float = true;
 
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
       expect(nautilus.is_above()).toBe(true);
 
       // Unfloat the window
@@ -134,7 +135,7 @@ describe("Bug #319: Float always-on-top handling", () => {
       // Window should be floating and above
       expect(nodeWindow.mode).toBe(WINDOW_MODES.FLOAT);
       expect(nautilus.is_above()).toBe(true);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(true);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.FORGE);
     });
 
     it("should properly handle always-on-top when toggling float off", () => {
@@ -155,7 +156,7 @@ describe("Bug #319: Float always-on-top handling", () => {
 
       expect(nodeWindow.mode).toBe(WINDOW_MODES.FLOAT);
       expect(nautilus.is_above()).toBe(true);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(true);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.FORGE);
 
       // Toggle float off
       const unfloatAction = { name: "FloatToggle", mode: WINDOW_MODES.TILE };
@@ -164,7 +165,7 @@ describe("Bug #319: Float always-on-top handling", () => {
       // Bug #319: Window should be tiled and NOT above
       expect(nodeWindow.mode).toBe(WINDOW_MODES.TILE);
       expect(nautilus.is_above()).toBe(false);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(false);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("should not get stuck in always-on-top after multiple toggles", () => {
@@ -196,7 +197,7 @@ describe("Bug #319: Float always-on-top handling", () => {
       ctx.windowManager.toggleFloatingMode(unfloatAction, nautilus);
       // Bug #319: Should NOT be stuck in always-on-top
       expect(nautilus.is_above()).toBe(false);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(false);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
   });
 });

@@ -8,6 +8,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * Dialog/popup z-order: a focused float (dialog included) is raised above the
@@ -51,7 +52,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(dialog.is_above()).toBe(false);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("does not make_above() a MODAL_DIALOG window", () => {
@@ -67,7 +68,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(modal.is_above()).toBe(false);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("does not make_above() a transient window", () => {
@@ -85,7 +86,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(transient.is_above()).toBe(false);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("does not make_above() a normal window", () => {
@@ -101,7 +102,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(normal.is_above()).toBe(false);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
   });
 
@@ -121,7 +122,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(normal.is_above()).toBe(true);
-      expect(windowState(nodeWindow.nodeValue).setAbove).toBe(true);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.FORGE);
     });
   });
 
@@ -174,7 +175,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
 
       // Simulate Forge having pinned the dialog (always-on-top was on).
       dialog.make_above();
-      windowState(dialog).setAbove = true;
+      windowState(dialog).pin = PIN.FORGE;
       nodeWindow.mode = WINDOW_MODES.FLOAT;
       expect(dialog.is_above()).toBe(true);
 
@@ -193,7 +194,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, normal);
 
       normal.make_above();
-      windowState(normal).setAbove = true;
+      windowState(normal).pin = PIN.FORGE;
       nodeWindow.mode = WINDOW_MODES.FLOAT;
       expect(normal.is_above()).toBe(true);
 
