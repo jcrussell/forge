@@ -164,6 +164,30 @@ describe("Tree", () => {
     });
   });
 
+  describe("workspaceNode and monitorNode", () => {
+    beforeEach(() => {
+      ctx = createTreeFixture({
+        globals: { display: { monitorCount: 2 }, workspaceManager: { workspaceCount: 2 } },
+      });
+    });
+
+    it("find the nodes of a workspace and of a monitor on it", () => {
+      const [ws0, ws1] = ctx.workspaces;
+      const ws1Node = ctx.tree.nodeWorkpaces[1];
+
+      expect(ctx.tree.workspaceNode(ws1)).toBe(ws1Node);
+      expect(ctx.tree.monitorNode(ws1, 1)).toBe(getWorkspaceAndMonitor(ctx, 1, 1).monitor);
+      expect(ctx.tree.monitorNode(ws0, 0)).toBe(getWorkspaceAndMonitor(ctx, 0, 0).monitor);
+    });
+
+    it("find nothing for no workspace or a monitor that has no node", () => {
+      expect(ctx.tree.workspaceNode(null)).toBeNull();
+      expect(ctx.tree.monitorNode(null, 0)).toBeNull();
+      expect(ctx.tree.monitorNode(ctx.workspaces[0], 2)).toBeNull();
+      expect(ctx.tree.monitorNode(ctx.workspaces[0], -1)).toBeNull();
+    });
+  });
+
   describe("addWorkspace", () => {
     it("should add new workspace", () => {
       ctx.workspaceManager.get_n_workspaces.mockReturnValue(2);
