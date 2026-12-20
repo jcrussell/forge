@@ -8,8 +8,12 @@ How a tree mutation becomes on-screen geometry. Entry point: `renderTree()` in
 Renders are **debounced** through one idle, `timers.idle("render")`, so the bursts
 of GNOME signals that follow one user action collapse into one layout pass.
 
-- If render is frozen (mid-drag: only a **move** grab freezes it) or
+- If render is frozen (`renderFrozen`: a **tile drag** holds it, the grab's
+  `MOVE_TILE` state, so every way out of the drag lifts it) or
   `tiling-mode-enabled` is off, it only refreshes decorations/borders and returns.
+  A **force** render (`renderTree(from, true)`) renders through a drag's freeze
+  once: the next idle, possibly one already pending, renders, and the freeze
+  holds again after it.
   A **resize** grab doesn't freeze: once `_handleResizing` has turned the
   resized window's size into percents, a normal render lays its neighbours out
   live, and `move()` skips the grabbed window itself.
@@ -47,7 +51,7 @@ stacked/tabbed containers' `ancestorRects`), `laidOut`, the drop `preview` and i
 | State | Entered by | While in it |
 |---|---|---|
 | `IDLE` | `release()` | — |
-| `MOVE_TILE` | a move grab of a tile | the tile is out of the layout (`tree.dragged`), the render is frozen, motion previews the drop |
+| `MOVE_TILE` | a move grab of a tile | the tile is out of the layout (`tree.dragged`), the render is frozen (`Grab.freezesRender`), motion previews the drop |
 | `MOVE_FLOAT` | a move of a float or an untracked window, an op that is neither | motion does nothing |
 | `RESIZE` | a pointer resize | motion lays the neighbours out live |
 | `KEY_RESIZE` | `resize()` | each press resizes from the first press's snapshot; the `manual-resize-end` timer ends it 120 ms after the last |

@@ -126,7 +126,7 @@ const NODE_GRAB_FIELDS = [
 
 /** Whether the render is frozen for a grab (tiling off is not a freeze) */
 function renderFrozen(wm) {
-  return !!wm._freezeRender;
+  return wm.renderFrozen;
 }
 
 /** What the window manager and the nodes still keep of a grab */

@@ -27,3 +27,8 @@ export function nodeGrab(wm, node) {
   if (wm.grab.holds(node)) return wm.grab;
   return { state: null, initRect: null, pairInitRects: null, preview: null, laidOut: false };
 }
+
+/** Hold the render frozen as a tile drag does: the freeze is the MOVE_TILE state. */
+export function holdFreeze(wm) {
+  return setGrab(wm, { state: GRAB_STATES.MOVE_TILE });
+}
