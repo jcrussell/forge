@@ -221,6 +221,33 @@ in the shell: forge-0rb6 connected `monitors-changed` on `global.display`, which
   Mutter emits signals in; and test files that hand-roll their own `connect`
   (some `Gio.Settings` stand-ins) take any name.
 
+### 11. Workspace index used as identity
+Mutter renumbers workspaces when one is removed or reordered, with no per-window
+`workspace-changed`, and `workspaces-reordered` carries no arguments. Anything
+keyed by a workspace index then names the wrong workspace (forge-zky9,
+forge-gw2c, forge-2jxz, forge-2s5b, forge-5k87). When `workspace-removed` is
+emitted the removed workspace is already out of Mutter's list, and its `index()`
+returns -1 with a critical.
+
+- **Mechanism:** a `WORKSPACE` node holds its `Meta.Workspace` and a `MONITOR`
+  node carries `monitorIndex` ([architecture.md](architecture.md#the-tiling-tree));
+  find them with `tree.workspaceNode` / `tree.monitorNode`, and key maps by the
+  `Meta.Workspace`. A removed workspace's node is found by identity against the
+  live list (`WorkspaceManager.removedWorkspaceNodes`), and only `disconnect()` is
+  called on it. Indices remain only in GSettings (`workspace-skip-tile`, moved
+  with its workspaces on a removal or reorder) and in display names.
+- **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
+  a `ws${…}` / `mo${…}ws${…}` template, on `findNode` / `getNodeByValue` with a
+  string key, and on a map `get`/`set`/`has`/`delete` keyed by `.index()` or
+  `get_active_workspace_index()`, in every config block that sets the rule for
+  shell code (`tests/unit/eslint-rules/no-workspace-index-key.test.js`).
+- **Guardrail (tests):** the mock `Workspace.index()` throws for a workspace its
+  manager no longer lists.
+- **Guardrail (runtime):** `verifyIntegrity` reports `workspace-sync` and
+  `monitor-children`.
+- **Gap:** `workspace-skip-tile` marks still name positions, so a workspace GNOME
+  inserts mid-list shifts which workspace a mark covers (forge-6hzt).
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME

@@ -113,6 +113,32 @@ const ruleModeOutsideRules = ["left", "right"].map((side) => ({
     'Match window rules in rules.js (floatDecision), which keeps their precedence: compare a rule\'s mode with "float" or "tile" only there.',
 }));
 
+// no-restricted-syntax selectors for the workspace-index class (forge-l1qb.9).
+// Mutter renumbers workspaces on a removal or reorder without a per-window signal,
+// so a node or map keyed by a workspace index goes stale (forge-zky9, forge-gw2c,
+// forge-2s5b). Workspace nodes hold their Meta.Workspace and monitor nodes carry
+// monitorIndex: find them with Tree.workspaceNode / Tree.monitorNode, and key a
+// map by the Meta.Workspace. Indices belong only to GSettings and display names.
+const workspaceIndexKeys = [
+  {
+    selector: "TemplateLiteral[quasis.0.value.raw=/^(ws|mo)$/]",
+    message:
+      "Don't build ws{n}/mo{m}ws{n} keys: find the node with tree.workspaceNode(workspace) or tree.monitorNode(workspace, monitorIndex).",
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(findNode|getNodeByValue)$/][arguments.0.type=/^(Literal|TemplateLiteral|BinaryExpression)$/]",
+    message:
+      "Nodes are found by object, not by a string key: use tree.workspaceNode / tree.monitorNode for workspace and monitor nodes.",
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(get|set|has|delete)$/][arguments.0.callee.property.name=/^(index|get_active_workspace_index)$/]",
+    message:
+      "Mutter renumbers workspaces without per-window signals, so key by the Meta.Workspace, not its index.",
+  },
+];
+
 module.exports = [
   {
     // Lint for the extension's own ES-module sources under js.configs.recommended plus the
@@ -151,7 +177,12 @@ module.exports = [
       "local/no-untracked-timeout": "error",
       "local/no-unguarded-window-deref": "error",
       "local/no-raw-window-activation": "error",
-      "no-restricted-syntax": ["error", ...gnome51Removed, ...windowStateOwned],
+      "no-restricted-syntax": [
+        "error",
+        ...gnome51Removed,
+        ...windowStateOwned,
+        ...workspaceIndexKeys,
+      ],
     },
   },
   {
@@ -167,6 +198,7 @@ module.exports = [
         ...gnome51Removed,
         ...windowStateOwned,
         ...ruleModeOutsideRules,
+        ...workspaceIndexKeys,
       ],
     },
   },
@@ -174,7 +206,12 @@ module.exports = [
     // The window state record's owner
     files: ["lib/extension/utils.js"],
     rules: {
-      "no-restricted-syntax": ["error", ...gnome51Removed, ...ruleModeOutsideRules],
+      "no-restricted-syntax": [
+        "error",
+        ...gnome51Removed,
+        ...ruleModeOutsideRules,
+        ...workspaceIndexKeys,
+      ],
     },
   },
   {
