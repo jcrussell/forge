@@ -46,6 +46,17 @@ export class Rectangle {
   }
 }
 
+// A window's actor. Mutter destroys it when the window closes (the model
+// Mutter emits its `destroy`); Forge only listens to it.
+export class WindowActor extends withSignals(class {}, {
+  destroySignal: true,
+  kind: "Meta.WindowActor",
+}) {
+  remove_all_transitions() {
+    // Mock method for removing window transitions
+  }
+}
+
 export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   constructor(params = {}) {
     super();
@@ -325,21 +336,7 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   }
 
   get_compositor_private() {
-    // Return a mock actor object
-    if (!this._actor) {
-      this._actor = {
-        remove_all_transitions: () => {
-          // Mock method for removing window transitions
-        },
-        connect: (signal, callback) => {
-          // Mock signal connection
-          return Math.random();
-        },
-        disconnect: (id) => {
-          // Mock signal disconnection
-        },
-      };
-    }
+    this._actor ??= new WindowActor();
     return this._actor;
   }
 
@@ -508,6 +505,7 @@ export default {
   WindowClientType,
   Rectangle,
   Window,
+  WindowActor,
   Workspace,
   WindowType,
   DisplayDirection,
