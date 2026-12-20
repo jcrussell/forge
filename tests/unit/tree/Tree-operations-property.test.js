@@ -1,0 +1,216 @@
+import { describe, it, expect, vi } from "vitest";
+import { NODE_TYPES } from "../../../lib/extension/tree.js";
+import { WINDOW_MODES } from "../../../lib/extension/window.js";
+import {
+  createMockWindow,
+  createWindowManagerFixture,
+  setPointer,
+} from "../../mocks/helpers/index.js";
+import { MotionDirection } from "../../mocks/gnome/Meta.js";
+
+/**
+ * Seeded sequences of the operations that change the tree, each checked
+ * against verifyIntegrity after every step (forge-l1qb.6).
+ *
+ * Each seed builds one or two monitors with a few windows and runs 40 steps
+ * drawn from: add a window (on a monitor, in a container or after a window),
+ * close one, move it in each direction, swap it, the Split, LayoutToggle,
+ * stacked and tabbed commands, float or minimize it, drop it on another tile
+ * at a random zone, and toggle monocle. The window manager's own methods run;
+ * render is stubbed, so cleanTree never tidies up after a step: each step must
+ * leave the tree valid by itself (no empty container, no container chain,
+ * every monitor in place), and no step but a close takes a window node out of
+ * the tree.
+ *
+ * A violation that has a bead is tolerated by that bead's entry in KNOWN: the
+ * session ends there. Each entry must still be hit, so the fix that closes the
+ * bead removes its entry.
+ */
+const SEED_COUNT = 500;
+const STEPS = 40;
+const MAX_WINDOWS = 8;
+
+/** @type {{bead: string, step: string, rule: string}[]} */
+const KNOWN = [
+  // A close, move or drop leaves a container holding only a container, which
+  // render's cleanTree flattens afterwards
+  ...["close", "drop", "moveLeft", "moveRight", "moveUp", "moveDown"].map((step) => ({
+    bead: "forge-l1qb.6",
+    step,
+    rule: "con-chain",
+  })),
+];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const DIRECTIONS = {
+  moveLeft: MotionDirection.LEFT,
+  moveRight: MotionDirection.RIGHT,
+  moveUp: MotionDirection.UP,
+  moveDown: MotionDirection.DOWN,
+};
+const SIZE = { width: 1920, height: 1080 };
+
+function runSession(seed, hits) {
+  const rng = mulberry32(seed);
+  const monitorCount = rng() < 0.4 ? 2 : 1;
+  const ctx = createWindowManagerFixture({
+    globals: { display: { monitorCount } },
+    settings: {
+      "dnd-center-layout": pick(rng, ["swap", "stacked", "tabbed"]),
+      "auto-exit-tabbed": rng() < 0.7,
+      "auto-reorient-on-close": rng() < 0.3,
+    },
+  });
+  const { tree, windowManager: wm, display } = ctx;
+  const workspace = ctx.workspaces[0];
+  vi.spyOn(wm, "renderTree").mockImplementation(() => {});
+  const failures = [];
+  let created = 0;
+
+  const monitors = () => tree.workspaceNode(workspace).childNodes;
+  const windows = () => tree.getNodeByType(NODE_TYPES.WINDOW);
+  const tiles = () => windows().filter((w) => w.isTile() && !w.nodeValue.minimized);
+  const focus = (node) => display.get_focus_window.mockReturnValue(node.nodeValue);
+  const command = (name, extra = {}) => wm.command({ name, ...extra });
+  // The monitor the tree has a window on, which is the one it reports
+  const monitorOf = (metaWindow) =>
+    monitors().indexOf(tree.findAncestorMonitor(tree.findNode(metaWindow)));
+
+  function addWindow(parent) {
+    const metaWindow = createMockWindow({ id: `s${seed}-w${++created}`, workspace });
+    metaWindow.get_monitor = () => monitorOf(metaWindow);
+    workspace._windows.push(metaWindow);
+    const node = tree.createNode(parent.nodeValue, NODE_TYPES.WINDOW, metaWindow);
+    const index = Math.max(0, monitorOf(metaWindow));
+    metaWindow.move_resize_frame(false, index * SIZE.width, 0, SIZE.width, SIZE.height);
+    // Where a render would have laid it out
+    node.rect = { x: index * SIZE.width, y: 0, ...SIZE };
+    return node;
+  }
+
+  /** Drag `node` onto another tile and drop it at a random zone. */
+  function drop(node) {
+    const targets = tiles().filter((t) => t !== node);
+    if (!node.isTile() || node.nodeValue.minimized || targets.length === 0) return;
+    const target = pick(rng, targets);
+    const rect = target.nodeValue.get_frame_rect();
+    const [fx, fy] = pick(rng, [
+      [0.5, 0.5],
+      [0.05, 0.5],
+      [0.95, 0.5],
+      [0.5, 0.05],
+      [0.5, 0.95],
+    ]);
+    node.mode = WINDOW_MODES.GRAB_TILE;
+    wm.nodeWinAtPointer = target;
+    setPointer(rect.x + rect.width * fx, rect.y + rect.height * fy);
+    wm.moveWindowToPointer(node, false);
+    // As the grab's end does
+    node.mode = WINDOW_MODES.TILE;
+    wm.nodeWinAtPointer = null;
+  }
+
+  const steps = {
+    add: () => {
+      if (windows().length >= MAX_WINDOWS) return;
+      const containers = [...monitors(), ...tree.getNodeByType(NODE_TYPES.CON)];
+      addWindow(pick(rng, [...containers, ...windows()]));
+    },
+    close: (node) => tree.removeNode(node),
+    ...Object.fromEntries(
+      Object.entries(DIRECTIONS).map(([name, direction]) => [
+        name,
+        (node) => tree.move(node, direction),
+      ])
+    ),
+    swap: (node) => tree.swap(node, pick(rng, Object.values(DIRECTIONS))),
+    split: (node) => {
+      focus(node);
+      command("Split", { orientation: pick(rng, ["horizontal", "vertical"]) });
+    },
+    layoutToggle: (node) => {
+      focus(node);
+      command("LayoutToggle");
+    },
+    stacked: (node) => {
+      focus(node);
+      command("LayoutStackedToggle");
+    },
+    tabbed: (node) => {
+      focus(node);
+      command("LayoutTabbedToggle");
+    },
+    // As the window manager's mode change does: a float gives up its share,
+    // a window that tiles again takes one
+    float: (node) => {
+      const tiled = node.isTile();
+      node.mode = tiled ? WINDOW_MODES.FLOAT : WINDOW_MODES.TILE;
+      if (tiled) tree.dropShare(node);
+      else tree.takeShare(node);
+    },
+    minimize: (node) => {
+      const metaWindow = node.nodeValue;
+      metaWindow.minimized = !metaWindow.minimized;
+      wm._onMinimizeChange(metaWindow.minimized ? "minimize" : "unminimize", { metaWindow });
+    },
+    drop,
+    monocle: (node) => {
+      focus(node);
+      wm.toggleWorkspaceMonocle();
+    },
+  };
+  const names = Object.keys(steps);
+
+  try {
+    for (let i = 0; i < 3; i++) addWindow(pick(rng, monitors()));
+    for (let step = 0; step < STEPS && failures.length === 0; step++) {
+      const name = pick(rng, names);
+      const node = windows().length > 0 ? pick(rng, windows()) : null;
+      if (!node && name !== "add") continue;
+      const kept = windows().filter((w) => !(name === "close" && w === node));
+      steps[name](node);
+
+      // No step but a close takes a window out of the tree
+      const lost = kept.filter((w) => !tree.contains(w) || tree.findNode(w.nodeValue) !== w);
+      const rules = [
+        ...new Set(tree.verifyIntegrity().map((v) => v.rule)),
+        ...(lost.length > 0 ? ["lost-window"] : []),
+      ];
+      if (rules.length === 0) continue;
+      const known = rules.map((rule) => KNOWN.find((k) => k.step === name && k.rule === rule));
+      if (known.every(Boolean)) {
+        known.forEach((k) => hits.add(k));
+        break;
+      }
+      failures.push(`seed ${seed} step ${step} ${name}: ${rules}`);
+    }
+  } finally {
+    wm.timers.clearAll();
+    ctx.cleanup();
+  }
+  return failures;
+}
+
+describe("seeded operation sequences keep the tree valid without cleanTree", () => {
+  it(`holds for ${SEED_COUNT} sessions`, () => {
+    const failures = [];
+    const hits = new Set();
+    for (let seed = 1; seed <= SEED_COUNT && failures.length < 10; seed++) {
+      failures.push(...runSession(seed, hits));
+    }
+    expect(failures).toEqual([]);
+    // A fixed bead's entry goes
+    expect(KNOWN.filter((k) => !hits.has(k))).toEqual([]);
+  });
+});
