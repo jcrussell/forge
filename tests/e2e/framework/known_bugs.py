@@ -30,7 +30,6 @@ KNOWN_BUGS = {
     "test_move_right_crosses_past_a_minimized_window": ("forge-m74h", EVERYWHERE),
     "test_resize_of_a_fullscreen_window": ("forge-fote", EVERYWHERE),
     "test_resize_of_a_tile_with_an_open_dialog": ("forge-dqo3", EVERYWHERE),
-    "test_split_hint_follows_the_radius": ("forge-y9n1", EVERYWHERE),
     "test_swap_of_a_fullscreen_window[Left-a]": ("forge-1w5j", WAYLAND_BEFORE_49),
     "test_title_bars_that_do_not_fit_shrink": ("forge-ahk2", EVERYWHERE),
     "test_window_that_opens_during_a_resize_keeps_its_share": ("forge-ygfi", EVERYWHERE),
