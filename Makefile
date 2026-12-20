@@ -28,7 +28,7 @@ HAS_MSGFMT := $(shell command -v msgfmt &>/dev/null && echo yes || echo no)
 	dev prod build metadata compilemsgs update-pot update-po dist purge restart test test-x test-open \
 	format lint check unit-test unit-test-watch unit-test-coverage \
 	docker-test-build unit-test-docker unit-test-docker-watch unit-test-docker-coverage \
-	e2e-test e2e-test-fast e2e-fuzz e2e-test-all e2e-test-multimonitor e2e-test-record e2e-coverage e2e-debug e2e-clean e2e-build e2e-versions \
+	e2e-test e2e-test-fast e2e-fuzz e2e-test-all e2e-test-multimonitor e2e-test-record e2e-coverage e2e-debug e2e-clean e2e-build e2e-contract e2e-versions \
 	horizontal-line journal help
 
 all: build
@@ -367,7 +367,13 @@ FUZZ_ENV = \
 # COVERAGE=1 counts what the tests run of Forge. See `make e2e-coverage`.
 COVERAGE_ENV = $(if $(COVERAGE),-e FORGE_E2E_COVERAGE=1,)
 
-e2e-build: build
+# What the unit-test mocks define, for tests/e2e/tests/test_mock_contract.py. The mocks
+# load only under vitest, so the unit test of the contract writes the file.
+e2e-contract:
+	FORGE_CONTRACT_OUT=$(CURDIR)/tests/e2e/framework/mock-contract.json \
+		npx vitest run tests/unit/mocks/shellContract.test.js
+
+e2e-build: build e2e-contract
 	$(if $(COVERAGE),npm install --no-save istanbul-lib-instrument@6.0.3 && node tests/e2e/framework/instrument.mjs temp)
 	docker build -f docker/Dockerfile.e2e -t $(E2E_IMAGE) \
 		--build-arg FEDORA_VERSION=$(FEDORA_VERSION) \

@@ -25,6 +25,16 @@ lists for its kind, plus those its class is registered with
 for any other name, as GJS does. Add a signal to the list when the code starts
 using it.
 
+The e2e test `tests/e2e/tests/test_mock_contract.py` looks up every member and
+signal the mocks define on the real object, on each GNOME version. It reads them
+from `tests/e2e/framework/mock-contract.json`, which `make e2e-contract` writes
+from the mocks (`make e2e-build` runs it; the file is not committed). After
+adding a member to a mock or a signal to the list, run the contract test
+(`make e2e-test`, or `make e2e-test-all` for every version).
+
+A member that only some GNOME versions have, or a helper the shell does not have
+at all, is listed in `tests/mocks/helpers/shellContract.js`.
+
 ## Version-gated behavior
 
 The suite runs as GNOME 47 (`PACKAGE_VERSION` in `tests/setup.js`), so `Compat`
