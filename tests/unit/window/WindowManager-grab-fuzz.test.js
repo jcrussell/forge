@@ -329,14 +329,9 @@ function runSession(seed) {
   return failures;
 }
 
-// Sessions that fail until a reload during a tile drag lets go of the drag
-// (forge-pqmm), by index in SEEDS: the render stays frozen.
-const KNOWN_FAILING = new Set([5, 10, 18, 20].map((i) => SEEDS[i]));
-
 describe("WindowManager - grab-sequence fuzzer", () => {
   for (const seed of SEEDS) {
-    const run = KNOWN_FAILING.has(seed) ? it.fails : it;
-    run(`holds grab invariants for seed ${seed}`, () => {
+    it(`holds grab invariants for seed ${seed}`, () => {
       expect(runSession(seed)).toEqual([]);
     });
   }

@@ -195,12 +195,9 @@ describe("Grab", () => {
       }
     });
 
-    // Until a reload lets go of a tile drag (forge-pqmm)
-    const KNOWN_FAILING = new Set(["MOVE_TILE reload"]);
     for (const [state, row] of Object.entries(TABLE)) {
       for (const [event, next] of Object.entries(row)) {
-        const run = KNOWN_FAILING.has(`${state} ${event}`) ? it.fails : it;
-        run(`${state} --${event}--> ${next}`, () => {
+        it(`${state} --${event}--> ${next}`, () => {
           pending = new Map();
           let nextId = 1;
           vi.spyOn(GLib, "timeout_add").mockImplementation((_p, _ms, run) => {

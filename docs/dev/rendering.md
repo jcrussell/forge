@@ -58,8 +58,13 @@ stacked/tabbed containers' `ancestorRects`), `laidOut`, the drop `preview` and i
 
 Each event is a `Grab` method that does its own work: `begin`, `motion`, `end`,
 `keyResize`, `keyTimeout`, `maximized`, `gone` (the grabbed window closed or
-was released) and `disable`. A begin while another grab is held lets go of it
-first; a begin of the window a keyboard resize holds keeps its snapshot.
+was released), `tilingOff`, `reload` and `disable`. A begin while another grab
+is held lets go of it first; a begin of the window a keyboard resize holds keeps
+its snapshot. Tiling turned off and a tree reload (whose new tree has no dragged
+node, forge-pqmm) take a tile drag out of the layout: it goes on as a plain move
+(`MOVE_FLOAT`) until Mutter's end, which drops nothing; a reload gives any other
+grab its window's new node. `tests/unit/grab/grab.test.js` has the state each
+event leads to from each state, as a table.
 `release()` is the one way out: it destroys the preview, cancels the timer,
 puts a dragged tile back in the layout and resets every field. `move()` skips
 the window the grab holds, except a keyboard resize the render lays out with its
