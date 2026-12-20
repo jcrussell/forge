@@ -286,9 +286,11 @@ original node outside the tree.
   known failure is tolerated only by its bead's entry, which must still be hit.
 - **Guardrail (runtime):** `verifyIntegrity` reports `empty-con`, `con-chain` and
   `monitor-children`.
-- **Gap:** re-homing a window onto another workspace's node (`Tree.rehome`) moves
-  whole subtrees and settles the shares itself, so it does not detach, and can
-  leave a container chain that render's `cleanTree` flattens.
+- **Gap:** render still runs `cleanTree`, whose flatten catches the container
+  chains made outside `detach`: the stacked and tabbed toggles and a center drop
+  turn the split in a group of one into a group (forge-90vk, pinned in the property
+  test), and re-homing a window onto another workspace's node (`Tree.rehome`) moves
+  whole subtrees and settles the shares itself, without a detach.
   `WorkspaceManager.sortWorkspaceNodes` reorders the root's children through an
   alias the lint does not see.
 
