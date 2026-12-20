@@ -3,6 +3,7 @@ import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/i
 import { WINDOW_MODES } from "../../lib/extension/window.js";
 import { WindowType } from "../mocks/gnome/Meta.js";
 import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-s5qh: with tiling off and float-always-on-top on, Forge pins only the
@@ -51,7 +52,7 @@ describe("forge-s5qh: with tiling off, the pins follow skip lists, moves and rul
     setSetting("workspace-skip-tile", "");
 
     expect(win.is_above()).toBe(false);
-    expect(windowState(win).setAbove).toBe(false);
+    expect(windowState(win).pin).toBe(PIN.NONE);
   });
 
   it("pins the windows of a workspace that stops tiling", () => {
@@ -62,7 +63,7 @@ describe("forge-s5qh: with tiling off, the pins follow skip lists, moves and rul
     setSetting("workspace-skip-tile", "0");
 
     expect(win.is_above()).toBe(true);
-    expect(windowState(win).setAbove).toBe(true);
+    expect(windowState(win).pin).toBe(PIN.FORGE);
   });
 
   it("pins the windows of a monitor that stops tiling", () => {
@@ -120,7 +121,7 @@ describe("forge-s5qh: with tiling off, the pins follow skip lists, moves and rul
     wm.updateMetaWorkspaceMonitor("workspace-changed", 0, win);
 
     expect(win.is_above()).toBe(false);
-    expect(windowState(win).setAbove).toBe(true);
+    expect(windowState(win).pin).toBe(PIN.DEMOTED);
   });
 });
 
@@ -143,6 +144,6 @@ describe("forge-19f3: unfloatAllWindows lifts Forge's float pin", () => {
 
     expect(wm.tree.findNode(win).mode).toBe(WINDOW_MODES.TILE);
     expect(win.is_above()).toBe(false);
-    expect(windowState(win).setAbove).toBe(false);
+    expect(windowState(win).pin).toBe(PIN.NONE);
   });
 });

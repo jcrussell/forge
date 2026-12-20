@@ -148,12 +148,26 @@ carries a stale value into the next track.
   `_forge*` member outside `utils.js` (test:
   `tests/unit/eslint-rules/window-state-owner.test.js`), so a new field lands in
   the record.
-- **Kept on purpose:** the reset keeps the pin markers, which `disable()` lifts
+- **Kept on purpose:** the reset keeps the pin state, which `disable()` lifts
   after it releases the windows, and the focus time, which orders focus across a
   re-enable.
 - **Gap:** `_forgeStackTimeoutId` (the Wayland focus pin's timer) is exempt until
   it becomes a Timers key (forge-l1qb.3); `windowSignals` and the first-frame
   flags (`forgeAwaitingFirstFrame`, `forgeNewDialog`) are still loose.
+
+### 8. Always-on-top pin flags out of step
+Forge's always-on-top pin was three flags set and cleared on separate paths
+(`_forgeSetAbove`, `_forgeTransientAbove`, a node's `_aboveDemotedForFullscreen`),
+and each fix taught one more path about one more flag: a demoted float that kept
+its focus pin (forge-dq9b), a setting-off or disable that lifted too much or too
+little (forge-q729, forge-74yh), a fullscreen float that held the pin
+(forge-bidd).
+
+- **Guardrail (blocking):** the pin is one value, `windowState(w).pin`, moved only
+  by a `PIN_TABLE` event through `Utils.setPin`, which also makes Mutter match it
+  ([rendering.md](rendering.md#floating-subsystem)). `tests/unit/pin/pin.test.js`
+  asserts every (state, event) cell, and the class 7 lint keeps the old flags
+  from coming back as expandos.
 
 ## Cross-cutting guardrails
 

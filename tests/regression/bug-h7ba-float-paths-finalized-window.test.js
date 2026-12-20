@@ -8,6 +8,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * Bug forge-h7ba: two float paths dereferenced a possibly-finalized Meta.Window
@@ -47,7 +48,7 @@ describe("Bug forge-h7ba: float paths skip finalized windows", () => {
 
     const live = addFloat({ id: 8002 });
     live.make_above(); // is_above() === true
-    windowState(live).setAbove = true;
+    windowState(live).pin = PIN.FORGE;
 
     let liveUnmade = false;
     const realUnmake = live.unmake_above.bind(live);

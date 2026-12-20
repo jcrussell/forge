@@ -22,9 +22,11 @@ import {
   isDesktopWindow,
   windowState,
   resetWindowState,
+  setPin,
 } from "../../../lib/extension/utils.js";
 import { ORIENTATION_TYPES, POSITION } from "../../../lib/extension/tree.js";
 import { GRAB_TYPES } from "../../../lib/extension/window.js";
+import { PIN } from "../../../lib/extension/pin.js";
 import { GrabOp, MotionDirection, WindowType } from "../../mocks/gnome/Meta.js";
 import { createMockWindow } from "../../mocks/helpers/index.js";
 
@@ -641,33 +643,56 @@ describe("Utility Functions", () => {
     it("gives a window one record for its life", () => {
       const win = createMockWindow();
       const state = windowState(win);
-      expect(state).toEqual({
-        setAbove: false,
-        transientAbove: false,
-        requestedRect: null,
-        focusTime: null,
-      });
+      expect(state).toEqual({ pin: PIN.NONE, requestedRect: null, focusTime: null });
       expect(windowState(win)).toBe(state);
       expect(windowState(createMockWindow())).not.toBe(state);
     });
 
-    it("forgets the requested rect in place and keeps the pins and focus time", () => {
+    it("forgets the requested rect in place and keeps the pin and focus time", () => {
       const win = createMockWindow();
       const state = windowState(win);
       Object.assign(state, {
-        setAbove: true,
-        transientAbove: true,
+        pin: PIN.FORGE,
         requestedRect: { x: 1, y: 2, width: 3, height: 4 },
         focusTime: 42,
       });
       resetWindowState(win);
       expect(windowState(win)).toBe(state);
-      expect(state).toEqual({
-        setAbove: true,
-        transientAbove: true,
-        requestedRect: null,
-        focusTime: 42,
-      });
+      expect(state).toEqual({ pin: PIN.FORGE, requestedRect: null, focusTime: 42 });
+    });
+  });
+
+  describe("setPin", () => {
+    it("pins the window while Forge holds the pin and unpins it after", () => {
+      const win = createMockWindow();
+      setPin(win, "float");
+      expect(windowState(win).pin).toBe(PIN.FORGE);
+      expect(win.is_above()).toBe(true);
+      setPin(win, "fullscreen-up");
+      expect(win.is_above()).toBe(false);
+      setPin(win, "fullscreen-gone");
+      expect(win.is_above()).toBe(true);
+      setPin(win, "tile");
+      expect(windowState(win).pin).toBe(PIN.NONE);
+      expect(win.is_above()).toBe(false);
+    });
+
+    it("pins again a state the event lists as itself", () => {
+      const win = createMockWindow();
+      setPin(win, "float");
+      win.unmake_above();
+      setPin(win, "float");
+      expect(win.is_above()).toBe(true);
+    });
+
+    it("leaves the window alone for an event its state is not listed under", () => {
+      const win = createMockWindow();
+      win.make_above(); // the user's pin
+      for (const event of ["tile", "setting-off", "disable", "focus-pin-timeout"]) {
+        setPin(win, event);
+        expect(win.is_above()).toBe(true);
+      }
+      expect(windowState(win).pin).toBe(PIN.NONE);
     });
   });
 });

@@ -7,10 +7,11 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-5k24: with float-always-on-top-enabled, the float setter pins the
- * window (make_above + _forgeSetAbove). _floatsByRole read any is_above() as a
+ * window (make_above, pin state FORGE). _floatsByRole read any is_above() as a
  * user "Always on Top" pin, so Forge's own pin kept the window floating (and
  * pinned) after the reason it was floated went away. The marker is kept on the
  * Meta.Window so it survives the node being rebuilt by a tree reload.
@@ -126,7 +127,7 @@ describe("forge-5k24: Forge's float pin is not a user Always-on-Top pin", () => 
     win.make_above();
     ctx.windowManager.processFloats();
     expect(node.isFloat()).toBe(true);
-    expect(windowState(win).setAbove).toBeFalsy();
+    expect(windowState(win).pin).toBe(PIN.NONE);
     ctx.windowManager.processFloats();
     expect(node.isFloat()).toBe(true);
   });
