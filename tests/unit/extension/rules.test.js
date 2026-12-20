@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { floatDecision } from "../../../lib/extension/rules.js";
+import { floatDecision, isClassTileRule } from "../../../lib/extension/rules.js";
 
 // rules.js decides whether a window floats from plain facts (the window manager
 // gathers them in _windowFacts), so the precedence of docs/user/rules.md and
@@ -157,5 +157,17 @@ describe("rules.js floatDecision: what a rule matches", () => {
     ],
   ])("%s", (_what, rule, facts, expected) => {
     expect(matches(rule, facts)).toBe(expected);
+  });
+});
+
+describe("rules.js isClassTileRule", () => {
+  it.each([
+    [classTile, true],
+    [classFloat, false],
+    [{ mode: "tile", wmClass: "Google-chrome,Firefox" }, false],
+    [{ ...classTile, wmTitle: "Standup" }, false],
+    [idTile, false],
+  ])("%o is the class tile rule for Google-chrome: %s", (rule, expected) => {
+    expect(isClassTileRule(rule, "Google-chrome")).toBe(expected);
   });
 });
