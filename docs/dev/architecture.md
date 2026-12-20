@@ -57,6 +57,7 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 | Module | Responsibility |
 | --- | --- |
 | `window.js` `WindowManager` | Event hub: binds GNOME signals, tracks windows, owns `renderTree`/`move`, focus, grab/drag. |
+| `rules.js` | Whether a window floats: `floatDecision(facts, rules)` returns the float or tile, the step that settled it and the rules that matched, from the facts `WindowManager._windowFacts` reads of the window. No imports; `processFloats` applies it on every render. |
 | `command.js` `CommandHandler` | Turns a user action into tree mutations. |
 | `focus.js` `FocusManager` | Focus tracking and the active-window signal lifecycle. |
 | `decoration.js` `DecorationManager` | Stacked/tabbed decorations and their actors. |
