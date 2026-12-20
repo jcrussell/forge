@@ -6,7 +6,6 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
-import { Workspace } from "../mocks/gnome/Meta.js";
 
 /**
  * Bug forge-6pe: Overview drag-to-insert-workspace scrambles tiling on shifted
@@ -61,11 +60,17 @@ describe("Bug forge-6pe: cross-workspace migration preserves nested layout", () 
    * given window to its new workspace (the synchronous batch is already settled by
    * the time Forge's coalesced reconcile runs), then run the reconcile.
    */
-  function simulateInsertShift(wins, newWsObj) {
-    ctx.workspaces.push(newWsObj);
-    tree.addWorkspace(newWsObj.index());
+  function simulateInsertShift(wins) {
+    const newWsObj = appendWorkspace();
     wins.forEach((w) => (w._workspace = newWsObj));
     wm._reconcileWindowHomes();
+  }
+
+  /** Mutter appends a workspace and Forge adds its node */
+  function appendWorkspace() {
+    const ws = ctx.workspaceManager.append_new_workspace(false, 0);
+    tree.addWorkspace(ws);
+    return ws;
   }
 
   it("preserves a nested sub-split when the whole workspace shifts (insert before last)", () => {
@@ -79,9 +84,9 @@ describe("Bug forge-6pe: cross-workspace migration preserves nested layout", () 
 
     expect(nodeD.parentNode).toBe(con);
 
-    simulateInsertShift([winD, winE], new Workspace({ index: 3 }));
+    simulateInsertShift([winD, winE]);
 
-    const mo0ws3 = tree.findNode("mo0ws3");
+    const mo0ws3 = tree.monitorNode(ctx.workspaces[3], 0);
     expect(mo0ws3).not.toBeNull();
     // The sub-split is preserved: D and E remain siblings under a VSPLIT CON that
     // now lives under the destination monitor node, with proportions intact.
@@ -99,9 +104,9 @@ describe("Bug forge-6pe: cross-workspace migration preserves nested layout", () 
     const { win: winA, node: nodeA } = addWindow("A", mon0ws2.nodeValue, ctx.workspaces[2], 0.6);
     const { win: winB, node: nodeB } = addWindow("B", mon0ws2.nodeValue, ctx.workspaces[2], 0.4);
 
-    simulateInsertShift([winA, winB], new Workspace({ index: 3 }));
+    simulateInsertShift([winA, winB]);
 
-    const mo0ws3 = tree.findNode("mo0ws3");
+    const mo0ws3 = tree.monitorNode(ctx.workspaces[3], 0);
     expect(mo0ws3.childNodes).toContain(nodeA);
     expect(mo0ws3.childNodes).toContain(nodeB);
     expect(nodeA.percent).toBe(0.6);
@@ -115,9 +120,9 @@ describe("Bug forge-6pe: cross-workspace migration preserves nested layout", () 
     const { win: winA } = addWindow("A", mon0ws2.nodeValue, ctx.workspaces[2]);
     const { win: winB } = addWindow("B", mon0ws2.nodeValue, ctx.workspaces[2]);
 
-    simulateInsertShift([winA, winB], new Workspace({ index: 3 }));
+    simulateInsertShift([winA, winB]);
 
-    const mo0ws3 = tree.findNode("mo0ws3");
+    const mo0ws3 = tree.monitorNode(ctx.workspaces[3], 0);
     expect(mo0ws3.layout).toBe(LAYOUT_TYPES.TABBED);
     expect(mo0ws3.splitLayout).toBe(LAYOUT_TYPES.VSPLIT);
   });
@@ -130,13 +135,11 @@ describe("Bug forge-6pe: cross-workspace migration preserves nested layout", () 
     const { node: nodeE } = addWindow("E", con.nodeValue, ctx.workspaces[2]);
 
     // Only winD moves to the new workspace; winE stays on ws2.
-    const wsNew = new Workspace({ index: 3 });
-    ctx.workspaces.push(wsNew);
-    tree.addWorkspace(3);
+    const wsNew = appendWorkspace();
     winD._workspace = wsNew;
     wm._reconcileWindowHomes();
 
-    const mo0ws3 = tree.findNode("mo0ws3");
+    const mo0ws3 = tree.monitorNode(ctx.workspaces[3], 0);
     expect(mo0ws3.childNodes).toContain(nodeD); // flattened onto destination monitor
     expect(nodeE.parentNode).toBe(con); // winE stays nested on the source
   });
@@ -151,17 +154,15 @@ describe("Bug forge-6pe: cross-workspace migration preserves nested layout", () 
     const { win: winC, node: nodeC } = addWindow("C", mon0ws2.nodeValue, ctx.workspaces[2], 0.4);
     const { win: winD, node: nodeD } = addWindow("D", mon0ws2.nodeValue, ctx.workspaces[2], 0.6);
 
-    const ws3 = new Workspace({ index: 3 });
-    ctx.workspaces.push(ws3);
-    tree.addWorkspace(3);
+    const ws3 = appendWorkspace();
     winA._workspace = ctx.workspaces[2];
     winB._workspace = ctx.workspaces[2];
     winC._workspace = ws3;
     winD._workspace = ws3;
     wm._reconcileWindowHomes();
 
-    expect(tree.findNode("mo0ws2").childNodes).toEqual([nodeA, nodeB]);
-    expect(tree.findNode("mo0ws3").childNodes).toEqual([nodeC, nodeD]);
+    expect(tree.monitorNode(ctx.workspaces[2], 0).childNodes).toEqual([nodeA, nodeB]);
+    expect(tree.monitorNode(ctx.workspaces[3], 0).childNodes).toEqual([nodeC, nodeD]);
     expect(nodeA.percent).toBeCloseTo(0.7, 5);
     expect(nodeB.percent).toBeCloseTo(0.3, 5);
     expect(nodeC.percent).toBeCloseTo(0.4, 5);
@@ -178,17 +179,15 @@ describe("Bug forge-6pe: cross-workspace migration preserves nested layout", () 
     const { win: winC } = addWindow("C", mon0ws2.nodeValue, ctx.workspaces[2]);
     const { win: winD } = addWindow("D", mon0ws2.nodeValue, ctx.workspaces[2]);
 
-    const ws3 = new Workspace({ index: 3 });
-    ctx.workspaces.push(ws3);
-    tree.addWorkspace(3);
+    const ws3 = appendWorkspace();
     winA._workspace = ctx.workspaces[2];
     winB._workspace = ctx.workspaces[2];
     winC._workspace = ws3;
     winD._workspace = ws3;
     wm._reconcileWindowHomes();
 
-    expect(tree.findNode("mo0ws2").layout).toBe(LAYOUT_TYPES.TABBED);
-    expect(tree.findNode("mo0ws3").layout).toBe(LAYOUT_TYPES.VSPLIT);
+    expect(tree.monitorNode(ctx.workspaces[2], 0).layout).toBe(LAYOUT_TYPES.TABBED);
+    expect(tree.monitorNode(ctx.workspaces[3], 0).layout).toBe(LAYOUT_TYPES.VSPLIT);
   });
 });
 
@@ -218,7 +217,7 @@ describe("forge-h7pc: a lone window moved to another monitor keeps that monitor'
     win._monitor = 1;
     wm._reconcileWindowHomes();
 
-    expect(tree.findNode("mo1ws0").contains(tree.findNode(win))).toBe(true);
-    expect(tree.findNode("mo1ws0").layout).toBe(LAYOUT_TYPES.HSPLIT);
+    expect(tree.monitorNode(ctx.workspaces[0], 1).contains(tree.findNode(win))).toBe(true);
+    expect(tree.monitorNode(ctx.workspaces[0], 1).layout).toBe(LAYOUT_TYPES.HSPLIT);
   });
 });

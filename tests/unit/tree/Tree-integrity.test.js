@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import {
   createMockWindow,
@@ -7,6 +7,7 @@ import {
   createWindowNode,
   createContainerNode,
 } from "../../mocks/helpers/index.js";
+import { Workspace } from "../../mocks/gnome/Meta.js";
 
 /**
  * forge-fhen.5: Tree.verifyIntegrity() is the dev-build structural invariant
@@ -14,7 +15,7 @@ import {
  * (forge-bomy, forge-v2yz, forge-mo27) at runtime. It walks ROOT over
  * childNodes/parentNode and collects EVERY violation of the canonical rule set
  * (parent-ref, duplicate-node, cycle, depth-exceeded, empty-con,
- * window-not-leaf) rather than stopping at the first. This is the pure
+ * window-not-leaf, workspace-sync, monitor-children) rather than stopping at the first. This is the pure
  * in-memory subset of the e2e oracle in bridge.js fuzzCheckInvariants();
  * geometry/shape checks stay in bridge.js.
  */
@@ -117,5 +118,57 @@ describe("forge-fhen.5: Tree.verifyIntegrity structural invariants", () => {
     const rules = rulesOf(ctx.tree);
     expect(rules).toContain("empty-con");
     expect(rules).toContain("window-not-leaf");
+  });
+
+  describe("workspace-sync and monitor-children", () => {
+    beforeEach(() => {
+      ctx = createTreeFixture({
+        globals: { display: { monitorCount: 2 }, workspaceManager: { workspaceCount: 3 } },
+      });
+    });
+
+    it("flags workspace-sync for a workspace with no node", () => {
+      const ws = new Workspace();
+      ws._list = ctx.workspaces;
+      ctx.workspaces.push(ws);
+
+      const entry = ctx.tree.verifyIntegrity().find((v) => v.rule === "workspace-sync");
+      expect(entry.ref).toBe(ctx.tree);
+    });
+
+    it("flags workspace-sync for a node left for a removed workspace, without calling it", () => {
+      const [, ws1] = ctx.workspaces;
+      const ws1Node = ctx.tree.workspaceNode(ws1);
+      ctx.workspaces.splice(1, 1);
+      const index = vi.spyOn(ws1, "index");
+
+      const entries = ctx.tree.verifyIntegrity();
+
+      expect(entries.map((v) => v.rule)).toContain("workspace-sync");
+      expect(entries[0].ref).toBe(ws1Node);
+      expect(entries[0].node).toBe("WORKSPACE#1");
+      expect(index).not.toHaveBeenCalled();
+    });
+
+    it("flags workspace-sync when the nodes are out of index order", () => {
+      const [ws0, ws1] = ctx.workspaces;
+      ctx.workspaces.splice(0, 2, ws1, ws0);
+
+      expect(rulesOf(ctx.tree)).toEqual(["workspace-sync", "workspace-sync"]);
+    });
+
+    it("flags monitor-children for a workspace missing a monitor's node", () => {
+      global.display.get_n_monitors.mockReturnValue(3);
+
+      expect(rulesOf(ctx.tree)).toEqual(Array(3).fill("monitor-children"));
+    });
+
+    it("flags monitor-children for two nodes of one monitor", () => {
+      const wsNode = ctx.tree.workspaceNode(ctx.workspaces[2]);
+      wsNode.childNodes[1].monitorIndex = 0;
+
+      const entries = ctx.tree.verifyIntegrity();
+      expect(entries.map((v) => [v.rule, v.ref])).toEqual([["monitor-children", wsNode]]);
+    });
   });
 });

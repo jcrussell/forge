@@ -14,8 +14,8 @@ import {
  * doomed workspace's WINDOW nodes and calls _rehomeWindowToLiveLocation ->
  * _validWindow -> metaWindow.get_wm_class(). On a finalized GJS wrapper (the
  * missed-actor-destroy race) get_wm_class() THROWS, aborting the handler before
- * tree.removeWorkspace / renumberWorkspacesAfterRemoval ever run — leaving the
- * ws-index scaffold permanently desynced (+ signal/St.Bin leaks).
+ * tree.removeWorkspace ever runs — leaving a node for a workspace that is gone
+ * (+ signal/St.Bin leaks).
  *
  * Secondary site: _containerFullyMigrates' .every() called get_workspace() on
  * each sibling behind only a truthiness guard — a dead sibling throws identically.
@@ -45,12 +45,22 @@ describe("Bug forge-c2yp: workspace-removed survives a finalized window wrapper"
   afterEach(() => ctx.cleanup());
 
   it("does not abort removal when a doomed-workspace window is finalized", () => {
+    wm._bindSignals();
+    const [ws0, ws1] = ctx.workspaces;
     const { monitor: mo0ws1 } = getWorkspaceAndMonitor(ctx, 1, 0);
 
-    // A live window that Mutter has already moved to the surviving ws0...
-    const live = createMockWindow({ id: "live" });
-    live._workspace = ctx.workspaces[0];
-    live._monitor = 0;
+    // A window whose rehome throws though its wrapper still answers get_id()
+    // (the original crash: get_wm_class() on a wrapper going away)...
+    const faulty = createMockWindow({ id: "faulty", workspace: ws1 });
+    ws1._windows.push(faulty);
+    faulty.get_wm_class = () => {
+      throw new Error("wrapper went away");
+    };
+    tree.createNode(mo0ws1.nodeValue, NODE_TYPES.WINDOW, faulty).mode = WINDOW_MODES.TILE;
+
+    // ...a live window on the doomed ws1, which Mutter relocates to ws0...
+    const live = createMockWindow({ id: "live", workspace: ws1 });
+    ws1._windows.push(live);
     const liveNode = tree.createNode(mo0ws1.nodeValue, NODE_TYPES.WINDOW, live);
     liveNode.mode = WINDOW_MODES.TILE;
 
@@ -59,17 +69,16 @@ describe("Bug forge-c2yp: workspace-removed survives a finalized window wrapper"
     const deadNode = tree.createNode(mo0ws1.nodeValue, NODE_TYPES.WINDOW, dead);
     deadNode.mode = WINDOW_MODES.TILE;
     finalizeWindow(dead);
+    expect(tree.workspaceManager._workspaceSignals.has(ws1)).toBe(true);
 
-    // The rehome preamble must not throw despite the dead node...
-    expect(() => wm._rehomeWorkspaceWindowsBeforeRemoval(1)).not.toThrow();
-    // ...and the rest of the handler must still run to completion.
-    tree.removeWorkspace(1);
-    tree.workspaceManager.renumberWorkspacesAfterRemoval(1);
+    // The workspace-removed handler must run to completion despite both.
+    expect(() => ctx.workspaceManager.remove_workspace(ws1, 0)).not.toThrow();
 
-    // Scaffold is gone: ws1 removed, and the live window rehomed to ws0 (not stranded).
-    expect(tree.findNode("ws1")).toBeNull();
-    const mo0ws0 = tree.findNode("mo0ws0");
-    expect(liveNode.parentNode).toBe(mo0ws0);
+    // ws1's node is gone and unbound, and the live window rehomed to ws0.
+    expect(tree.workspaceNode(ws1)).toBeNull();
+    expect(tree.workspaceManager._workspaceSignals.has(ws1)).toBe(false);
+    expect(tree.childNodes.map((node) => node.nodeValue)).toEqual([ws0]);
+    expect(liveNode.parentNode).toBe(tree.monitorNode(ws0, 0));
   });
 
   it("_containerFullyMigrates tolerates a finalized sibling", () => {

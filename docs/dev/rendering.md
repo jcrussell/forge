@@ -112,14 +112,14 @@ maximize itself) — prove them with unit tests at the `move()`/`apply()` level.
 `tree.reload()` (`tree.js`) is the **only full tree wipe**: it clears children,
 recreates `WORKSPACE`/`MONITOR` nodes, then re-tracks windows **flat** (default
 `HSPLIT`/`VSPLIT`) — so **`STACKED`/`TABBED` layouts and nesting are lost across a
-reload**. It is invoked only from `enable()` and the no-`mo{m}ws{n}`-node fallback
+reload**. It is invoked only from `enable()` and the no-monitor-node fallback
 inside `trackWindow` (`reloadTree`, `window.js`).
 
 Everything else **preserves** the tree by routing to `renderTree` (which never
 clears containers): workareas-changed, workspace add/remove/reorder,
-active-workspace, and monitors-changed all re-track or re-render without wiping. A
-reorder renames the `ws{n}`/`mo{m}ws{n}` nodes from the workspace signal map
-(`renumberWorkspacesAfterReorder`) and reloads only if the map cannot place a node.
+active-workspace, and monitors-changed all re-track or re-render without wiping.
+Each `WORKSPACE` node holds its `Meta.Workspace`, so a reorder only sorts the
+root's children back into index order (`WorkspaceManager.sortWorkspaceNodes`).
 So a plain resume or monitor change does **not** lose layout — only a window-created
 event that can't find its monitor/workspace node does. Confirm the trigger from logs before
 "fixing" lost-layout reports.

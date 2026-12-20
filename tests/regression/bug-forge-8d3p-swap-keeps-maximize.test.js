@@ -7,6 +7,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { MotionDirection, Rectangle } from "../mocks/gnome/Meta.js";
+import { Bin } from "../mocks/gnome/St.js";
 
 /**
  * forge-8d3p: swapPairs moved both windows with move(), which unmaximizes, so a
@@ -61,7 +62,8 @@ describe("forge-8d3p: swapPairs keeps a kept maximize", () => {
   it("moves a kept window swapped onto another monitor (swap with last active)", () => {
     const { workspace, monitor } = getWorkspaceAndMonitor(ctx);
     monitor.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-    const other = ctx.tree.createNode(workspace.nodeValue, NODE_TYPES.MONITOR, "mo1ws0");
+    const other = ctx.tree.createNode(workspace.nodeValue, NODE_TYPES.MONITOR, new Bin());
+    other.monitorIndex = 1;
     other.rect = { x: 1920, y: 0, width: 1920, height: 1080 };
     const focused = tile(monitor, 8201, 0);
     const lastActive = tile(other, 8202, 1920);

@@ -52,6 +52,7 @@ describe("Bug forge-ojew: workspace-removed re-homes windows instead of strandin
   function addWindow(id, parentValue, wsObj) {
     const win = createMockWindow({ id });
     win._workspace = wsObj;
+    wsObj._windows.push(win);
     win._monitor = 0;
     const node = tree.createNode(parentValue, NODE_TYPES.WINDOW, win);
     node.mode = WINDOW_MODES.TILE;
@@ -59,26 +60,21 @@ describe("Bug forge-ojew: workspace-removed re-homes windows instead of strandin
   }
 
   it("re-homes windows to the surviving workspace when ALL windows lived on the removed one", () => {
+    wm._bindSignals();
+    const [ws0, ws1] = ctx.workspaces;
     const { monitor: mon0ws1 } = getWorkspaceAndMonitor(ctx, 1, 0);
 
     // All tracked windows live (in the tree) on the LAST workspace (ws1).
-    const { win: winA, node: nodeA } = addWindow("A", mon0ws1.nodeValue, ctx.workspaces[1]);
-    const { win: winB, node: nodeB } = addWindow("B", mon0ws1.nodeValue, ctx.workspaces[1]);
+    const { node: nodeA } = addWindow("A", mon0ws1.nodeValue, ws1);
+    const { node: nodeB } = addWindow("B", mon0ws1.nodeValue, ws1);
 
     // ws0 (surviving) currently has no windows.
-    const mo0ws0 = tree.findNode("mo0ws0");
+    const mo0ws0 = tree.monitorNode(ws0, 0);
     expect(mo0ws0.getNodeByType(NODE_TYPES.WINDOW).length).toBe(0);
     expect(tree.getNodeByType(NODE_TYPES.WINDOW).length).toBe(2);
 
-    // Simulate Mutter: 'workspace-changed' has already moved both windows' live
-    // workspace to the surviving ws0 before 'workspace-removed' fires.
-    winA._workspace = ctx.workspaces[0];
-    winB._workspace = ctx.workspaces[0];
-
-    // Reproduce exactly what the 'workspace-removed' handler does for ws1.
-    wm._rehomeWorkspaceWindowsBeforeRemoval(1);
-    tree.removeWorkspace(1);
-    tree.workspaceManager.renumberWorkspacesAfterRemoval(1);
+    // Mutter relocates both windows to ws0, then emits 'workspace-removed'.
+    ctx.workspaceManager.remove_workspace(ws1, 0);
 
     // Windows are NOT lost: both still tracked in the tree...
     const remaining = tree.getNodeByType(NODE_TYPES.WINDOW);
@@ -89,18 +85,17 @@ describe("Bug forge-ojew: workspace-removed re-homes windows instead of strandin
     // ...and now live under the surviving workspace's monitor node, not detached.
     expect(nodeA.parentNode).toBe(mo0ws0);
     expect(nodeB.parentNode).toBe(mo0ws0);
-    expect(mo0ws0.getNodeByType(NODE_TYPES.WINDOW)).toEqual(expect.arrayContaining([nodeA, nodeB]));
   });
 });
 
 /**
  * Bug forge-zky9: Mutter's meta_workspace_manager_remove_workspace removes the
  * workspace from its list (renumbering every later workspace) BEFORE it emits
- * 'workspace-removed', but the tree's ws{n}/mo{m}ws{n} keys are only renumbered
- * after the re-home. A window whose live workspace follows the removed one reports
- * an index one lower than its tree key.
+ * 'workspace-removed'. A window whose live workspace follows the removed one
+ * reports an index one lower than it had, so the re-home must find its
+ * destination by the workspace itself, not by its index.
  */
-describe("Bug forge-zky9: workspace-removed re-home maps live indices to pre-renumber keys", () => {
+describe("Bug forge-zky9: workspace-removed re-homes to the live workspace's node", () => {
   let ctx, tree, wm;
 
   function setup(workspaceCount) {
@@ -116,57 +111,45 @@ describe("Bug forge-zky9: workspace-removed re-home maps live indices to pre-ren
       monitor.layout = LAYOUT_TYPES.HSPLIT;
       monitor.rect = { x: 0, y: 0, width: 1920, height: 1080 };
     }
+    wm._bindSignals();
   }
 
   afterEach(() => ctx.cleanup());
 
-  /** Mirror Mutter: drop `removed` from the list, shifting later indices down. */
-  function mutterRemoveWorkspace(removed) {
-    for (const ws of ctx.workspaces) {
-      if (ws._index > removed) ws._index -= 1;
-    }
-  }
-
-  function removeWorkspace(wsIndex) {
-    wm._rehomeWorkspaceWindowsBeforeRemoval(wsIndex);
-    tree.removeWorkspace(wsIndex);
-    tree.workspaceManager.renumberWorkspacesAfterRemoval(wsIndex);
-  }
-
-  function addWindow(id, parentValue, wsObj) {
+  function addWindow(id, parent, wsObj) {
     const win = createMockWindow({ id });
     win._workspace = wsObj;
     win._monitor = 0;
-    const node = tree.createNode(parentValue, NODE_TYPES.WINDOW, win);
+    const node = tree.createNode(parent.nodeValue, NODE_TYPES.WINDOW, win);
     node.mode = WINDOW_MODES.TILE;
     return node;
   }
 
   it("removing ws0 re-homes its windows to the next workspace, not back into ws0", () => {
     setup(2);
-    const survivor = tree.findNode("mo0ws1");
-    const node = addWindow("A", "mo0ws0", ctx.workspaces[0]);
+    const [ws0, ws1] = ctx.workspaces;
+    const survivor = tree.monitorNode(ws1, 0);
+    const node = addWindow("A", tree.monitorNode(ws0, 0), ws0);
+    ws0._windows.push(node.nodeValue);
 
     // Mutter relocates ws0's windows to its next neighbour, which now reports index 0.
-    node.nodeValue._workspace = ctx.workspaces[1];
-    mutterRemoveWorkspace(0);
-    removeWorkspace(0);
+    ctx.workspaceManager.remove_workspace(ws0, 0);
 
     expect(tree.getNodeByType(NODE_TYPES.WINDOW)).toContain(node);
     expect(node.parentNode).toBe(survivor);
-    expect(survivor.nodeValue).toBe("mo0ws0");
+    expect(tree.childNodes.map((n) => n.nodeValue)).toEqual([ws1]);
   });
 
   it("a window already living on a later workspace lands on that workspace", () => {
     setup(4);
-    const target = tree.findNode("mo0ws3");
+    const [, ws1, , ws3] = ctx.workspaces;
+    const target = tree.monitorNode(ws3, 0);
     // Still under the doomed ws1 in the tree (idle reconcile pending), but its live
-    // workspace is the old ws3 — index 2 once Mutter removes ws1.
-    const node = addWindow("A", "mo0ws1", ctx.workspaces[3]);
-    mutterRemoveWorkspace(1);
-    removeWorkspace(1);
+    // workspace is ws3 — index 2 once Mutter removes ws1.
+    const node = addWindow("A", tree.monitorNode(ws1, 0), ws3);
+    ctx.workspaceManager.remove_workspace(ws1, 0);
 
     expect(node.parentNode).toBe(target);
-    expect(target.nodeValue).toBe("mo0ws2");
+    expect(tree.monitorNode(ctx.workspaces[2], 0)).toBe(target);
   });
 });
