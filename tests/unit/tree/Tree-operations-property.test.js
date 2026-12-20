@@ -1,9 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
-import { NODE_TYPES } from "../../../lib/extension/tree.js";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import {
   createMockWindow,
   createWindowManagerFixture,
+  createContainerNode,
+  getWorkspaceAndMonitor,
   setPointer,
 } from "../../mocks/helpers/index.js";
 import { MotionDirection } from "../../mocks/gnome/Meta.js";
@@ -207,5 +209,57 @@ describe("seeded operation sequences keep the tree valid without cleanTree", () 
     expect(failures).toEqual([]);
     // A fixed bead's entry goes
     expect(KNOWN.filter((k) => !hits.has(k))).toEqual([]);
+  });
+});
+
+/**
+ * Known producers of a container chain outside Tree.detach, which render's
+ * cleanTree still flattens and the sessions above reach only past 500 seeds.
+ * Each pins today's violation under its bead: the fix makes it fail, and goes
+ * with removing its case.
+ */
+describe("known container-chain producers", () => {
+  let ctx;
+
+  /** A stacked group whose only child is a split of two windows. */
+  function groupOverSplit() {
+    ctx = createWindowManagerFixture({ settings: { "dnd-center-layout": "stacked" } });
+    vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    const group = createContainerNode(monitor, LAYOUT_TYPES.STACKED);
+    const split = createContainerNode(group, LAYOUT_TYPES.HSPLIT);
+    return [1, 2].map((id) => {
+      const metaWindow = createMockWindow({ id, workspace: ctx.workspaces[0] });
+      metaWindow.move_resize_frame(false, 0, 0, SIZE.width, SIZE.height);
+      const node = ctx.tree.createNode(split.nodeValue, NODE_TYPES.WINDOW, metaWindow);
+      node.mode = WINDOW_MODES.TILE;
+      return node;
+    });
+  }
+
+  const rules = () => ctx.tree.verifyIntegrity().map((v) => v.rule);
+
+  afterEach(() => ctx.cleanup());
+
+  it("forge-90vk: the tabbed toggle makes the split a group in a group", () => {
+    const [a] = groupOverSplit();
+    ctx.display.get_focus_window.mockReturnValue(a.nodeValue);
+    expect(rules()).toEqual([]);
+
+    ctx.windowManager.command({ name: "LayoutTabbedToggle" });
+
+    expect(rules()).toEqual(["con-chain"]);
+  });
+
+  it("forge-90vk: a center drop makes the split a group in a group", () => {
+    const [a, b] = groupOverSplit();
+    expect(rules()).toEqual([]);
+
+    b.mode = WINDOW_MODES.GRAB_TILE;
+    ctx.windowManager.nodeWinAtPointer = a;
+    setPointer(SIZE.width / 2, SIZE.height / 2);
+    ctx.windowManager.moveWindowToPointer(b, false);
+
+    expect(rules()).toEqual(["con-chain"]);
   });
 });
