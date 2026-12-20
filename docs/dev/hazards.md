@@ -242,7 +242,11 @@ returns -1 with a critical.
   `get_active_workspace_index()`, in every config block that sets the rule for
   shell code (`tests/unit/eslint-rules/no-workspace-index-key.test.js`).
 - **Guardrail (tests):** the mock `Workspace.index()` throws for a workspace its
-  manager no longer lists.
+  manager no longer lists, and seeded sessions
+  (`tests/unit/window/WindowManager-workspace-identity-fuzz.test.js`) add, remove
+  and reorder workspaces through the real handlers and check every window stays
+  under its workspace's node and the `workspace-skip-tile` mark stays on its
+  workspace.
 - **Guardrail (runtime):** `verifyIntegrity` reports `workspace-sync` and
   `monitor-children`.
 - **Gap:** `workspace-skip-tile` marks still name positions, so a workspace GNOME
