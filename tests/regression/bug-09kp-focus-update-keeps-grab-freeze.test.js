@@ -15,7 +15,8 @@ import {
  * mid-drag: any later render laid out the tree without the dragged window, and in
  * a stack updateStackedFocus re-stacked it and queued a "render-focus-stack" reflow.
  *
- * Fix: focus-update keeps the freeze while a grab is live. The idle mock is
+ * Fix: focus-update keeps the freeze while a grab is live. The freeze is now the
+ * grab's MOVE_TILE state, which focus-update cannot lift. The idle mock is
  * deferred (as in bug-forge-opsl) so the focus render drains before the grab.
  */
 describe("Bug forge-09kp: a queued focus-update keeps the drag freeze", () => {
@@ -74,7 +75,7 @@ describe("Bug forge-09kp: a queued focus-update keeps the drag freeze", () => {
       const moveSpy = vi.spyOn(wm, "move");
 
       focusUpdate.callback();
-      expect(wm._freezeRender).toBe(true);
+      expect(wm.renderFrozen).toBe(true);
       expect(queued.map((e) => e.name)).not.toContain("render-focus-stack");
 
       wm.renderTree("notify-above");
@@ -82,13 +83,4 @@ describe("Bug forge-09kp: a queued focus-update keeps the drag freeze", () => {
       expect(moveSpy).not.toHaveBeenCalled();
     });
   }
-
-  it("still unfreezes when no grab is live (stranded-freeze safety net)", () => {
-    const { focusUpdate } = focusFirst(null);
-    wm.freezeRender();
-
-    focusUpdate.callback();
-
-    expect(wm._freezeRender).toBe(false);
-  });
 });

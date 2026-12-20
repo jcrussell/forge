@@ -5,6 +5,7 @@ import {
   getWorkspaceAndMonitor,
   createWindowNode,
   setPointer,
+  holdFreeze,
 } from "../../mocks/helpers/index.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { Rectangle, WindowType } from "../../mocks/gnome/Meta.js";
@@ -17,7 +18,7 @@ import { mockSeat } from "../../mocks/gnome/Clutter.js";
  * the shared instance) using the same createWindowManagerFixture() helper that
  * WindowManager-focus.test.js uses. This suite targets the guard branches of
  * _focusWindowUnderPointer() that the existing happy-path-only test leaves
- * uncovered, plus the _freezeRender no-op paths of the stacked/tabbed updaters.
+ * uncovered, plus the render-freeze no-op paths of the stacked/tabbed updaters.
  *
  * See forge-q7pa.
  */
@@ -249,7 +250,7 @@ describe("FocusManager", () => {
     });
   });
 
-  describe("updateGroupFocus() - _freezeRender no-op", () => {
+  describe("updateGroupFocus() - render-freeze no-op", () => {
     const stackedNode = (layout) => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, null);
@@ -264,11 +265,11 @@ describe("FocusManager", () => {
       return nodeWindow;
     };
 
-    it("is a no-op in a STACKED group when _freezeRender is true", () => {
+    it("is a no-op in a STACKED group when a tile drag freezes the render", () => {
       const nodeWindow = stackedNode(LAYOUT_TYPES.STACKED);
       const raiseSpy = vi.spyOn(nodeWindow.nodeValue, "raise");
       const queueSpy = vi.spyOn(wm(), "queueEvent");
-      wm()._freezeRender = true;
+      holdFreeze(wm());
 
       wm().updateGroupFocus(nodeWindow);
 
@@ -276,10 +277,10 @@ describe("FocusManager", () => {
       expect(queueSpy).not.toHaveBeenCalled();
     });
 
-    it("is a no-op in a TABBED group when _freezeRender is true", () => {
+    it("is a no-op in a TABBED group when a tile drag freezes the render", () => {
       const nodeWindow = stackedNode(LAYOUT_TYPES.TABBED);
       const raiseSpy = vi.spyOn(nodeWindow.nodeValue, "raise");
-      wm()._freezeRender = true;
+      holdFreeze(wm());
 
       wm().updateGroupFocus(nodeWindow);
 

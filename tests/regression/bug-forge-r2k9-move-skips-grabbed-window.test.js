@@ -12,7 +12,7 @@ import { GrabOp, Rectangle } from "../mocks/gnome/Meta.js";
 /**
  * Bug forge-r2k9 (audit-2026-07 / C4): move()'s `if (metaWindow.grabbed) return;`
  * guard tested a Meta.Window property Forge never sets (only a unit test ever did),
- * so it never fired. Resize grabs don't freezeRender (freeze is MOVING+TILE only),
+ * so it never fired. Resize grabs don't freeze the render (only a tile drag does),
  * so an out-of-band renderTree reaches move() on the window being interactively
  * resized/dragged and teleports it mid-gesture.
  *

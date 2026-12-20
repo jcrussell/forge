@@ -70,7 +70,6 @@ describe("CommandHandler", () => {
       toggleFloatingMode: vi.fn(),
       move: vi.fn(),
       renderTree: vi.fn(),
-      unfreezeRender: vi.fn(),
       queueEvent: vi.fn(),
       updateGroupFocus: vi.fn(),
       movePointerWith: vi.fn(),
@@ -234,12 +233,6 @@ describe("CommandHandler", () => {
       commandHandler.execute({ name: "LayoutStackedToggle" });
 
       expect(mockWm.updateGroupFocus).toHaveBeenCalledWith(mockNodeWindow);
-    });
-
-    it("should call unfreezeRender", () => {
-      commandHandler.execute({ name: "LayoutStackedToggle" });
-
-      expect(mockWm.unfreezeRender).toHaveBeenCalled();
     });
 
     it("should do nothing if stacked mode disabled", () => {
@@ -418,12 +411,6 @@ describe("CommandHandler", () => {
       commandHandler.execute({ name: "ShowTabDecorationToggle" });
 
       expect(mockSettings.set_boolean).toHaveBeenCalledWith("showtab-decoration-enabled", false);
-    });
-
-    it("should call unfreezeRender", () => {
-      commandHandler.execute({ name: "ShowTabDecorationToggle" });
-
-      expect(mockWm.unfreezeRender).toHaveBeenCalled();
     });
 
     it("should do nothing if tabbed mode disabled", () => {

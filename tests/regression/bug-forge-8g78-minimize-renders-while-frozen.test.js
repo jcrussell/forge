@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
 import { createWindowManagerFixture } from "../mocks/helpers/testFixtures.js";
-import { createMockWindow } from "../mocks/helpers/index.js";
+import { createMockWindow, holdFreeze } from "../mocks/helpers/index.js";
 
 let ctx, wm;
 const realIdleAdd = GLib.idle_add;
@@ -41,24 +41,24 @@ function flush() {
 describe("Bug forge-8g78: minimize renders while rendering is frozen", () => {
   it("renders once and stays frozen", () => {
     const renderSpy = vi.spyOn(wm.tree, "render");
-    wm.freezeRender(); // grab-op-begin
+    holdFreeze(wm); // grab-op-begin
 
     wm._onMinimizeChange("minimize", { metaWindow: createMockWindow() });
     flush();
 
     expect(renderSpy).toHaveBeenCalledTimes(1);
-    expect(wm._freezeRender).toBe(true);
+    expect(wm.renderFrozen).toBe(true);
   });
 
   it("keeps the freeze when tiling is off, since no render is queued to restore it", () => {
     const renderSpy = vi.spyOn(wm.tree, "render");
     wm.ext.settings.set_boolean("tiling-mode-enabled", false);
-    wm.freezeRender(); // grab-op-begin
+    holdFreeze(wm); // grab-op-begin
 
     wm.renderTree("minimize", true);
     flush();
 
     expect(renderSpy).not.toHaveBeenCalled();
-    expect(wm._freezeRender).toBe(true);
+    expect(wm.renderFrozen).toBe(true);
   });
 });
