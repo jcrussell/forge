@@ -1,7 +1,7 @@
 // Mock St (Shell Toolkit) namespace
 import { withSignals } from "../helpers/signalMixin.js";
 
-export class Widget extends withSignals(class {}, { destroySignal: true }) {
+export class Widget extends withSignals(class {}, { destroySignal: true, kind: "St.Widget" }) {
   constructor(params = {}) {
     super();
     this.name = params.name || "";
@@ -221,6 +221,7 @@ export class Label extends Widget {
 export class Button extends Widget {
   constructor(params = {}) {
     super(params);
+    this._signalKind = "St.Button";
     this.label = params.label || "";
   }
 }

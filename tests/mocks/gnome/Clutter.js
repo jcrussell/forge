@@ -1,7 +1,7 @@
 // Mock Clutter namespace
 import { withSignals } from "../helpers/signalMixin.js";
 
-export class Actor extends withSignals(class {}, { destroySignal: true }) {
+export class Actor extends withSignals(class {}, { destroySignal: true, kind: "Clutter.Actor" }) {
   constructor(params = {}) {
     super();
     this.name = params.name || "";

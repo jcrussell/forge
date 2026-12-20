@@ -8,7 +8,12 @@ import * as Main from "resource:///org/gnome/shell/ui/main.js";
 // a menu that records its items, and a SystemIndicator that hands out an icon.
 vi.mock("resource:///org/gnome/shell/ui/popupMenu.js", async () => {
   const St = (await import("gi://St")).default;
+  const GObject = (await import("gi://GObject")).default;
   class PopupSwitchMenuItem extends St.Widget {
+    static {
+      GObject.registerClass({ Signals: { toggled: {} } }, this);
+    }
+
     constructor(text, active) {
       super();
       this.label = text;

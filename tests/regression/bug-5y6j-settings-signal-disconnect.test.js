@@ -20,7 +20,7 @@ describe("forge-5y6j: settings 'changed' handler is disconnected on disable", ()
   // Give the settings mock its own signal box, so the handler count below is
   // this test's alone.
   function makeSignalSettings(base) {
-    const SignalBox = withSignals();
+    const SignalBox = withSignals(class {}, { kind: "Gio.Settings" });
     return Object.assign(new SignalBox(), base);
   }
 
