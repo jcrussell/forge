@@ -57,6 +57,13 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 - **Layouts** (`LAYOUT_TYPES`, `tree.js`): `HSPLIT`, `VSPLIT`, `STACKED`,
   `TABBED`, `PRESET` (+ `ROOT`). A container's layout decides how its children are
   arranged.
+- **Leaving a container:** `Tree.detach(node)` is the one way a window or
+  container leaves its parent (a close is `removeNode`, which detaches and then
+  forgets the node's tabs). It settles what is left in one place: containers left
+  empty go, the rest fill the node's share, a tabbed group left with one tab
+  becomes a split, an emptied monitor takes its own shape's split, and a
+  container left holding only a container is flattened. A monitor or workspace never moves: `detach`
+  refuses one with a logged error.
 - **Window modes** (`WINDOW_MODES` in `tree.js`): `TILE`, `FLOAT`, `GRAB_TILE`
   (being dragged), `DEFAULT`. Float state is the node's `mode`, **not** tree
   membership — a floating window keeps its node.

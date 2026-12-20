@@ -32,9 +32,9 @@ const MAX_WINDOWS = 8;
 
 /** @type {{bead: string, step: string, rule: string}[]} */
 const KNOWN = [
-  // A close, move or drop leaves a container holding only a container, which
+  // A move or drop leaves a container holding only a container, which
   // render's cleanTree flattens afterwards
-  ...["close", "drop", "moveLeft", "moveRight", "moveUp", "moveDown"].map((step) => ({
+  ...["drop", "moveLeft", "moveRight", "moveUp", "moveDown"].map((step) => ({
     bead: "forge-l1qb.6",
     step,
     rule: "con-chain",
