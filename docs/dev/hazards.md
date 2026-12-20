@@ -199,6 +199,28 @@ between the steps was fixed ad hoc (forge-jbkg, forge-11k, forge-n29i, forge-5k2
 - **Gap:** the lint catches rule matching, not a window test added next to the
   decision (e.g. in `processFloats`); review catches that.
 
+### 10. A unit-test mock kinder than the shell
+A mock that has a method, property or signal the real object lacks, or that takes
+any signal name, lets code pass every unit test and throw (or silently never run)
+in the shell: forge-0rb6 connected `monitors-changed` on `global.display`, which is
+`Main.layoutManager`'s, and the unit tests passed.
+
+- **Guardrail (blocking):** each mock with signals has a kind, and
+  `tests/mocks/helpers/shellSignals.js` lists the signals of each kind: `connect`,
+  `connectObject` and `emit` throw for any other name, as GObject does (a
+  `notify::<property>` is listed per property). A class registered with
+  `Signals` has those too.
+- **Guardrail (e2e):** `tests/e2e/tests/test_mock_contract.py` looks up every
+  member and signal the mocks define on the real objects of the GNOME version it
+  runs on (`make e2e-contract` writes the list; version ranges and mock-only
+  helpers are in `tests/mocks/helpers/shellContract.js`).
+- **Guardrail (blocking):** `tests/setup.js` installs no ambient shell objects; a
+  test that needs `global.window_group`, `global.stage` or the overview builds a
+  fixture (`installGnomeGlobals`), which removes them at cleanup.
+- **Gap:** the contract checks names, not arguments, return values or the order
+  Mutter emits signals in; and test files that hand-roll their own `connect`
+  (some `Gio.Settings` stand-ins) take any name.
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME
@@ -210,6 +232,12 @@ between the steps was fixed ad hoc (forge-jbkg, forge-11k, forge-n29i, forge-5k2
 - **Seeded e2e fuzzer** (`tests/e2e/fuzz/`) — stateless step executor with an
   oracle bundle (liveness eval, `fuzzCheckInvariants`, log scan) after every step;
   ddmin shrinker for repros. Invariant list: `tests/e2e/README.md`.
+- **Logged errors** — an error Forge catches and does not expect is logged with
+  `logError(e, "Forge: <where>")`, which the shell prints as a CRITICAL. A unit
+  test that leads to one fails (`tests/setup.js`; a test that logs on purpose takes
+  them with `takeLoggedErrors()`), and the fuzzer's log scan reports any CRITICAL
+  whose message starts `Forge: `. `Logger.error` is for conditions Forge handles
+  (an unreadable config file) and is checked by neither.
 - **Coverage ratchet** — see [tests/README.md](../../tests/README.md#coverage).
 - **CSS property round-trip tests** (`tests/unit/css/roundtrip.test.js`) — seeded
   in-grammar stylesheets assert `stringify(parse(x))` is a fixed point.
