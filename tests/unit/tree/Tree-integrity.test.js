@@ -14,7 +14,7 @@ import { Workspace } from "../../mocks/gnome/Meta.js";
  * checker that catches the reparent/splice/single-parent corruption class
  * (forge-bomy, forge-v2yz, forge-mo27) at runtime. It walks ROOT over
  * childNodes/parentNode and collects EVERY violation of the canonical rule set
- * (parent-ref, duplicate-node, cycle, depth-exceeded, empty-con,
+ * (parent-ref, duplicate-node, cycle, depth-exceeded, empty-con, con-chain,
  * window-not-leaf, workspace-sync, monitor-children) rather than stopping at the first. This is the pure
  * in-memory subset of the e2e oracle in bridge.js fuzzCheckInvariants();
  * geometry/shape checks stay in bridge.js.
@@ -78,6 +78,39 @@ describe("forge-fhen.5: Tree.verifyIntegrity structural invariants", () => {
     createContainerNode(monitor, LAYOUT_TYPES.HSPLIT); // no children appended
 
     expect(rulesOf(ctx.tree)).toContain("empty-con");
+  });
+
+  it("flags con-chain for a CON whose only child is a CON", () => {
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    const outer = createContainerNode(monitor, LAYOUT_TYPES.HSPLIT);
+    const inner = createContainerNode(outer, LAYOUT_TYPES.VSPLIT);
+    createWindowNode(ctx.tree, inner);
+    createWindowNode(ctx.tree, inner);
+
+    const entry = ctx.tree.verifyIntegrity().find((v) => v.rule === "con-chain");
+    expect(entry.ref).toBe(outer);
+  });
+
+  it("flags con-chain for a group whose only child is a group", () => {
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    const outer = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
+    const inner = createContainerNode(outer, LAYOUT_TYPES.STACKED);
+    createWindowNode(ctx.tree, inner);
+
+    expect(rulesOf(ctx.tree)).toEqual(["con-chain"]);
+  });
+
+  it("keeps a stacked or tabbed group whose only child is a split, and a CON of one window", () => {
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    for (const layout of [LAYOUT_TYPES.STACKED, LAYOUT_TYPES.TABBED]) {
+      const group = createContainerNode(monitor, layout);
+      const split = createContainerNode(group, LAYOUT_TYPES.HSPLIT);
+      createWindowNode(ctx.tree, split);
+      createWindowNode(ctx.tree, split);
+    }
+    createWindowNode(ctx.tree, createContainerNode(monitor, LAYOUT_TYPES.VSPLIT));
+
+    expect(ctx.tree.verifyIntegrity()).toEqual([]);
   });
 
   it("flags window-not-leaf for a WINDOW node carrying children", () => {

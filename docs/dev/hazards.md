@@ -258,7 +258,9 @@ returns -1 with a critical.
   returns; catches class 1 at the type layer where the return is annotated. Needs
   the `@girs/*` ambient types (`types/ambient.d.ts`).
 - **`tree.verifyIntegrity()`** (dev builds) — parent-ref / cycle / duplicate /
-  empty-container invariants after tree mutations, plus one `WORKSPACE` node per
+  empty-container / container-chain (`con-chain`: a container whose only child is a
+  container, bar a stacked or tabbed group over a split) invariants after tree
+  mutations, plus one `WORKSPACE` node per
   Mutter workspace in index order (`workspace-sync`) and one `MONITOR` node per
   monitor on each (`monitor-children`); the same rule family the e2e fuzzer
   checks, run inline on every dev render (log-and-continue).
