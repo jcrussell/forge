@@ -284,8 +284,8 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     return this._window_type;
   }
 
-  // Mirrors meta_window_set_type() (public since Mutter 49), which emits
-  // notify::window-type. forge-e85.
+  // Test helper: the window's type changes; Mutter notifies window-type
+  // (meta_window_set_type, which is Meta.Window.set_type from Mutter 49). forge-e85.
   set_window_type(type) {
     this._window_type = type;
     this.emit("notify::window-type", this);
@@ -325,9 +325,6 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     // Return a mock actor object
     if (!this._actor) {
       this._actor = {
-        border: null,
-        splitBorder: null,
-        actorSignals: null,
         remove_all_transitions: () => {
           // Mock method for removing window transitions
         },
@@ -387,21 +384,6 @@ export class Workspace extends withSignals(class {}, { kind: "Meta.Workspace" })
 
   activate_with_focus(window, timestamp) {
     // Mock activation
-  }
-}
-
-export class Display extends withSignals(class {}, { kind: "Meta.Display" }) {
-  constructor() {
-    super();
-    this._workspaces = [];
-  }
-
-  get_workspace_manager() {
-    return {
-      get_n_workspaces: () => this._workspaces.length,
-      get_workspace_by_index: (index) => this._workspaces[index] || null,
-      get_workspaces: () => this._workspaces,
-    };
   }
 }
 
@@ -483,10 +465,9 @@ export const GrabOp = {
   KEYBOARD_RESIZING_NE: 16,
   KEYBOARD_RESIZING_SE: 17,
   KEYBOARD_RESIZING_SW: 18,
-  // Distinct non-colliding sentinels (real Mutter uses bitfield values; tests only
-  // need identity). WINDOW_BASE = window-decoration drag, COMPOSITOR = shell grab.
+  // A distinct value (real Mutter uses bitfield values; tests only need
+  // identity). WINDOW_BASE = window-decoration drag.
   WINDOW_BASE: 1024,
-  COMPOSITOR: 2048,
 };
 
 export const TabList = {
@@ -499,7 +480,6 @@ export const TabList = {
 export const KeyBindingFlags = {
   NONE: 0,
   IS_REVERSED: 1,
-  IS_BUILTIN: 2,
   PER_WINDOW: 4,
 };
 
@@ -526,7 +506,6 @@ export default {
   Rectangle,
   Window,
   Workspace,
-  Display,
   WindowType,
   DisplayDirection,
   MotionDirection,
