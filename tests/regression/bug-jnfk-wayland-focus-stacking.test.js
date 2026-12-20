@@ -28,7 +28,7 @@ import { PIN } from "../../lib/extension/pin.js";
  * so focusing faster than 50ms cancelled the previous window's pending
  * unmake_above() — leaving earlier windows stuck always-on-top, which
  * isFloatingExempt then float-ejected so they overlapped. The pin is now keyed
- * per-MetaWindow (_forgeStackTimeoutId) and marked (pin state TRANSIENT) so
+ * per-MetaWindow (its key in WindowManager.timers) and marked (pin state TRANSIENT) so
  * isFloatingExempt skips Forge's own transient pin.
  */
 describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
@@ -114,12 +114,28 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
   it("clears a pending restore timer on disable()", () => {
     vi.spyOn(GLib, "timeout_add").mockReturnValue(42);
     const removeSpy = vi.spyOn(GLib.Source, "remove");
+    // As enable() does: disable() clears the timers with the signals it binds
+    ctx.windowManager._bindSignals();
 
     ctx.tree.focus(nodeA, MotionDirection.RIGHT);
-    expect(winB._forgeStackTimeoutId).toBe(42);
+    expect(ctx.windowManager.timers.has(winB)).toBe(true);
 
     ctx.windowManager.disable();
     expect(removeSpy).toHaveBeenCalledWith(42);
+  });
+
+  it("unpins on disable() a pinned window that has left the tree", () => {
+    vi.spyOn(GLib, "timeout_add").mockReturnValue(42);
+    // Bound as enable() does, so disable() clears the pending unpin it replaces
+    ctx.windowManager._bindSignals();
+
+    ctx.tree.focus(nodeA, MotionDirection.RIGHT);
+    expect(windowState(winB).pin).toBe(PIN.TRANSIENT);
+    ctx.tree.removeNode(nodeB);
+
+    ctx.windowManager.disable();
+    expect(winB.is_above()).toBe(false);
+    expect(windowState(winB).pin).toBe(PIN.NONE);
   });
 
   // forge-ph7f: rapid focus must not strand earlier windows always-on-top.
@@ -150,8 +166,8 @@ describe("forge-jnfk: Wayland focus stacking restores above-state", () => {
     ctx.tree.focus(nodeB, MotionDirection.LEFT);
 
     expect(ids).toHaveLength(2);
-    expect(winB._forgeStackTimeoutId).toBe(ids[0]);
-    expect(winA._forgeStackTimeoutId).toBe(ids[1]);
+    expect(ctx.windowManager.timers.has(winB)).toBe(true);
+    expect(ctx.windowManager.timers.has(winA)).toBe(true);
     // Neither pending unpin was cancelled by the other (the shared-id bug).
     expect(removeSpy).not.toHaveBeenCalled();
   });

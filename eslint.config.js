@@ -93,11 +93,10 @@ const gnome51Removed = [
 // What Forge keeps about a Meta.Window is one record, `_forge`, reached only
 // through Utils.windowState and forgotten through Utils.resetWindowState, so a
 // new field lands where the release resets it, not as another loose expando
-// nothing clears. _forgeStackTimeoutId is exempt until it becomes a Timers key
-// (forge-l1qb.3).
+// nothing clears.
 const windowStateOwned = [
   {
-    selector: "MemberExpression[property.name=/^_forge(?!StackTimeoutId$)([A-Z]|$)/]",
+    selector: "MemberExpression[property.name=/^_forge([A-Z]|$)/]",
     message:
       "Forge's state for a window is its record: use Utils.windowState(metaWindow), and add a field there.",
   },
