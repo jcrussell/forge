@@ -84,7 +84,8 @@ describe("forge-ue92: _grabCleanup clears the pre-reparent container snapshot", 
 
     // The drag reparents nodeA OUT of the container (what moveWindowToPointer does
     // at grab end, before _grabCleanup runs).
-    monitor.appendChild(nodeA);
+    ctx.tree.detach(nodeA);
+    ctx.tree.attach(nodeA, monitor);
     expect(nodeA.parentNode).toBe(monitor);
 
     ctx.windowManager._grabCleanup(nodeA);

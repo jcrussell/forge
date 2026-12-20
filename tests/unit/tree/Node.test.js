@@ -3,6 +3,7 @@ import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import St from "gi://St";
 import { installGnomeGlobals } from "../../mocks/helpers/globalSetup.js";
+import { takeLoggedErrors } from "../../mocks/helpers/logError.js";
 
 describe("Node", () => {
   // A container node puts its decoration in global.window_group
@@ -47,12 +48,13 @@ describe("Node", () => {
       expect(child1.parentNode).toBe(parent);
     });
 
-    it("should move child if already has different parent", () => {
+    it("logs a child still in another container, and moves it", () => {
       const otherParent = new Node(NODE_TYPES.ROOT, "other");
 
       parent.appendChild(child1);
       otherParent.appendChild(child1);
 
+      expect(takeLoggedErrors().map((e) => e.message)).toEqual(["Forge: reparent"]);
       expect(parent.childNodes).toHaveLength(0);
       expect(otherParent.childNodes).toHaveLength(1);
       expect(child1.parentNode).toBe(otherParent);
@@ -164,12 +166,13 @@ describe("Node", () => {
       expect(parent.lastChild).toBe(newChild);
     });
 
-    it("should move node if already has parent", () => {
+    it("logs a node still in another container, and moves it", () => {
       const otherParent = new Node(NODE_TYPES.ROOT, "other");
       otherParent.appendChild(newChild);
 
       parent.insertBefore(newChild, child2);
 
+      expect(takeLoggedErrors().map((e) => e.message)).toEqual(["Forge: reparent"]);
       expect(otherParent.childNodes).not.toContain(newChild);
       expect(parent.childNodes).toContain(newChild);
     });

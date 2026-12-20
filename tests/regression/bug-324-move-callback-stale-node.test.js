@@ -62,6 +62,7 @@ describe("forge-ne1 (#324): Move's queued callback vs stale/dead nodes", () => {
     const con = new Node(NODE_TYPES.CON, new Bin());
     con.layout = LAYOUT_TYPES.STACKED;
     monitor.appendChild(con);
+    node.parentNode.removeChild(node);
     con.appendChild(node);
     return con;
   }

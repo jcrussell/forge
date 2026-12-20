@@ -139,6 +139,35 @@ const workspaceIndexKeys = [
   },
 ];
 
+// no-restricted-syntax selectors for the tree-surgery class (forge-l1qb.6). A node
+// leaves its container through Tree.detach, which settles what it leaves (empty
+// containers, shares, a group of one tab, a container chain) in one place, and
+// goes back in through Tree.attach. Outside tree.js nothing calls removeChild or
+// writes a node's parentNode or childNodes, so no caller repeats part of that
+// clean-up or skips it.
+const treeOwned = [
+  {
+    selector: "CallExpression[callee.property.name='removeChild']",
+    message:
+      "A node leaves its container through Tree.detach (or Tree.removeNode), which settles what it leaves: only tree.js calls removeChild.",
+  },
+  {
+    selector:
+      "AssignmentExpression > MemberExpression.left[property.name=/^(parentNode|childNodes|_parent|_nodes)$/]",
+    message: "Only tree.js links nodes: move a node with Tree.detach and Tree.attach.",
+  },
+  {
+    selector:
+      "AssignmentExpression > MemberExpression.left[object.property.name=/^(childNodes|_nodes)$/]",
+    message: "Only tree.js links nodes: move a node with Tree.detach and Tree.attach.",
+  },
+  {
+    selector:
+      "CallExpression[callee.object.property.name=/^(childNodes|_nodes)$/][callee.property.name=/^(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)$/]",
+    message: "Only tree.js links nodes: move a node with Tree.detach and Tree.attach.",
+  },
+];
+
 module.exports = [
   {
     // Lint for the extension's own ES-module sources under js.configs.recommended plus the
@@ -182,6 +211,7 @@ module.exports = [
         ...gnome51Removed,
         ...windowStateOwned,
         ...workspaceIndexKeys,
+        ...treeOwned,
       ],
     },
   },
@@ -192,6 +222,20 @@ module.exports = [
     // rules against a window again, outside the precedence rules.js keeps.
     files: ["lib/extension/**/*.js"],
     ignores: ["lib/extension/rules.js"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...gnome51Removed,
+        ...windowStateOwned,
+        ...ruleModeOutsideRules,
+        ...workspaceIndexKeys,
+        ...treeOwned,
+      ],
+    },
+  },
+  {
+    // The tree's owner links its nodes
+    files: ["lib/extension/tree.js"],
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -211,6 +255,7 @@ module.exports = [
         ...gnome51Removed,
         ...ruleModeOutsideRules,
         ...workspaceIndexKeys,
+        ...treeOwned,
       ],
     },
   },
@@ -225,6 +270,7 @@ module.exports = [
           selector: "ImportDeclaration, ImportExpression",
           message: "rules.js imports nothing: the window manager passes it the facts it reads.",
         },
+        ...treeOwned,
       ],
       "no-restricted-globals": ["error", "global", "imports"],
     },
@@ -262,6 +308,7 @@ module.exports = [
           message:
             "connectObject/disconnectObject exist only in the shell process (signalTracker.js), not in prefs: keep the handler id and disconnect() it.",
         },
+        ...treeOwned,
       ],
     },
   },

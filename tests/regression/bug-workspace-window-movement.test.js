@@ -113,7 +113,7 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
 
       // 2. Store parent reference, move node, then redistribute (this is what updateMetaWorkspaceMonitor does)
       const existParent = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
+      tree.rehome(nodeA, monitor0Ws1);
       tree.redistributeSiblingPercent(existParent);
 
       // Verify window was moved
@@ -172,7 +172,7 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move A first
       windowA._workspace = ctx.workspaces[1];
       const existParentA = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
+      tree.rehome(nodeA, monitor0Ws1);
       tree.redistributeSiblingPercent(existParentA);
 
       // After moving A: B=50%/75%=66.7%, C=25%/75%=33.3%
@@ -182,7 +182,7 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move B second
       windowB._workspace = ctx.workspaces[1];
       const existParentB = nodeB.parentNode;
-      monitor0Ws1.appendChild(nodeB);
+      tree.rehome(nodeB, monitor0Ws1);
       tree.redistributeSiblingPercent(existParentB);
 
       // After moving B: C becomes 100% (only child, scaled from 33.3%/33.3%)
@@ -244,7 +244,7 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move window A to workspace 1
       windowA._workspace = ctx.workspaces[1];
       const existParent = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
+      tree.rehome(nodeA, monitor0Ws1);
       tree.redistributeSiblingPercent(existParent);
 
       // After moving A: B=60%/80%=75%, C=20%/80%=25%
@@ -291,7 +291,7 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move window A to workspace 1
       windowA._workspace = ctx.workspaces[1];
       const existParent = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
+      tree.rehome(nodeA, monitor0Ws1);
       tree.redistributeSiblingPercent(existParent);
 
       // With no percentages set, should fallback to equal distribution
