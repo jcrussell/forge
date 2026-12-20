@@ -19,6 +19,12 @@ layout written as text (`H[A V[B C]:2]`). See `tests/unit/layouts/`.
 Extend a mock only as far as a test needs it, and make it behave like the real API:
 a mock that is more forgiving than Mutter hides bugs.
 
+A mock of a GObject has only the signals `tests/mocks/helpers/shellSignals.js`
+lists for its kind, plus those its class is registered with
+(`GObject.registerClass`'s `Signals`): `connect`, `connectObject` and `emit` throw
+for any other name, as GJS does. Add a signal to the list when the code starts
+using it.
+
 ## Version-gated behavior
 
 The suite runs as GNOME 47 (`PACKAGE_VERSION` in `tests/setup.js`), so `Compat`

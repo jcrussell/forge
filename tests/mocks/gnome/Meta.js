@@ -46,7 +46,7 @@ export class Rectangle {
   }
 }
 
-export class Window extends withSignals() {
+export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   constructor(params = {}) {
     super();
     this.id = params.id ?? Math.random();
@@ -365,7 +365,7 @@ export class Window extends withSignals() {
   }
 }
 
-export class Workspace extends withSignals() {
+export class Workspace extends withSignals(class {}, { kind: "Meta.Workspace" }) {
   constructor(params = {}) {
     super();
     this._index = params.index || 0;
@@ -390,7 +390,7 @@ export class Workspace extends withSignals() {
   }
 }
 
-export class Display extends withSignals() {
+export class Display extends withSignals(class {}, { kind: "Meta.Display" }) {
   constructor() {
     super();
     this._workspaces = [];

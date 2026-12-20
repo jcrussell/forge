@@ -19,11 +19,11 @@ vi.mock("gi://Mtk", () => GnomeMocks.Mtk);
 // the shell, so they get connect/emit and connectObject/disconnectObject.
 const { mockOverview, mockLayoutManager, mockSessionMode, mockWm, mockPanel } = await vi.hoisted(
   async () => {
-    const { addSignalSupport } = await import("./mocks/helpers/signalMixin.js");
+    const { addSignalSupport, JS_EMITTER } = await import("./mocks/helpers/signalMixin.js");
     return {
-      mockOverview: addSignalSupport({ visible: false }),
-      mockLayoutManager: addSignalSupport({}),
-      mockSessionMode: addSignalSupport({ isLocked: false }),
+      mockOverview: addSignalSupport({ visible: false }, JS_EMITTER),
+      mockLayoutManager: addSignalSupport({}, "LayoutManager"),
+      mockSessionMode: addSignalSupport({ isLocked: false }, JS_EMITTER),
       mockWm: {
         addKeybinding: () => {},
         removeKeybinding: () => {},

@@ -72,7 +72,7 @@ export const DEFAULT_SETTINGS = {
 export function createMockSettings(overrides = {}) {
   const values = { ...DEFAULT_SETTINGS, ...overrides };
 
-  return addSignalSupport({
+  const settings = {
     get_boolean: vi.fn((key) => {
       const value = values[key];
       return typeof value === "boolean" ? value : false;
@@ -96,7 +96,8 @@ export function createMockSettings(overrides = {}) {
     }),
     // Access to internal values for testing
     _values: values,
-  });
+  };
+  return addSignalSupport(settings, "Gio.Settings");
 }
 
 /**

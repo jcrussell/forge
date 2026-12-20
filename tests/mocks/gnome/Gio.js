@@ -88,7 +88,7 @@ export class File {
   }
 }
 
-export class Settings extends withSignals() {
+export class Settings extends withSignals(class {}, { kind: "Gio.Settings" }) {
   constructor(schema_id) {
     super();
     this.schema_id = schema_id;

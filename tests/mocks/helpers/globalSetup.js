@@ -7,7 +7,7 @@
 
 import { vi } from "vitest";
 import { Workspace, Rectangle } from "../gnome/Meta.js";
-import { addSignalSupport, connectObject, disconnectObject } from "./signalMixin.js";
+import { addSignalSupport, JS_EMITTER } from "./signalMixin.js";
 
 /**
  * Default monitor geometry
@@ -35,7 +35,7 @@ export function createMockDisplay(options = {}) {
       height: DEFAULT_MONITOR_GEOMETRY.height,
     }));
 
-  return addSignalSupport({
+  const display = {
     get_workspace_manager: vi.fn(),
     get_n_monitors: vi.fn(() => monitorCount),
     get_focus_window: vi.fn(getFocusWindow),
@@ -69,7 +69,8 @@ export function createMockDisplay(options = {}) {
     get_monitor_neighbor_index: vi.fn(() => -1),
     get_tab_list: vi.fn(() => []),
     sort_windows_by_stacking: vi.fn((windows) => windows),
-  });
+  };
+  return addSignalSupport(display, "Meta.Display");
 }
 
 /**
@@ -89,7 +90,7 @@ export function createMockWorkspaceManager(options = {}) {
 
   let activeIndex = activeWorkspaceIndex;
 
-  const workspaceManager = addSignalSupport({
+  const workspaceManager = {
     get_n_workspaces: vi.fn(() => wsArray.length),
     get_workspace_by_index: vi.fn((i) => wsArray[i] || new Workspace({ index: i })),
     get_active_workspace_index: vi.fn(() => activeIndex),
@@ -113,7 +114,8 @@ export function createMockWorkspaceManager(options = {}) {
       }
       workspaceManager.emit("workspaces-reordered");
     }),
-  });
+  };
+  addSignalSupport(workspaceManager, "Meta.WorkspaceManager");
 
   return { workspaceManager, workspaces: wsArray };
 }
@@ -209,24 +211,7 @@ export function createMockStage(options = {}) {
  */
 export function createMockOverview(options = {}) {
   const { visible = false } = options;
-  const _signals = {};
-  return {
-    visible,
-    _signals,
-    connect: vi.fn((signal, callback) => {
-      if (!_signals[signal]) _signals[signal] = [];
-      const id = Math.random();
-      _signals[signal].push({ id, callback });
-      return id;
-    }),
-    disconnect: vi.fn((id) => {
-      for (const signal in _signals) {
-        _signals[signal] = _signals[signal].filter((s) => s.id !== id);
-      }
-    }),
-    connectObject,
-    disconnectObject,
-  };
+  return addSignalSupport({ visible }, JS_EMITTER);
 }
 
 /**
@@ -268,7 +253,7 @@ export function installGnomeGlobals(options = {}) {
   global.display = display;
   global.workspace_manager = workspaceManager;
   // Shell window-manager (minimize/unminimize/show-tile-preview signals).
-  global.window_manager = addSignalSupport({});
+  global.window_manager = addSignalSupport({}, "Shell.WM");
 
   // Optional globals
   let windowGroup = null;
