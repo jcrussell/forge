@@ -67,9 +67,10 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
   after the detach (a move or a drop is detach then attach), since the detach may
   have flattened the container the anchor was in. A monitor or workspace never moves: `detach`
   refuses one with a logged error.
-- **Window modes** (`WINDOW_MODES` in `tree.js`): `TILE`, `FLOAT`, `GRAB_TILE`
-  (being dragged), `DEFAULT`. Float state is the node's `mode`, **not** tree
-  membership — a floating window keeps its node.
+- **Window modes** (`WINDOW_MODES` in `tree.js`): `TILE`, `FLOAT`, `DEFAULT`.
+  Float state is the node's `mode`, **not** tree membership — a floating window
+  keeps its node. A tile being dragged keeps `TILE`; the tree holds it out of
+  the layout as `tree.dragged` until the grab lets go ([rendering.md](rendering.md#grabs--grabjs)).
 
 ## Subsystems
 

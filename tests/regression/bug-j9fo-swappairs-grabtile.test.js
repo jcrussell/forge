@@ -18,8 +18,10 @@ import {
  *
  * Fix: swapPairs normalizes GRAB_TILE -> TILE so neither node keeps GRAB_TILE.
  * (It no longer exchanges modes at all: floats are not swappable, forge-no5x.)
+ * The drag is now the tree's `dragged` node, not a mode: a swap moves the
+ * dragged node and leaves both modes and the drag alone.
  */
-describe("Bug forge-j9fo: swapPairs never leaves a node in GRAB_TILE", () => {
+describe("Bug forge-j9fo: swapPairs leaves the modes and the drag alone", () => {
   let ctx;
 
   beforeEach(() => {
@@ -28,7 +30,7 @@ describe("Bug forge-j9fo: swapPairs never leaves a node in GRAB_TILE", () => {
 
   afterEach(() => ctx.cleanup());
 
-  it("normalizes a transferred GRAB_TILE mode to TILE", () => {
+  it("keeps both nodes tiled and the dragged node dragged", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const reference = createMockWindow({ id: 2001 });
     const dragged = createMockWindow({ id: 2002 });
@@ -36,11 +38,14 @@ describe("Bug forge-j9fo: swapPairs never leaves a node in GRAB_TILE", () => {
     const draggedNode = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, dragged);
 
     referenceNode.mode = WINDOW_MODES.TILE;
-    draggedNode.mode = WINDOW_MODES.GRAB_TILE;
+    draggedNode.mode = WINDOW_MODES.TILE;
+    ctx.tree.dragged = draggedNode;
 
     ctx.tree.swapPairs(draggedNode, referenceNode, false);
 
-    expect(referenceNode.isGrabTile()).toBe(false);
-    expect(draggedNode.isGrabTile()).toBe(false);
+    expect(referenceNode.mode).toBe(WINDOW_MODES.TILE);
+    expect(draggedNode.mode).toBe(WINDOW_MODES.TILE);
+    expect(ctx.tree.dragged).toBe(draggedNode);
+    expect(monitor.childNodes).toEqual([draggedNode, referenceNode]);
   });
 });

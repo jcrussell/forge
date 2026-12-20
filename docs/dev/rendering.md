@@ -47,7 +47,7 @@ stacked/tabbed containers' `ancestorRects`), `laidOut`, the drop `preview` and i
 | State | Entered by | While in it |
 |---|---|---|
 | `IDLE` | `release()` | — |
-| `MOVE_TILE` | a move grab of a tile | the tile is out of the layout (`GRAB_TILE`), the render is frozen, motion previews the drop |
+| `MOVE_TILE` | a move grab of a tile | the tile is out of the layout (`tree.dragged`), the render is frozen, motion previews the drop |
 | `MOVE_FLOAT` | a move of a float or an untracked window, an op that is neither | motion does nothing |
 | `RESIZE` | a pointer resize | motion lays the neighbours out live |
 | `KEY_RESIZE` | `resize()` | each press resizes from the first press's snapshot; the `manual-resize-end` timer ends it 120 ms after the last |

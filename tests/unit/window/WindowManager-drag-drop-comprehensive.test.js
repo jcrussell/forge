@@ -87,7 +87,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       expect(() => wm().moveWindowToPointer(null, false)).not.toThrow();
     });
 
-    it("should do nothing when focusNodeWindow mode is not GRAB_TILE", () => {
+    it("should do nothing when focusNodeWindow is not dragged", () => {
       const monitor = getMonitor();
 
       const { nodeWindow: target } = createWindowWithRect(monitor, {
@@ -99,7 +99,7 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       const { nodeWindow: dragged } = createWindowWithRect(
         monitor,
         { x: 0, y: 0, width: 1920, height: 1080 },
-        WINDOW_MODES.TILE // Not GRAB_TILE
+        WINDOW_MODES.TILE // Not dragged
       );
 
       setPointer(100, 540);
