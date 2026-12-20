@@ -54,6 +54,7 @@ export const SHELL_SIGNALS = {
     "notify::wm-class",
     "notify::window-type",
   ],
+  "Meta.WindowActor": ["destroy", "first-frame"],
   "Shell.WM": ["minimize", "unminimize", "show-tile-preview"],
   "Clutter.Actor": CLUTTER_ACTOR,
   "St.Widget": ST_WIDGET,

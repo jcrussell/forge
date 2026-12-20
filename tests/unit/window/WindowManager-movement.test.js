@@ -103,6 +103,25 @@ describe("WindowManager - Movement & Positioning", () => {
       wm().move(metaWindow, rect);
       expect(moveResizeSpy).toHaveBeenCalled();
     });
+
+    it("moves a tracked window once its actor emits first-frame", () => {
+      const metaWindow = createMockWindow({ workspace: ctx.workspaces[0] });
+      const windowActor = metaWindow.get_compositor_private();
+      const renderTreeSpy = vi.spyOn(wm(), "renderTree").mockImplementation(() => {});
+      const moveResizeSpy = vi.spyOn(metaWindow, "move_resize_frame");
+      const rect = { x: 100, y: 100, width: 800, height: 600 };
+
+      // The handler is connected with the mock actor's own connect
+      wm()._awaitFirstFrame(metaWindow, () => wm().trackWindow(null, metaWindow));
+      wm().move(metaWindow, rect);
+      expect(moveResizeSpy).not.toHaveBeenCalled();
+
+      windowActor.emit("first-frame", windowActor);
+
+      expect(renderTreeSpy).toHaveBeenCalledWith("window-first-frame", true);
+      wm().move(metaWindow, rect);
+      expect(moveResizeSpy).toHaveBeenCalled();
+    });
   });
 
   describe("move", () => {
