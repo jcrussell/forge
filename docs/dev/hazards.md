@@ -252,6 +252,46 @@ returns -1 with a critical.
 - **Gap:** `workspace-skip-tile` marks still name positions, so a workspace GNOME
   inserts mid-list shifts which workspace a mark covers (forge-6hzt).
 
+### 12. Tree surgery outside the tree
+A node left its container on five paths (a close, the keyboard move, a drop,
+monocle, render's `cleanTree`), each repeating part of the clean-up after it:
+removing the containers it emptied, fixing shares, leaving a tabbed group of one
+tab, flattening a container left holding only a container. Each path did a
+different subset (forge-wtwb, forge-u7iq), at a different time (forge-dq36: a drop's
+clean-up re-oriented the split the drop had just picked), and `appendChild` /
+`insertBefore` moved a node out of wherever it was, so an insert next to a sibling
+read before the move could land the node in a container already gone. A drop moved
+a monitor node into another monitor (forge-dync), and `split()` left the window's
+original node outside the tree.
+
+- **Mechanism:** `Tree.detach(node)` is the one way a window or container leaves
+  its container, and settles what it leaves in one place
+  ([architecture.md](architecture.md#the-tiling-tree)); `removeNode` is detach plus
+  forgetting the node's tabs, and a move, a drop or monocle is detach then
+  `Tree.attach(node, container, anchor, position)`, with the anchor read after the
+  detach. A monitor or workspace never moves: `detach` refuses one with a logged
+  error. `split()` moves the node itself into the new container.
+- **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
+  `removeChild`, on a write to a node's `parentNode` / `childNodes` (or a
+  `childNodes` slot, length or mutating method) anywhere in `lib/` but `tree.js`,
+  in every config block that sets the rule
+  (`tests/unit/eslint-rules/tree-links-in-tree-js.test.js`).
+- **Guardrail (tests):** `Node.appendChild` / `insertBefore` log a `Forge: reparent`
+  error for a node still in a container, which fails the unit test that does it
+  (and the e2e log scan), then move it as before. The seeded property test
+  (`tests/unit/tree/Tree-operations-property.test.js`) runs add, close, moves, swap,
+  the split and layout commands, float, minimize, drops and monocle through the
+  window manager with render stubbed, so `cleanTree` never tidies up, and fails on
+  any `verifyIntegrity` violation or a window lost from the tree after any step; a
+  known failure is tolerated only by its bead's entry, which must still be hit.
+- **Guardrail (runtime):** `verifyIntegrity` reports `empty-con`, `con-chain` and
+  `monitor-children`.
+- **Gap:** re-homing a window onto another workspace's node (`Tree.rehome`) moves
+  whole subtrees and settles the shares itself, so it does not detach, and can
+  leave a container chain that render's `cleanTree` flattens.
+  `WorkspaceManager.sortWorkspaceNodes` reorders the root's children through an
+  alias the lint does not see.
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME

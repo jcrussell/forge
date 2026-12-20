@@ -73,6 +73,7 @@ describe("WindowManager - minimize/unminimize (_onMinimizeChange)", () => {
     // An outer container holds the parent (0.6) beside a window (0.4)
     const outer = ctx.tree.createNode(grandparent.nodeValue, NODE_TYPES.CON, new Bin());
     outer.layout = LAYOUT_TYPES.HSPLIT;
+    parent.parentNode.removeChild(parent);
     outer.appendChild(parent);
     const sibling = ctx.tree.createNode(outer.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
     parent.percent = 0.6;

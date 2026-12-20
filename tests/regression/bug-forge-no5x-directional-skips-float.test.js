@@ -69,7 +69,9 @@ describe("Bug forge-no5x: directional ops skip floating tree siblings", () => {
 
   it("move(B, RIGHT) at the tiled edge is a no-op that keeps percents", () => {
     // [A, F, B] → B is the rightmost tiled child; the float after it is no neighbour.
-    b.parentNode.appendChild(f);
+    const container = b.parentNode;
+    f.parentNode.removeChild(f);
+    container.appendChild(f);
     expect(ctx.tree.move(b, MotionDirection.RIGHT)).toBe(true);
 
     expect(a.percent).toBe(0.7);

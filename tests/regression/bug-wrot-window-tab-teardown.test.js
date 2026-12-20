@@ -71,7 +71,8 @@ describe("Bug forge-wrot/forge-5r0j: window tab teardown on removeChild, idempot
     const tab = w1.tab;
     expect(tab).toBeTruthy();
 
-    // appendChild reparents via removeChild; the moved window must keep its tab.
+    // A reparent takes the window out with removeChild; it must keep its tab.
+    tabbedCon.removeChild(w1);
     monitor.appendChild(w1);
 
     expect(w1.tab).toBe(tab);

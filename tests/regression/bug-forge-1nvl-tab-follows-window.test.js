@@ -37,6 +37,7 @@ describe("a window that leaves a tab group takes its tab along", () => {
     // As the real St.BoxLayout: unusable once destroyed
     tab.destroy = () => finalizeActor(tab);
 
+    source.removeChild(moved);
     target.appendChild(moved);
     monitor.removeChild(source);
 
