@@ -103,6 +103,16 @@ const windowStateOwned = [
   },
 ];
 
+// A window rule's mode compared with "float" or "tile" outside rules.js: rule
+// matching that belongs in rules.js floatDecision (docs/dev/hazards.md § 9).
+const ruleModeOutsideRules = ["left", "right"].map((side) => ({
+  selector: `BinaryExpression[${side}.property.name='mode'][${
+    side === "left" ? "right" : "left"
+  }.value=/^(float|tile)$/]`,
+  message:
+    'Match window rules in rules.js (floatDecision), which keeps their precedence: compare a rule\'s mode with "float" or "tile" only there.',
+}));
+
 module.exports = [
   {
     // Lint for the extension's own ES-module sources under js.configs.recommended plus the
@@ -144,10 +154,41 @@ module.exports = [
     },
   },
   {
+    // Whether a window floats is decided in one place, rules.js, from the facts
+    // WindowManager._windowFacts reads (docs/dev/hazards.md § 9). Anywhere else
+    // in the shell, comparing a rule's mode with "float" or "tile" is matching
+    // rules against a window again, outside the precedence rules.js keeps.
+    files: ["lib/extension/**/*.js"],
+    ignores: ["lib/extension/rules.js"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...gnome51Removed,
+        ...windowStateOwned,
+        ...ruleModeOutsideRules,
+      ],
+    },
+  },
+  {
     // The window state record's owner
     files: ["lib/extension/utils.js"],
     rules: {
-      "no-restricted-syntax": ["error", ...gnome51Removed],
+      "no-restricted-syntax": ["error", ...gnome51Removed, ...ruleModeOutsideRules],
+    },
+  },
+  {
+    // rules.js is a plain function of its arguments, so the tests run it as a
+    // table without a shell: it imports nothing and reads no shell global.
+    files: ["lib/extension/rules.js"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportDeclaration, ImportExpression",
+          message: "rules.js imports nothing: the window manager passes it the facts it reads.",
+        },
+      ],
+      "no-restricted-globals": ["error", "global", "imports"],
     },
   },
   {

@@ -169,6 +169,28 @@ little (forge-q729, forge-74yh), a fullscreen float that held the pin
   asserts every (state, event) cell, and the class 7 lint keeps the old flags
   from coming back as expandos.
 
+### 9. Float decision spread across the window manager
+Whether a window floats read the `Meta.Window` in several `WindowManager` methods
+(rule matching, the role test, the fixed-size test), so a new reason to float or
+a fix to the precedence went wherever the window was read, and an ordering bug
+between the steps was fixed ad hoc (forge-jbkg, forge-11k, forge-n29i, forge-5k24).
+
+- **Mechanism:** `rules.js` `floatDecision(facts, rules)` is the whole decision,
+  in the order of [rules.md § Precedence](../user/rules.md#precedence), and
+  returns the step that settled it and the rules that matched (what the
+  diagnostics snapshot reports). `WindowManager._windowFacts` is the one place
+  that reads what it reads of a window. `processFloats` still applies it on
+  every render, adding the workspace and monitor skip lists.
+- **Guardrail (blocking):** `no-restricted-syntax` (in `eslint.config.js`) bans
+  comparing a rule's `mode` with `"float"` or `"tile"` in `lib/extension/`
+  outside `rules.js`, and bans imports and shell globals in `rules.js`
+  (`tests/unit/eslint-rules/float-rules-in-rules-js.test.js`). The precedence and
+  what each rule matches are a table in `tests/unit/extension/rules.test.js`.
+- **To add a reason to float:** a fact in `_windowFacts` and a step in
+  `floatDecision`, with a row in the table.
+- **Gap:** the lint catches rule matching, not a window test added next to the
+  decision (e.g. in `processFloats`); review catches that.
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME
