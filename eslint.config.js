@@ -92,14 +92,22 @@ const gnome51Removed = [
 ];
 
 // What Forge keeps about a Meta.Window is one record, `_forge`, reached only
-// through Utils.windowState and forgotten through Utils.resetWindowState, so a
-// new field lands where the release resets it, not as another loose expando
-// nothing clears.
+// through Utils.windowState (to write) or Utils.peekWindowState (to read) and
+// forgotten through Utils.resetWindowState, so a new field lands where the
+// release resets it, not as another loose expando nothing clears.
 const windowStateOwned = [
   {
     selector: "MemberExpression[property.name=/^_forge([A-Z]|$)/]",
     message:
       "Forge's state for a window is its record: use Utils.windowState(metaWindow), and add a field there.",
+  },
+  {
+    // windowState adds a record to a window that has none, so a read through it
+    // sets an expando, which on a finalized wrapper logs a critical
+    selector:
+      "MemberExpression[object.callee.property.name='windowState']:not(AssignmentExpression > MemberExpression.left)",
+    message:
+      "To read a window's state use Utils.peekWindowState(metaWindow), which adds no record: windowState is for writing it.",
   },
 ];
 
