@@ -8,6 +8,7 @@ import {
   createContainerNode,
 } from "../../mocks/helpers/index.js";
 import { Workspace } from "../../mocks/gnome/Meta.js";
+import { WINDOW_MODES } from "../../../lib/extension/window.js";
 
 /**
  * forge-fhen.5: Tree.verifyIntegrity() is the dev-build structural invariant
@@ -15,7 +16,7 @@ import { Workspace } from "../../mocks/gnome/Meta.js";
  * (forge-bomy, forge-v2yz, forge-mo27) at runtime. It walks ROOT over
  * childNodes/parentNode and collects EVERY violation of the canonical rule set
  * (parent-ref, duplicate-node, cycle, depth-exceeded, empty-con, con-chain,
- * window-not-leaf, workspace-sync, monitor-children) rather than stopping at the first. This is the pure
+ * window-not-leaf, workspace-sync, monitor-children, share-sum) rather than stopping at the first. This is the pure
  * in-memory subset of the e2e oracle in bridge.js fuzzCheckInvariants();
  * geometry/shape checks stay in bridge.js.
  */
@@ -151,6 +152,78 @@ describe("forge-fhen.5: Tree.verifyIntegrity structural invariants", () => {
     const rules = rulesOf(ctx.tree);
     expect(rules).toContain("empty-con");
     expect(rules).toContain("window-not-leaf");
+  });
+
+  describe("share-sum", () => {
+    /** Windows in a horizontal split of the monitor with these shares */
+    function split(shares, parent = getWorkspaceAndMonitor(ctx).monitor) {
+      parent.layout = LAYOUT_TYPES.HSPLIT;
+      return shares.map((share) => {
+        const { nodeWindow } = createWindowNode(ctx.tree, parent);
+        nodeWindow.percent = share;
+        return nodeWindow;
+      });
+    }
+
+    it("keeps tiles that all have no share, or shares that sum to 1", () => {
+      split([0, 0, 0]);
+      split([0.5, 0.3, 0.2], createContainerNode(getWorkspaceAndMonitor(ctx).monitor));
+
+      expect(rulesOf(ctx.tree)).toEqual([]);
+    });
+
+    it("flags tiles whose shares do not sum to 1", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      split([0.5, 0.3]);
+
+      const entry = ctx.tree.verifyIntegrity().find((v) => v.rule === "share-sum");
+      expect(entry.ref).toBe(monitor);
+    });
+
+    it("flags a tile with no share beside tiles that have one", () => {
+      split([0.6, 0.4, 0]);
+
+      expect(rulesOf(ctx.tree)).toEqual(["share-sum"]);
+    });
+
+    it("flags a float, a minimized window or a container of those that keeps a share", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const [, float] = split([0.5, 0.2, 0.5]);
+      float.mode = WINDOW_MODES.FLOAT;
+      expect(rulesOf(ctx.tree)).toEqual(["share-sum"]);
+
+      float.mode = WINDOW_MODES.TILE;
+      float.nodeValue.minimized = true;
+      expect(rulesOf(ctx.tree)).toEqual(["share-sum"]);
+
+      float.nodeValue.minimized = false;
+      float.percent = 0;
+      monitor.childNodes.forEach((n) => (n.percent = 0));
+      const con = createContainerNode(monitor, LAYOUT_TYPES.VSPLIT);
+      split([0], con)[0].mode = WINDOW_MODES.FLOAT;
+      con.percent = 0.25;
+      expect(rulesOf(ctx.tree)).toEqual(["share-sum"]);
+    });
+
+    it("leaves a stacked or tabbed group's shares and a place that does not tile alone", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const [a] = split([0.5, 0.2]);
+      a.mode = WINDOW_MODES.FLOAT;
+      monitor.layout = LAYOUT_TYPES.STACKED;
+      expect(rulesOf(ctx.tree)).toEqual([]);
+
+      monitor.layout = LAYOUT_TYPES.HSPLIT;
+      ctx.settings.set_string("workspace-skip-tile", "0");
+      expect(rulesOf(ctx.tree)).toEqual([]);
+      ctx.settings.set_string("workspace-skip-tile", "");
+      ctx.settings.set_string("monitor-skip-tile", "0");
+      expect(rulesOf(ctx.tree)).toEqual([]);
+      ctx.settings.set_string("monitor-skip-tile", "");
+      ctx.settings.set_boolean("tiling-mode-enabled", false);
+      expect(rulesOf(ctx.tree)).toEqual([]);
+      ctx.settings.set_boolean("tiling-mode-enabled", true);
+      expect(rulesOf(ctx.tree)).toEqual(["share-sum"]);
+    });
   });
 
   describe("workspace-sync and monitor-children", () => {
