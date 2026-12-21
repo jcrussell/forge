@@ -320,6 +320,12 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     return this._transient_for;
   }
 
+  find_root_ancestor() {
+    let root = this;
+    for (let p = this.get_transient_for(); p; p = p.get_transient_for()) root = p;
+    return root;
+  }
+
   get_id() {
     return this.id;
   }
