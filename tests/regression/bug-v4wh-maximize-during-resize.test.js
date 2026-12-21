@@ -8,6 +8,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { Rectangle, GrabOp } from "../mocks/gnome/Meta.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-v4wh: a maximize/fullscreen landing inside the 120ms keyboard-resize
@@ -119,7 +120,7 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
   it("ends the grab without unmaximizing a window still awaiting its first frame", () => {
     const { metaWindow1, node1 } = buildResizingSplit();
 
-    metaWindow1.forgeAwaitingFirstFrame = true;
+    windowState(metaWindow1).awaitingFirstFrame = true;
     metaWindow1.maximized_vertically = true;
 
     ctx.windowManager.updateMetaPositionSize(metaWindow1, "size-changed");
