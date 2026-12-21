@@ -271,9 +271,12 @@ original node outside the tree.
   detach. A monitor or workspace never moves: `detach` refuses one with a logged
   error. `split()` moves the node itself into the new container.
 - **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
-  `removeChild`, on a write to a node's `parentNode` / `childNodes` (or a
-  `childNodes` slot, length or mutating method) anywhere but `tree.js`
-  (`tests/unit/eslint-rules/tree-links-in-tree-js.test.js`).
+  `removeChild`, `appendChild` or `insertBefore`, on a write to a node's
+  `parentNode` / `childNodes` (or a `childNodes` slot, length or mutating method),
+  and on `childNodes` held in a variable, where a mutating call would pass unseen,
+  anywhere but `tree.js` (`tests/unit/eslint-rules/tree-links-in-tree-js.test.js`).
+  A workspace node goes in and is reordered through `Tree.insertWorkspaceNode` and
+  `Tree.sortWorkspaces`.
 - **Guardrail (tests):** `Node.appendChild` / `insertBefore` log a `Forge: reparent`
   error for a node still in a container, which fails the unit test that does it
   (and the e2e log scan), then move it as before. The seeded property test
@@ -288,9 +291,9 @@ original node outside the tree.
   chains made outside `detach`: the stacked and tabbed toggles and a center drop
   turn the split in a group of one into a group (forge-90vk, pinned in the property
   test), and re-homing a window onto another workspace's node (`Tree.rehome`) moves
-  whole subtrees without a detach (it settles the shares where they land).
-  `WorkspaceManager.sortWorkspaceNodes` reorders the root's children through an
-  alias the lint does not see.
+  whole subtrees without a detach (it settles the shares where they land). The
+  lint sees an alias made by `=` only: one passed as an argument, destructured or
+  picked by a ternary passes it.
 
 ### 13. Grab state spread over the window manager and the nodes
 What Forge kept about a grab lived in window-manager fields (`grabOp`,

@@ -143,9 +143,11 @@ const workspaceIndexKeys = [
 // no-restricted-syntax selectors for the tree-surgery class (forge-l1qb.6). A node
 // leaves its container through Tree.detach, which settles what it leaves (empty
 // containers, shares, a group of one tab, a container chain) in one place, and
-// goes back in through Tree.attach. Outside tree.js nothing calls removeChild or
-// writes a node's parentNode or childNodes, so no caller repeats part of that
-// clean-up or skips it.
+// goes back in through Tree.attach. Outside tree.js nothing calls removeChild,
+// appendChild or insertBefore, writes a node's parentNode or childNodes, or holds
+// childNodes in a variable (where a mutating call would pass unseen), so no
+// caller repeats part of that clean-up or skips it.
+const treeLinkMessage = "Only tree.js links nodes: move a node with Tree.detach and Tree.attach.";
 const treeOwned = [
   {
     selector: "CallExpression[callee.property.name='removeChild']",
@@ -155,17 +157,27 @@ const treeOwned = [
   {
     selector:
       "AssignmentExpression > MemberExpression.left[property.name=/^(parentNode|childNodes|_parent|_nodes)$/]",
-    message: "Only tree.js links nodes: move a node with Tree.detach and Tree.attach.",
+    message: treeLinkMessage,
   },
   {
     selector:
       "AssignmentExpression > MemberExpression.left[object.property.name=/^(childNodes|_nodes)$/]",
-    message: "Only tree.js links nodes: move a node with Tree.detach and Tree.attach.",
+    message: treeLinkMessage,
   },
   {
     selector:
       "CallExpression[callee.object.property.name=/^(childNodes|_nodes)$/][callee.property.name=/^(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)$/]",
-    message: "Only tree.js links nodes: move a node with Tree.detach and Tree.attach.",
+    message: treeLinkMessage,
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(appendChild|insertBefore)$/]",
+    message: treeLinkMessage,
+  },
+  {
+    selector:
+      ":matches(VariableDeclarator > MemberExpression.init, AssignmentExpression > MemberExpression.right)[property.name=/^(childNodes|_nodes)$/]",
+    message:
+      "Only tree.js links nodes, and a childNodes alias hides a mutating call from this lint: read node.childNodes in place, copy it ([...node.childNodes]), or add a Tree method.",
   },
 ];
 
