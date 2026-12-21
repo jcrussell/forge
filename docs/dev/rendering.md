@@ -89,7 +89,7 @@ nodeWindow.float = isFloatingExempt(w) || !workspaceTiled(w) || !monitorTiled(w)
 
 There is **no persisted-float guard**. Consequence: any `Meta.Window` property
 change that should affect tiling (e.g. `notify::wm-class`, `notify::above`) must be
-wired to a per-window signal in `trackWindow` that calls `renderTree()`, or the
+wired to a per-window signal (`_bindWindowSignals`, from `trackWindow`) that calls `renderTree()`, or the
 float decision is never re-evaluated.
 
 ## `tree.render → processNode → apply` — `tree.js`
@@ -152,11 +152,16 @@ maximize itself) — prove them with unit tests at the `move()`/`apply()` level.
 
 ## Tree reload vs. render
 
-`tree.reload()` (`tree.js`) is the **only full tree wipe**: it clears children,
-recreates `WORKSPACE`/`MONITOR` nodes, then re-tracks windows **flat** (default
-`HSPLIT`/`VSPLIT`) — so **`STACKED`/`TABBED` layouts and nesting are lost across a
-reload**. It is invoked only from `enable()` and the no-monitor-node fallback
-inside `trackWindow` (`reloadTree`, `window.js`).
+`tree.reload()` (`tree.js`) is the **only full tree wipe**: it clears children and
+recreates `WORKSPACE`/`MONITOR` nodes. `reloadTree` (`window.js`) then re-tracks
+the windows **flat** (default `HSPLIT`/`VSPLIT`) and puts the `STACKED`/`TABBED`
+groups back: `snapshotLayoutGroups` before the wipe, `restoreLayoutGroups` after
+(forge-bqa, forge-4y80). A group, with any split nested inside it, comes back
+where at least two of its windows land under one parent again, with equal
+shares. **Splits nested outside a stacked/tabbed group, every share, and a group
+whose windows scattered are lost across a reload.** It runs from `enable()`,
+where the tree is new and empty so there is nothing to keep, and from the
+no-monitor-node fallback inside `trackWindow`.
 
 Everything else **preserves** the tree by routing to `renderTree` (which never
 clears containers): workareas-changed, workspace add/remove/reorder,
@@ -164,7 +169,7 @@ active-workspace, and monitors-changed all re-track or re-render without wiping.
 Each `WORKSPACE` node holds its `Meta.Workspace`, so a reorder only sorts the
 root's children back into index order (`WorkspaceManager.sortWorkspaceNodes`).
 So a plain resume or monitor change does **not** lose layout — only a window-created
-event that can't find its monitor/workspace node does. Confirm the trigger from logs before
+event that can't find its monitor/workspace node reloads. Confirm the trigger from logs before
 "fixing" lost-layout reports.
 
 ## Floating subsystem

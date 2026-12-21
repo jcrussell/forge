@@ -36,7 +36,7 @@ describe("rules.js floatDecision: precedence", () => {
     ["a window with no title floats", { title: null }, [], true, "role"],
     ["a window with an empty title floats", { title: "" }, [], true, "role"],
     ["a window the user pinned on top floats", { above: true }, [], true, "role"],
-    ["a window the user pinned to every workspace floats", { sticky: true }, [], true, "role"],
+    ["a window Mutter keeps on every workspace floats", { sticky: true }, [], true, "role"],
     ["a fixed-size window floats", { fixedSize: true }, [], true, "fixed-size"],
     ["a class float rule floats", {}, [classFloat], true, "float-rule"],
     ["a class tile rule tiles", {}, [classTile], false, "class-tile-rule"],
