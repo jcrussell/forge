@@ -67,6 +67,21 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
   after the detach (a move or a drop is detach then attach), since the detach may
   have flattened the container the anchor was in. A monitor or workspace never moves: `detach`
   refuses one with a logged error.
+- **Shares:** a node's `percent` is its share of its split. In a split where
+  windows tile, the tiles either all have no share (an even split) or have
+  shares summing to 1, and a float, a minimized window or a container of those
+  has none (`verifyIntegrity`'s `share-sum`). `Tree.settle(container)` keeps
+  that rule from the container up to its monitor after anything changes which
+  children tile or where they are: a tile with no share beside shared ones is
+  new there and takes an equal share while the others keep their proportions
+  (i3's `con_fix_percent`), and one that left gives its share to the rest.
+  `detach`, `attach`, `rehome` and `resetShares` settle; the render's
+  `processFloats` settles every window's container once their modes are
+  decided, and a minimize or unminimize settles at once. A stacked or tabbed
+  group's children, and every window where windows do not tile
+  (`Tree.tilesHere`: tiling off, `workspace-skip-tile`, `monitor-skip-tile`),
+  keep their shares for when they are a split or tile again. A resize gives
+  shares through `Tree.setShares(container, Map)`.
 - **Window modes** (`WINDOW_MODES` in `tree.js`): `TILE`, `FLOAT`, `DEFAULT`.
   Float state is the node's `mode`, **not** tree membership — a floating window
   keeps its node. A tile being dragged keeps `TILE`; the tree holds it out of

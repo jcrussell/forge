@@ -78,6 +78,14 @@ describe("windows that leave", () => {
       check("H[A T[C D]]");
     });
 
+    it("with tiling off the group stays for when it is on again", () => {
+      screen.build("H[T[V[A B] D E] C]");
+      screen.set("tiling-mode-enabled", false);
+      screen.close("A");
+      screen.set("tiling-mode-enabled", true);
+      check("H[T[V[B] D E] C]");
+    });
+
     it("auto-reorient-on-close turns a split to its shape", () => {
       start({ "auto-reorient-on-close": true });
       screen.build("H[A H[B C D]]");
