@@ -20,13 +20,6 @@ describe("known layout bugs", () => {
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   });
 
-  it.fails("a held expand key stops at the neighbour (forge-n25a)", () => {
-    screen.build("H[A B C]");
-    const { A } = screen.frames();
-    for (let i = 0; i < 12; i++) screen.command("B", "WindowExpand", { amount: 60 });
-    expect(screen.frames().A).toEqual(A);
-  });
-
   it.fails.each(["swap", "move"])("%s goes past a minimized window (forge-m74h)", (verb) => {
     screen.build("H[A B C]");
     screen.minimize("B");

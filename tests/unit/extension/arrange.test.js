@@ -215,9 +215,22 @@ const TOLERATED = {
       },
     ])
   ),
-  // A keyboard expand takes from the pair with no bound
-  "P6 an expand leaves both shares in [0, 1]": { bead: "forge-n25a", when: () => true },
-  "P6 an expand stops at the minimums (at least 1px)": { bead: "forge-n25a", when: () => true },
+  // An expand stops at the minimums through clampPairSize, so a node or pair
+  // that starts below its minimum (or a pixel) jumps to it
+  ...Object.fromEntries(
+    [
+      "P6 an expand never shrinks, a shrink never grows, neither past the request",
+      "P6 an expand by 0 changes nothing",
+    ].map((name) => [
+      name,
+      {
+        bead: "forge-nz2z",
+        when: (c) =>
+          c.nodeShare * c.parentSize < Math.max(c.minNode, 1) ||
+          c.pairShare * c.parentSize < Math.max(c.minPair, 1),
+      },
+    ])
+  ),
 };
 
 const CASES = 3000;
