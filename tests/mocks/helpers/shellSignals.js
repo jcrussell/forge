@@ -31,6 +31,7 @@ export const SHELL_SIGNALS = {
     "showing-desktop-changed",
     "in-fullscreen-changed",
     "workareas-changed",
+    "notify::focus-window",
   ],
   "Meta.WorkspaceManager": [
     "showing-desktop-changed",
