@@ -34,6 +34,7 @@ load-bearing**:
 ```
 tree.pruneDeadWindows()              // drop finalized windows; one would throw out of every later step
 processFloats()                      // classify every window TILE vs FLOAT
+_placeDialogs()                      // a dialog over its parent (_placeDialog)
 _reconcileFullscreenFloatDemotion()  // after processFloats, which re-pins floats
 tree.render(from)                    // compute rects + move tiled windows
 handleMaximizeOnSingle()             // maximize a lone tiled window per monitor
