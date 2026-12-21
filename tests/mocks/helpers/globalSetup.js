@@ -117,15 +117,18 @@ export function createMockWorkspaceManager(options = {}) {
     // remove_workspace_internal: relocate the windows to a neighbour, activate
     // it if the removed workspace was active, drop it from the list, emit
     // active-workspace-changed if the active index shifted, then
-    // workspace-removed with the index it had.
+    // workspace-removed with the index it had. Each window it relocates
+    // (set_workspace_state) is added to the neighbour, which emits
+    // window-added (meta_workspace_add_window), then emits workspace-changed.
     remove_workspace: vi.fn((ws) => {
       const index = wsArray.indexOf(ws);
       if (index < 0 || wsArray.length === 1) return;
       const neighbour = wsArray[index - 1] ?? wsArray[index + 1];
       for (const metaWindow of [...ws._windows]) {
         ws._windows.splice(ws._windows.indexOf(metaWindow), 1);
-        neighbour._windows.push(metaWindow);
         metaWindow.change_workspace?.(neighbour);
+        neighbour._windows.push(metaWindow);
+        neighbour.emit("window-added", neighbour, metaWindow);
         metaWindow.emit?.("workspace-changed", metaWindow);
       }
       if (ws === active) {

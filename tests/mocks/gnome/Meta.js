@@ -329,7 +329,10 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   move_to_monitor(monitorIndex) {
     // Mutter reads window->monitor unchecked here; without one the shell crashes.
     if (this._monitor < 0) throw new Error("libmutter crash: move_to_monitor without a monitor");
+    if (monitorIndex === this._monitor) return;
     this._monitor = monitorIndex;
+    // meta_window_main_monitor_changed: the display tells, from inside the move
+    global.display?.emit?.("window-entered-monitor", global.display, monitorIndex, this);
   }
 
   appears_focused() {
