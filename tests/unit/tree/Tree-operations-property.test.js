@@ -34,19 +34,7 @@ const STEPS = 40;
 const MAX_WINDOWS = 8;
 
 /** @type {{bead: string, step: string, rule: string}[]} */
-const KNOWN = [
-  // The share rule (share-sum) is broken by each helper that settles only part
-  // of what a step changes: a float, a minimized window or a container of
-  // those keeps a share (redistributeSiblingPercent scales every child), a
-  // window that tiles again or a new one waits for the render's processFloats
-  // to take its share (sharePending), a new window beside resized ones has
-  // none until then.
-  ...["add", "close", "float", "minimize", "monocle"].map((step) => ({
-    bead: "forge-l1qb.7",
-    step,
-    rule: "share-sum",
-  })),
-];
+const KNOWN = [];
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -67,6 +55,7 @@ const DIRECTIONS = {
   moveDown: MotionDirection.DOWN,
 };
 const SIZE = { width: 1920, height: 1080 };
+const FLOAT = WINDOW_MODES.FLOAT;
 
 function runSession(seed, hits) {
   const rng = mulberry32(seed);
@@ -98,7 +87,11 @@ function runSession(seed, hits) {
     const metaWindow = createMockWindow({ id: `s${seed}-w${++created}`, workspace });
     metaWindow.get_monitor = () => monitorOf(metaWindow);
     workspace._windows.push(metaWindow);
-    const node = tree.createNode(parent.nodeValue, NODE_TYPES.WINDOW, metaWindow);
+    // As trackWindow and the render's processFloats do: a new window floats
+    // until its mode is decided, then tiles and takes its share
+    const node = tree.createNode(parent.nodeValue, NODE_TYPES.WINDOW, metaWindow, FLOAT);
+    node.mode = WINDOW_MODES.TILE;
+    tree.settle(node.parentNode);
     const index = Math.max(0, monitorOf(metaWindow));
     metaWindow.move_resize_frame(false, index * SIZE.width, 0, SIZE.width, SIZE.height);
     // Where a render would have laid it out
@@ -159,13 +152,11 @@ function runSession(seed, hits) {
       focus(node);
       command("LayoutTabbedToggle");
     },
-    // As the window manager's mode change does: a float gives up its share,
-    // a window that tiles again takes one
+    // As the render's processFloats does: a float gives up its share, a
+    // window that tiles again takes one
     float: (node) => {
-      const tiled = node.isTile();
-      node.mode = tiled ? WINDOW_MODES.FLOAT : WINDOW_MODES.TILE;
-      if (tiled) tree.dropShare(node);
-      else tree.takeShare(node);
+      node.mode = node.isTile() ? WINDOW_MODES.FLOAT : WINDOW_MODES.TILE;
+      tree.settle(node.parentNode);
     },
     minimize: (node) => {
       const metaWindow = node.nodeValue;

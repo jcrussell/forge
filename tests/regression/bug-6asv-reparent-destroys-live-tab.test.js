@@ -79,7 +79,7 @@ describe("Bug forge-6asv: reparenting a tabbed CON does not leave its children w
     const t2 = w2.tab;
 
     // Reparent the intact tabbed CON — drives removeChild's decoration-destroy path.
-    ctx.tree.rehome(tabbedCon, destNode);
+    ctx.tree.rehome([tabbedCon], destNode);
 
     // The whole CON moved; its windows survived inside it under destNode.
     expect(destNode.childNodes).toContain(tabbedCon);
@@ -140,7 +140,7 @@ describe("Bug forge-6asv: reparenting a tabbed CON does not leave its children w
     const t1 = w1.tab;
     const tInner = innerCon.tab;
 
-    ctx.tree.rehome(tabbedCon, destNode);
+    ctx.tree.rehome([tabbedCon], destNode);
 
     // The inner CON survived inside the moved tabbed CON; its dead header tab ref
     // and _tabRep must be cleared so _ensureConTab rebuilds rather than early

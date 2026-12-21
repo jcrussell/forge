@@ -90,8 +90,9 @@ float decision is never re-evaluated.
 
 - **`Tree.render(from)`** (`tree.js`) walks the tree.
 - **`processNode`** (`tree.js`) sets each node's `renderRect` from its share of
-  the parent, applying gaps/margins. Sibling sizes are percentage-based
-  (`computeSizes` / `resetSiblingPercent` in `tree.js`).
+  the parent, applying gaps/margins. Sibling sizes come from their shares
+  (`computeSizes`), which `Tree.settle` keeps to the share rule
+  ([architecture.md](architecture.md#the-tiling-tree)).
 - **`apply`** (`tree.js`) moves **every `mode === TILE` window** to its computed
   `renderRect` via `extWm.move()`.
 

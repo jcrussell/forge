@@ -17,7 +17,7 @@ import {
  * 1. Expand to fill the gap left by the moved window
  * 2. Preserve their relative proportions (not reset to equal sizes)
  *
- * Solution: redistributeSiblingPercent() scales remaining children proportionally
+ * Solution: Tree.settle() scales remaining children proportionally
  * instead of resetting to 0.0 (equal distribution).
  *
  * Example:
@@ -113,8 +113,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
 
       // 2. Store parent reference, move node, then redistribute (this is what updateMetaWorkspaceMonitor does)
       const existParent = nodeA.parentNode;
-      tree.rehome(nodeA, monitor0Ws1);
-      tree.redistributeSiblingPercent(existParent);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParent);
 
       // Verify window was moved
       expect(monitor0Ws0.childNodes.length).toBe(2);
@@ -172,8 +172,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move A first
       windowA._workspace = ctx.workspaces[1];
       const existParentA = nodeA.parentNode;
-      tree.rehome(nodeA, monitor0Ws1);
-      tree.redistributeSiblingPercent(existParentA);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParentA);
 
       // After moving A: B=50%/75%=66.7%, C=25%/75%=33.3%
       expect(nodeB.percent).toBeCloseTo(0.6667, 3);
@@ -182,8 +182,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move B second
       windowB._workspace = ctx.workspaces[1];
       const existParentB = nodeB.parentNode;
-      tree.rehome(nodeB, monitor0Ws1);
-      tree.redistributeSiblingPercent(existParentB);
+      tree.rehome([nodeB], monitor0Ws1);
+      tree.settle(existParentB);
 
       // After moving B: C becomes 100% (only child, scaled from 33.3%/33.3%)
       expect(nodeC.percent).toBeCloseTo(1.0, 3);
@@ -244,8 +244,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move window A to workspace 1
       windowA._workspace = ctx.workspaces[1];
       const existParent = nodeA.parentNode;
-      tree.rehome(nodeA, monitor0Ws1);
-      tree.redistributeSiblingPercent(existParent);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParent);
 
       // After moving A: B=60%/80%=75%, C=20%/80%=25%
       expect(nodeB.percent).toBeCloseTo(0.75, 3);
@@ -291,12 +291,12 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move window A to workspace 1
       windowA._workspace = ctx.workspaces[1];
       const existParent = nodeA.parentNode;
-      tree.rehome(nodeA, monitor0Ws1);
-      tree.redistributeSiblingPercent(existParent);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParent);
 
-      // With no percentages set, should fallback to equal distribution
-      expect(nodeB.percent).toBeCloseTo(0.5, 3);
-      expect(nodeC.percent).toBeCloseTo(0.5, 3);
+      // With no percentages set, they stay unset: an equal split
+      expect(nodeB.percent).toBe(0);
+      expect(nodeC.percent).toBe(0);
 
       // Process tree
       tree.processNode(tree);

@@ -103,8 +103,7 @@ describe("Tree.detach and Tree.attach", () => {
 
     expect(monitor.childNodes).toEqual([nodes[2], nodes[0], a, nodes[1], b, nodes[3]]);
     expect(ctx.tree.getNodeByType(NODE_TYPES.WINDOW)).toHaveLength(6);
-    // attach does not settle the shares yet (forge-l1qb.7)
-    expect(ctx.tree.verifyIntegrity().filter((v) => v.rule !== "share-sum")).toEqual([]);
+    expect(ctx.tree.verifyIntegrity()).toEqual([]);
   });
 
   it("moves into a container the detach flattens: the node lands where its children went", () => {

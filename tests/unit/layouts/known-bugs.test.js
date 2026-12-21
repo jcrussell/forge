@@ -6,7 +6,6 @@ import { LayoutScreen } from "../../mocks/helpers/layoutScreen.js";
  * fails once it is fixed: then make it a plain `it` and move it beside its feature.
  */
 describe("known layout bugs", () => {
-  const WIDTH = 1912;
   let screen;
   beforeEach(() => {
     screen = new LayoutScreen();
@@ -34,14 +33,4 @@ describe("known layout bugs", () => {
     screen[verb]("A", "Right");
     check("H[C A]");
   });
-
-  it.fails.each(["minimize", "float"])(
-    "resize and expand beside a window that does not tile (%s, forge-zyqo)",
-    (leave) => {
-      screen.build("H[A B C]");
-      screen[leave]("B");
-      screen.command("A", "WindowExpand", { amount: 80 });
-      check(`H[A:${WIDTH / 2 + 80} C:${WIDTH / 2 - 80}]`, 3);
-    }
-  );
 });

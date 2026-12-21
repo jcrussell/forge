@@ -16,7 +16,7 @@ import {
  * a quarter instead of a third beside two equal siblings.
  *
  * Fix: a container that gave its share up takes one again when a tile joins it
- * (Tree.takeContainerShare), as it already did when its own tile unminimized.
+ * (Tree.settle), as it already did when its own tile unminimized.
  */
 describe("Bug forge-431n: a container that gave up its share takes it back when a tile joins it", () => {
   let ctx;
@@ -91,6 +91,8 @@ describe("Bug forge-431n: a container that gave up its share takes it back when 
     ctx.tree.attachNode = nodes.c;
     const win = createMockWindow({ wm_class: "App", id: 6, title: "new" });
     ctx.windowManager.trackWindow(null, win);
+    // The render decides its mode
+    ctx.windowManager.processFloats();
 
     expect(ctx.windowManager.findNodeWindow(win).parentNode).toBe(nodes.c);
     expectThirds(nodes);
@@ -105,6 +107,7 @@ describe("Bug forge-431n: a container that gave up its share takes it back when 
 
     ctx.tree.attachNode = c;
     ctx.windowManager.trackWindow(null, createMockWindow({ wm_class: "App", id: 7, title: "n" }));
+    ctx.windowManager.processFloats();
 
     expect(c.percent).toBeCloseTo(1 / 3);
     expect(a.percent / b.percent).toBeCloseTo(2);

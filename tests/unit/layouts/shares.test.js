@@ -257,6 +257,16 @@ describe("shares", () => {
       screen.command("C", "WindowExpand", { amount: 60 });
       check(`H[A:${THIRD} B:${THIRD - 60} C:${THIRD + 60}]`);
     });
+
+    it.each(["minimize", "float"])(
+      "expand beside a window that does not tile trades with the next one (%s, forge-zyqo)",
+      (leave) => {
+        screen.build("H[A B C]");
+        screen[leave]("B");
+        screen.command("A", "WindowExpand", { amount: 80 });
+        check(`H[A:${WIDTH / 2 + 80} C:${WIDTH / 2 - 80}]`);
+      }
+    );
   });
 
   describe("groups", () => {

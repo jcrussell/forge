@@ -19,7 +19,7 @@ import {
  * or that minimizes gives up its share (Tree.dropShare), and takes one when it
  * tiles again (Tree.takeShare), in processFloats, which every render runs.
  * Windows that tile again together each take an equal share; a window floated
- * for a missing title or class is a float like any other.
+ * only while its title or class is missing gets its own share back.
  */
 describe("Bug forge-dm2a: a window that floats or minimizes keeps its siblings' shares", () => {
   const FLOAT_ACTION = { name: "FloatToggle", x: "center", y: "center", width: 0.65, height: 0.75 };
@@ -45,7 +45,11 @@ describe("Bug forge-dm2a: a window that floats or minimizes keeps its siblings' 
     const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
     con.layout = LAYOUT_TYPES.HSPLIT;
     const [a, b, c] = [0.48, 0.32, 0.2].map((percent) => {
-      const win = createMockWindow({ wm_class: "App", allows_resize: true });
+      const win = createMockWindow({
+        wm_class: "App",
+        allows_resize: true,
+        workspace: ctx.workspaces[0],
+      });
       win.get_wm_class = () => `App${percent}`;
       const node = ctx.tree.createNode(con.nodeValue, NODE_TYPES.WINDOW, win);
       node.mode = WINDOW_MODES.TILE;
@@ -189,7 +193,7 @@ describe("Bug forge-dm2a: a window that floats or minimizes keeps its siblings' 
     }
   });
 
-  it("a window floated for a missing title gives up its share, as any float", () => {
+  it("a window floated for a missing title gets its share back with the title", () => {
     const { a, b, c } = buildABC();
     const title = c.nodeValue.get_title();
 
@@ -203,18 +207,47 @@ describe("Bug forge-dm2a: a window that floats or minimizes keeps its siblings' 
     c.nodeValue.get_title = () => title;
     ctx.windowManager.processFloats();
     expect(c.isFloat()).toBe(false);
+    [0.48, 0.32, 0.2].forEach((share, i) => expect([a, b, c][i].percent).toBeCloseTo(share));
+    expect(ctx.tree.verifyIntegrity()).toEqual([]);
+  });
+
+  it("a window floated for a missing title and then by the user takes an equal share", () => {
+    const { c } = buildABC();
+    const title = c.nodeValue.get_title();
+    ctx.display.get_focus_window.mockReturnValue(c.nodeValue);
+
+    c.nodeValue.get_title = () => "";
+    ctx.windowManager.processFloats();
+    c.nodeValue.get_title = () => title;
+    ctx.windowManager.command(FLOAT_ACTION);
+    expect(c.isFloat()).toBe(true);
+    ctx.windowManager.command(FLOAT_ACTION);
     expect(c.percent).toBeCloseTo(1 / 3);
-    expect(a.percent / b.percent).toBeCloseTo(1.5);
+  });
+
+  it("a window that joins other windows while its title is missing takes an equal share", () => {
+    const { a, b, c } = buildABC();
+    const row = ctx.tree.split(a, "HORIZONTAL", true);
+    ctx.tree.rehome([b], row, true);
+    [a.percent, b.percent] = [0.7, 0.3];
+    const title = c.nodeValue.get_title();
+    c.nodeValue.get_title = () => "";
+    ctx.windowManager.processFloats();
+    expect(c.keptShare).toBeGreaterThan(0);
+
+    ctx.tree.rehome([c], row, true);
+    c.nodeValue.get_title = () => title;
+    ctx.windowManager.processFloats();
+    expect(c.percent).toBeCloseTo(1 / 3);
   });
 
   it("a workspace that stops tiling and tiles again keeps every share", () => {
     const { a, b, c } = buildABC();
-    const tiled = vi.spyOn(ctx.windowManager, "isActiveWindowWorkspaceTiled");
 
-    tiled.mockReturnValue(false);
+    ctx.settings.set_string("workspace-skip-tile", "0");
     ctx.windowManager.processFloats();
     expect(c.isFloat()).toBe(true);
-    tiled.mockReturnValue(true);
+    ctx.settings.set_string("workspace-skip-tile", "");
     ctx.windowManager.processFloats();
     expect([a.percent, b.percent, c.percent]).toEqual([0.48, 0.32, 0.2]);
   });
