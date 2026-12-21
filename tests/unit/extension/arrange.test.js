@@ -7,6 +7,7 @@ import {
   dropRegions,
   dropZone,
   expandShares,
+  frameHolds,
   groupLayout,
   inset,
   sharesKeepingSiblings,
@@ -217,9 +218,6 @@ const TOLERATED = {
   // A keyboard expand takes from the pair with no bound
   "P6 an expand leaves both shares in [0, 1]": { bead: "forge-n25a", when: () => true },
   "P6 an expand stops at the minimums (at least 1px)": { bead: "forge-n25a", when: () => true },
-  // Float drop regions, edges included: the far edge is the neighbour's
-  "P7 every region has whole-pixel edges": { bead: "forge-gnow", when: () => true },
-  "P7 a point outside the frame is in none": { bead: "forge-gnow", when: () => true },
 };
 
 const CASES = 3000;
@@ -610,6 +608,9 @@ describe("P7: drop zones", () => {
     all.filter((c) => inFrame(c.rect, c.point)),
     (c) => zoneOf(c) === DROP_ZONES.NONE
   );
+  check("P7 the target finder's frame is [x, x + width)", all, (c) => {
+    return frameHolds(c.rect, c.point) !== inFrame(c.rect, c.point);
+  });
   check(
     "P7 a point outside the frame is in none",
     all.filter((c) => !inFrame(c.rect, c.point)),
