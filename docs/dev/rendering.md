@@ -19,6 +19,12 @@ of GNOME signals that follow one user action collapse into one layout pass.
   live, and `move()` skips the grabbed window itself.
 - Otherwise it schedules the idle body **once** (the `"render"` key of
   `WindowManager.timers`).
+- A render asked for while the pass runs makes the idle run one more pass
+  (`_renderAgain`). Mutter emits `position-changed`, `size-changed` and
+  `window-entered-monitor` from inside the pass's own moves, and their handlers
+  can change the tree after the layout read it. The second pass moves nothing
+  the first did not, so it settles there; the idle stops after
+  `RENDER_PASSES_MAX` passes and logs if it is still asked for.
 
 The idle body first re-checks the same condition (`_renderSuppressed()`), so a
 freeze or tiling-off that lands after scheduling skips the render. Otherwise it
