@@ -102,6 +102,12 @@ const windowStateOwned = [
       "Forge's state for a window is its record: use Utils.windowState(metaWindow), and add a field there.",
   },
   {
+    // the same for a loose expando without the underscore (forgeNewDialog)
+    selector: "MemberExpression[property.name=/^forge[A-Z]/]",
+    message:
+      "Forge's state for a window is its record: use Utils.windowState(metaWindow), and add a field there.",
+  },
+  {
     // windowState adds a record to a window that has none, so a read through it
     // sets an expando, which on a finalized wrapper logs a critical
     selector:

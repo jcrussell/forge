@@ -4,6 +4,7 @@ import {
   getWorkspaceAndMonitor,
   createHorizontalLayout,
 } from "../mocks/helpers/index.js";
+import { peekWindowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-8te2: window-maximize-on-single maximized the lone window over the
@@ -66,7 +67,7 @@ describe("Bug forge-8te2: window-maximize-on-single with screen-edge margins", (
     wm().handleMaximizeOnSingle();
 
     expect(only.metaWindow.is_maximized()).toBe(false);
-    expect(only.metaWindow.forgeMaximizedOnSingle).toBe(false);
+    expect(peekWindowState(only.metaWindow).maximizedOnSingle).toBe(false);
     expect(frame(only)).toEqual(only.nodeWindow.renderRect);
   });
 
