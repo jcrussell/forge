@@ -18,8 +18,9 @@ import { WindowType } from "../mocks/gnome/Meta.js";
  * 1 - share. The phantom share then got folded (Bug #330) onto one window,
  * visibly flipping a 60/40 split toward 40/60.
  *
- * Fix: gate insertChildPercent on !isFloatingExempt(metaWindow), so a window
- * that will never tile never disturbs the tiled siblings' percents.
+ * Fix: a new window takes a share only once it tiles (Tree.settle, run by
+ * processFloats), so a window that never tiles never disturbs the tiled
+ * siblings' percents.
  */
 describe("Bug forge-3hsv: a dialog does not claim a tiled share", () => {
   let ctx;
