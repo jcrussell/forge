@@ -23,6 +23,8 @@ bottom). New windows join the focused container.
 
 The container shows one child at a time, with a title bar per child: stacked
 (`Super+Shift+s`) lists them vertically, tabbed (`Super+Shift+t`) as a tab strip.
+A window that joins the container without taking focus stays behind the child it
+shows.
 
 - Each mode can be turned off in Preferences → Tiling; its shortcut then does
   nothing.
