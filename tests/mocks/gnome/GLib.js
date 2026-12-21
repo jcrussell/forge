@@ -62,8 +62,14 @@ export function idle_add(priority, callback) {
   // callback has already run, and released its Timers key, by the time the id
   // comes back, so no id may name a source still pending: a non-zero one would
   // read as a live source to whoever kept it.
+  // As GLib does, it runs again for as long as it returns SOURCE_CONTINUE; a
+  // callback that never stops fails the test instead of hanging it.
   if (typeof callback === "function") {
-    callback();
+    let runs = 0;
+    while (callback() === SOURCE_CONTINUE) {
+      if (++runs > 100)
+        throw new Error("idle_add mock: the callback keeps returning SOURCE_CONTINUE");
+    }
   }
   return 0;
 }
