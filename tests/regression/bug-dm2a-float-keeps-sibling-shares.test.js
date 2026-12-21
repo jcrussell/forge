@@ -19,7 +19,7 @@ import {
  * or that minimizes gives up its share (Tree.dropShare), and takes one when it
  * tiles again (Tree.takeShare), in processFloats, which every render runs.
  * Windows that tile again together each take an equal share; a window floated
- * only for a missing title or class keeps its share.
+ * for a missing title or class is a float like any other.
  */
 describe("Bug forge-dm2a: a window that floats or minimizes keeps its siblings' shares", () => {
   const FLOAT_ACTION = { name: "FloatToggle", x: "center", y: "center", width: 0.65, height: 0.75 };
@@ -189,17 +189,22 @@ describe("Bug forge-dm2a: a window that floats or minimizes keeps its siblings' 
     }
   });
 
-  it("a window floated only for a missing title keeps its share", () => {
+  it("a window floated for a missing title gives up its share, as any float", () => {
     const { a, b, c } = buildABC();
     const title = c.nodeValue.get_title();
 
     c.nodeValue.get_title = () => "";
     ctx.windowManager.processFloats();
     expect(c.isFloat()).toBe(true);
+    expect(c.percent).toBe(0);
+    expect(a.percent / b.percent).toBeCloseTo(1.5);
+    expect(a.percent + b.percent).toBeCloseTo(1);
+
     c.nodeValue.get_title = () => title;
     ctx.windowManager.processFloats();
     expect(c.isFloat()).toBe(false);
-    expect([a.percent, b.percent, c.percent]).toEqual([0.48, 0.32, 0.2]);
+    expect(c.percent).toBeCloseTo(1 / 3);
+    expect(a.percent / b.percent).toBeCloseTo(1.5);
   });
 
   it("a workspace that stops tiling and tiles again keeps every share", () => {
