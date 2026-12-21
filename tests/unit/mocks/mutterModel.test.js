@@ -38,4 +38,21 @@ describe("signals the mocks emit from inside a Mutter call", () => {
     expect(entered.mock.calls).toEqual([[global.display, 1, win]]);
     expect(win.get_monitor()).toBe(1);
   });
+
+  it("make_above and unmake_above notify above only when the value changes", () => {
+    globals = installGnomeGlobals();
+    const win = createMockWindow();
+    const notified = vi.fn();
+    win.connect("notify::above", notified);
+
+    win.make_above();
+    win.make_above();
+    expect(notified).toHaveBeenCalledTimes(1);
+    expect(win.is_above()).toBe(true);
+
+    win.unmake_above();
+    win.unmake_above();
+    expect(notified).toHaveBeenCalledTimes(2);
+    expect(win.is_above()).toBe(false);
+  });
 });
