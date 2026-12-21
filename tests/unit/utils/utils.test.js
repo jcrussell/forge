@@ -21,6 +21,7 @@ import {
   isBeforeZone,
   isDesktopWindow,
   windowState,
+  peekWindowState,
   resetWindowState,
   setPin,
 } from "../../../lib/extension/utils.js";
@@ -646,6 +647,17 @@ describe("Utility Functions", () => {
       expect(state).toEqual({ pin: PIN.NONE, requestedRect: null, focusTime: null });
       expect(windowState(win)).toBe(state);
       expect(windowState(createMockWindow())).not.toBe(state);
+    });
+
+    it("reads a window's record without adding one to a window that has none", () => {
+      const win = createMockWindow();
+      expect(peekWindowState(win)).toEqual({ pin: PIN.NONE, requestedRect: null, focusTime: null });
+      expect(win._forge).toBeUndefined();
+      expect(() => {
+        peekWindowState(win).focusTime = 1;
+      }).toThrow(TypeError);
+      const state = windowState(win);
+      expect(peekWindowState(win)).toBe(state);
     });
 
     it("forgets the requested rect in place and keeps the pin and focus time", () => {

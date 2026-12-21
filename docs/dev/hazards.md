@@ -150,10 +150,14 @@ left on the others, so a window Forge lets go of (disable, a type change, unmana
 carries a stale value into the next track.
 
 - **Guardrail (blocking):** everything Forge keeps about a window is one record,
-  `_forge`, read and written only through `Utils.windowState()` and forgotten in
-  one call, `Utils.resetWindowState()`, from `_releaseWindow` and the `unmanaged`
-  handler. A `no-restricted-syntax` selector in `eslint.config.js` bans any
-  `_forge*` member outside `utils.js` (test:
+  `_forge`, written only through `Utils.windowState()`, read through
+  `Utils.peekWindowState()` and forgotten in one call, `Utils.resetWindowState()`,
+  from `_releaseWindow` and the `unmanaged` handler. `windowState` adds the record
+  to a window that has none, and a read can reach a finalized wrapper (a sibling
+  ranked as a window closes), on which setting an expando logs a critical:
+  `peekWindowState` adds nothing. `no-restricted-syntax` selectors in
+  `eslint.config.js` ban any `_forge*` member outside `utils.js` and a read of a
+  field through `windowState(w).field` (test:
   `tests/unit/eslint-rules/window-state-owner.test.js`), so a new field lands in
   the record.
 - **Kept on purpose:** the reset keeps the pin state, which `disable()` lifts
