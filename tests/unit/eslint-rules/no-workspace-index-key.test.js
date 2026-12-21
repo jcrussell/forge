@@ -24,27 +24,6 @@ describe("eslint.config.js: workspace nodes are not keyed by index", () => {
     expect((await messages(code)).length).toBeGreaterThan(0);
   });
 
-  // A later config block's no-restricted-syntax replaces an earlier one's, so
-  // each block that sets it for these files must carry the selectors
-  it.each([
-    "lib/extension/workspace.js",
-    "lib/extension/monitor.js",
-    "lib/extension/tree.js",
-    "lib/extension/utils.js",
-    "extension.js",
-  ])("fires in %s, as do the other bans there", async (filePath) => {
-    const found = await messages(
-      "tree.findNode(`ws${i}`);\nsignals.set(ws.index(), ids);\nbox.set_vertical(true);\n",
-      filePath
-    );
-    expect(found.map((m) => m.message)).toEqual([
-      expect.stringMatching(/Nodes are found by object/),
-      expect.stringMatching(/ws\{n\}/),
-      expect.stringMatching(/key by the Meta.Workspace/),
-      expect.stringMatching(/GNOME 51/),
-    ]);
-  });
-
   it.each([
     ["the Tree helpers", "tree.workspaceNode(ws);\ntree.monitorNode(ws, 0);\n"],
     ["a node found by its object", "tree.findNode(metaWindow);\n"],

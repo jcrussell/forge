@@ -103,8 +103,9 @@ const windowStateOwned = [
   },
 ];
 
-// A window rule's mode compared with "float" or "tile" outside rules.js: rule
-// matching that belongs in rules.js floatDecision (docs/dev/hazards.md § 9).
+// A window rule's mode compared with "float" or "tile" in the shell outside
+// rules.js: rule matching that belongs in rules.js floatDecision
+// (docs/dev/hazards.md § 9).
 const ruleModeOutsideRules = ["left", "right"].map((side) => ({
   selector: `BinaryExpression[${side}.property.name='mode'][${
     side === "left" ? "right" : "left"
@@ -242,6 +243,32 @@ const shareOwned = [
   },
 ];
 
+// Every guard above, by name. A config block that sets no-restricted-syntax
+// replaces what an earlier block set for the same file, so a block that listed
+// its guards by hand silently dropped the ones it forgot. Each block builds its
+// rule here instead: every guard but the ones it is exempt from (a class's owner
+// omits that class's guard), plus selectors of its own. Adding a guard is one
+// entry, and tests/unit/eslint-rules/shell-guards.test.js asserts which file is
+// exempt from which.
+const shellGuards = {
+  gnome51Removed,
+  windowStateOwned,
+  ruleModeOutsideRules,
+  workspaceIndexKeys,
+  treeOwned,
+  grabRecordOwned,
+  grabOldFields,
+  shareOwned,
+};
+
+function restrictedSyntax({ exempt = [], extra = [] } = {}) {
+  for (const name of exempt) {
+    if (!(name in shellGuards)) throw new Error(`eslint.config.js: no guard named ${name}`);
+  }
+  const guards = Object.entries(shellGuards).filter(([name]) => !exempt.includes(name));
+  return ["error", ...extra, ...guards.flatMap(([, selectors]) => selectors)];
+}
+
 module.exports = [
   {
     // Lint for the extension's own ES-module sources under js.configs.recommended plus the
@@ -280,110 +307,45 @@ module.exports = [
       "local/no-untracked-timeout": "error",
       "local/no-unguarded-window-deref": "error",
       "local/no-raw-window-activation": "error",
-      "no-restricted-syntax": [
-        "error",
-        ...gnome51Removed,
-        ...windowStateOwned,
-        ...workspaceIndexKeys,
-        ...treeOwned,
-        ...grabRecordOwned,
-        ...grabOldFields,
-        ...shareOwned,
-      ],
+      "no-restricted-syntax": restrictedSyntax(),
     },
   },
   {
-    // Whether a window floats is decided in one place, rules.js, from the facts
-    // WindowManager._windowFacts reads (docs/dev/hazards.md § 9). Anywhere else
-    // in the shell, comparing a rule's mode with "float" or "tile" is matching
-    // rules against a window again, outside the precedence rules.js keeps.
-    files: ["lib/extension/**/*.js"],
-    ignores: ["lib/extension/rules.js"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...gnome51Removed,
-        ...windowStateOwned,
-        ...ruleModeOutsideRules,
-        ...workspaceIndexKeys,
-        ...treeOwned,
-        ...grabRecordOwned,
-        ...grabOldFields,
-        ...shareOwned,
-      ],
-    },
-  },
-  {
-    // The tree's owner links its nodes
+    // The tree's owner links its nodes and gives their shares
     files: ["lib/extension/tree.js"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...gnome51Removed,
-        ...windowStateOwned,
-        ...ruleModeOutsideRules,
-        ...workspaceIndexKeys,
-        ...grabRecordOwned,
-        ...grabOldFields,
-      ],
-    },
+    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["treeOwned", "shareOwned"] }) },
   },
   {
     // The window state record's owner
     files: ["lib/extension/utils.js"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...gnome51Removed,
-        ...ruleModeOutsideRules,
-        ...workspaceIndexKeys,
-        ...treeOwned,
-        ...grabRecordOwned,
-        ...grabOldFields,
-        ...shareOwned,
-      ],
-    },
+    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["windowStateOwned"] }) },
   },
   {
     // The grab record's owner
     files: ["lib/extension/grab.js"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...gnome51Removed,
-        ...windowStateOwned,
-        ...ruleModeOutsideRules,
-        ...workspaceIndexKeys,
-        ...treeOwned,
-        ...grabOldFields,
-        ...shareOwned,
-      ],
-    },
+    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["grabRecordOwned"] }) },
   },
   {
     // rules.js is a plain function of its arguments, so the tests run it as a
     // table without a shell: it imports nothing and reads no shell global.
     files: ["lib/extension/rules.js"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "ImportDeclaration, ImportExpression",
-          message: "rules.js imports nothing: the window manager passes it the facts it reads.",
-        },
-        ...treeOwned,
-        ...grabRecordOwned,
-        ...grabOldFields,
-        ...shareOwned,
-      ],
+      "no-restricted-syntax": restrictedSyntax({
+        exempt: ["ruleModeOutsideRules"],
+        extra: [
+          {
+            selector: "ImportDeclaration, ImportExpression",
+            message: "rules.js imports nothing: the window manager passes it the facts it reads.",
+          },
+        ],
+      }),
       "no-restricted-globals": ["error", "global", "imports"],
     },
   },
   {
+    // The GNOME 51 shims call what GNOME 51 removed on the releases that have it
     files: ["lib/extension/compat.js"],
-    rules: {
-      "no-restricted-syntax": "off",
-    },
+    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["gnome51Removed"] }) },
   },
   {
     // forge-fhen.12: no-untracked-connect targets the disable()-leak class, which
@@ -400,21 +362,21 @@ module.exports = [
     // misc/signalTracker.js, which the prefs process never loads, so a call there
     // throws "not a function". lib/shared is imported by prefs too. Their
     // GObject.Object typing (types/signal-tracker.d.mts) can't tell the processes
-    // apart, so this is what catches it.
+    // apart, so this is what catches it. Prefs and lib/shared match no window
+    // against the rules (sortFloatOverrides lists the user's float rules), so the
+    // rule-mode guard is for the shell's own code.
     files: ["lib/prefs/**/*.js", "prefs.js", "lib/shared/**/*.js"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...gnome51Removed,
-        ...windowStateOwned,
-        {
-          selector: "CallExpression[callee.property.name=/^(connectObject|disconnectObject)$/]",
-          message:
-            "connectObject/disconnectObject exist only in the shell process (signalTracker.js), not in prefs: keep the handler id and disconnect() it.",
-        },
-        ...treeOwned,
-        ...shareOwned,
-      ],
+      "no-restricted-syntax": restrictedSyntax({
+        exempt: ["ruleModeOutsideRules"],
+        extra: [
+          {
+            selector: "CallExpression[callee.property.name=/^(connectObject|disconnectObject)$/]",
+            message:
+              "connectObject/disconnectObject exist only in the shell process (signalTracker.js), not in prefs: keep the handler id and disconnect() it.",
+          },
+        ],
+      }),
     },
   },
   {
