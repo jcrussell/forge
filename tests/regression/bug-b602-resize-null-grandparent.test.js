@@ -13,7 +13,7 @@ import { Rectangle, GrabOp, MotionDirection } from "../mocks/gnome/Meta.js";
  * Bug forge-b602: in the cross-container branch of _handleResizing, once
  * parentNodeForFocus = resizePairForWindow.parentNode.childNodes[index] resolves
  * to a live node, the code reads `parentNodeForFocus.parentNode.rect` and calls
- * `_normalizeSiblingPercents(parentNodeForFocus.parentNode)`. The forge-34c6
+ * `setShares(parentNodeForFocus.parentNode, …)`. The forge-34c6
  * guard only checked parentNodeForFocus itself, not its parentNode — a resolved
  * sibling whose parentNode is null (detached/finalized while still lingering in
  * the childNodes array) throws a TypeError inside the live size-changed handler.

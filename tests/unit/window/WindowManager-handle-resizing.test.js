@@ -383,10 +383,11 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       wm()._handleResizing(nodeWindow1);
 
-      // Grabbed window grew; the floating window is left untouched; the delta
-      // reached the next TILED sibling (window3), proving window2 was skipped.
+      // Grabbed window grew; the floating window holds no share (the share
+      // rule); the delta reached the next TILED sibling (window3), proving
+      // window2 was skipped.
       expect(nodeWindow1.percent).toBeGreaterThan(0.333);
-      expect(nodeWindow2.percent).toBeCloseTo(0.333, 3);
+      expect(nodeWindow2.percent).toBe(0);
       expect(Math.abs(nodeWindow3.percent - 0.333)).toBeGreaterThan(0.02);
       expect(nodeWindow1.percent).toBeGreaterThan(nodeWindow3.percent);
     });
@@ -434,9 +435,9 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       wm()._handleResizing(nodeWindow1);
 
-      // Minimized window2 is skipped; the delta reaches window3.
+      // Minimized window2 is skipped (and holds no share); the delta reaches window3.
       expect(nodeWindow1.percent).toBeGreaterThan(0.333);
-      expect(nodeWindow2.percent).toBeCloseTo(0.333, 3);
+      expect(nodeWindow2.percent).toBe(0);
       expect(Math.abs(nodeWindow3.percent - 0.333)).toBeGreaterThan(0.02);
       expect(nodeWindow1.percent).toBeGreaterThan(nodeWindow3.percent);
     });
@@ -543,7 +544,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
     });
   });
 
-  describe("_normalizeSiblingPercents", () => {
+  describe("_shareMap and setShares", () => {
     it("should normalize percents to sum to 1", () => {
       const metaWindow1 = createMockWindow({
         rect: new Rectangle({ x: 0, y: 0, width: 960, height: 1080 }),
@@ -566,7 +567,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       nodeWindow2.percent = 0.6;
 
       // Total is 1.2, should be normalized
-      wm()._normalizeSiblingPercents(monitor);
+      ctx.tree.setShares(monitor, wm()._shareMap(monitor));
 
       const total = nodeWindow1.percent + nodeWindow2.percent;
       expect(total).toBeCloseTo(1, 5);
