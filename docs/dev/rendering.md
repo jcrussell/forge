@@ -98,7 +98,10 @@ float decision is never re-evaluated.
 - **`processNode`** (`tree.js`) sets each node's `renderRect` from its share of
   the parent, applying gaps/margins. Sibling sizes come from their shares
   (`computeSizes`), which `Tree.settle` keeps to the share rule
-  ([architecture.md](architecture.md#the-tiling-tree)).
+  ([architecture.md](architecture.md#the-tiling-tree)). The tree gathers what
+  the layout reads (shares, minimum sizes, gaps, margins, bar height) and the
+  arithmetic is `arrange.js`: `sizes`, `splitSlot`, `inset`, `applyMargins`,
+  `groupLayout` and `tabStrip`.
 - **`apply`** (`tree.js`) moves **every `mode === TILE` window** to its computed
   `renderRect` via `extWm.move()`.
 

@@ -363,6 +363,24 @@ module.exports = [
     },
   },
   {
+    // arrange.js is the layout arithmetic, numbers and rects in and out, so
+    // the tests check it as properties without a shell: it imports nothing and
+    // reads no shell global.
+    files: ["lib/extension/arrange.js"],
+    rules: {
+      "no-restricted-syntax": restrictedSyntax({
+        extra: [
+          {
+            selector: "ImportDeclaration, ImportExpression",
+            message:
+              "arrange.js imports nothing: the tree passes it the sizes, shares and settings it reads.",
+          },
+        ],
+      }),
+      "no-restricted-globals": ["error", "global", "imports"],
+    },
+  },
+  {
     // The GNOME 51 shims call what GNOME 51 removed on the releases that have it
     files: ["lib/extension/compat.js"],
     rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["gnome51Removed"] }) },

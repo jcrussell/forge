@@ -25,10 +25,11 @@ const GUARDS = {
   shares: ["node.percent = 0.5;", /Tree\.settle/],
   // Guards one block adds for its own files
   rulesImports: ['import x from "./y.js";', /rules\.js imports nothing/],
+  arrangeImports: ['import z from "./w.js";', /arrange\.js imports nothing/],
   prefsSignals: ["obj.connectObject('x', f, this);", /signalTracker/],
 };
 const ALL = Object.keys(GUARDS);
-const LOCAL = ["rulesImports", "prefsSignals"];
+const LOCAL = ["rulesImports", "arrangeImports", "prefsSignals"];
 // Every guard but the local ones and the file's exemptions, plus its local ones
 const expected = (exempt, local = []) =>
   ALL.filter((g) => !LOCAL.includes(g) && !exempt.includes(g)).concat(local);
@@ -44,6 +45,7 @@ const MATRIX = {
   "lib/extension/utils.js": { exempt: ["windowState"] },
   "lib/extension/grab.js": { exempt: ["grabRecord"] },
   "lib/extension/rules.js": { exempt: ["ruleMode"], local: ["rulesImports"] },
+  "lib/extension/arrange.js": { exempt: [], local: ["arrangeImports"] },
   "lib/extension/compat.js": { exempt: ["gnome51"] },
   "lib/shared/logger.js": PREFS,
   "lib/prefs/settings.js": PREFS,
@@ -53,9 +55,9 @@ const MATRIX = {
 describe("eslint.config.js: every shell guard fires everywhere but its owner", () => {
   it.each(Object.entries(MATRIX))("%s", async (filePath, { exempt, local }) => {
     // An import is only valid at the top of a module
-    const code = ["rulesImports", ...ALL.filter((g) => g !== "rulesImports")]
-      .map((g) => GUARDS[g][0])
-      .join("\n");
+    const lines = ALL.map((g) => GUARDS[g][0]);
+    const isImport = (line) => line.startsWith("import");
+    const code = [...lines.filter(isImport), ...lines.filter((l) => !isImport(l))].join("\n");
     const found = (await messages(code, filePath)).map((m) => m.message);
     const fired = ALL.filter((g) => found.some((m) => GUARDS[g][1].test(m)));
     expect(fired).toEqual(expected(exempt, local));
