@@ -16,8 +16,9 @@ import { windowState } from "../../lib/extension/utils.js";
  * right, instead of clearly over its parent. Z-order is already handled
  * (dialog-z-order.test.js); this covers PLACEMENT.
  *
- * Fix: in processFloats(), when a transient dialog overlaps a tiled window
- * other than its parent, recenter it over its parent (clamped to the work area).
+ * Fix: in the render's dialog pass (_placeDialogs), when a transient dialog
+ * overlaps a tiled window other than its parent, recenter it over its parent
+ * (clamped to the work area).
  */
 describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
   let ctx;
@@ -50,6 +51,12 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     ctx.cleanup();
   });
 
+  // What a render does with the windows' modes and the dialogs
+  function place() {
+    ctx.windowManager.processFloats();
+    ctx.windowManager._placeDialogs();
+  }
+
   it("recenters a dialog that lands over the tiled neighbor", () => {
     // Dialog from `parent` but Mutter placed it overlapping the right neighbor.
     const dialog = createMockWindow({
@@ -68,7 +75,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     // Pre-condition: it overlaps the neighbor.
     expect(Utils.rectsOverlap(dialog.get_frame_rect(), neighbor.get_frame_rect())).toBe(true);
 
-    ctx.windowManager.processFloats();
+    place();
 
     const dRect = dialog.get_frame_rect();
     // It is centered over the parent and no longer occluded by the neighbor.
@@ -91,14 +98,14 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
       dialog
     );
 
-    ctx.windowManager.processFloats();
+    place();
 
     const dRect = dialog.get_frame_rect();
     expect(dRect.x).toBe(300);
     expect(dRect.y).toBe(300);
   });
 
-  // forge-spjt: processFloats runs on every render, so without a guard a dialog
+  // forge-spjt: _placeDialogs runs on every render, so without a guard a dialog
   // the user drags over the neighbour is snapped back over its parent.
   it("leaves a dialog where the user dragged it", () => {
     const dialog = createMockWindow({
@@ -113,7 +120,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
       NODE_TYPES.WINDOW,
       dialog
     );
-    ctx.windowManager.processFloats();
+    place();
     expect(dialog.get_frame_rect().x).toBe(280);
 
     ctx.display.get_focus_window.mockReturnValue(dialog);
@@ -121,8 +128,8 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     dialog.move_frame(true, 1100, 200);
     ctx.windowManager._handleGrabOpEnd(ctx.display, dialog, GrabOp.KEYBOARD_MOVING);
     // The grab-op-end and later renders.
-    ctx.windowManager.processFloats();
-    ctx.windowManager.processFloats();
+    place();
+    place();
 
     const dRect = dialog.get_frame_rect();
     expect(dRect.x).toBe(1100);
@@ -147,14 +154,14 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     const dialog = dialogOf(parent, 3007, { x: 0, y: 32, width: 400, height: 300 });
     windowState(dialog).newDialog = true;
 
-    ctx.windowManager.processFloats();
+    place();
 
     expect(dialog.get_frame_rect().x).toBe(280);
     expect(dialog.get_frame_rect().y).toBe(390);
 
     // Once placed, the app or user may move it over its parent.
     dialog.move_frame(true, 10, 10);
-    ctx.windowManager.processFloats();
+    place();
     expect(dialog.get_frame_rect().x).toBe(10);
   });
 
@@ -163,7 +170,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     const dialog = dialogOf(parent, 3008, { x: 280, y: 260, width: 400, height: 300 });
     windowState(dialog).newDialog = true;
 
-    ctx.windowManager.processFloats();
+    place();
 
     expect(dialog.get_frame_rect().y).toBe(260);
   });
@@ -173,7 +180,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     const dialog = dialogOf(parent, 3009, { x: 10, y: 10, width: 400, height: 300 });
     dialog.firstRender = true;
 
-    ctx.windowManager.processFloats();
+    place();
 
     expect(dialog.get_frame_rect().x).toBe(10);
   });
@@ -192,12 +199,12 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     ctx.windowManager._bindSignals();
     ctx.display.emit("window-created", ctx.display, dialog);
     dialog.get_compositor_private().emit("first-frame");
-    ctx.windowManager.processFloats();
+    place();
     ctx.windowManager._releaseWindow(dialog);
 
     // Given a parent, then tracked again (a re-enable)
     vi.spyOn(dialog, "get_transient_for").mockReturnValue(parent);
-    ctx.windowManager.processFloats();
+    place();
 
     expect(dialog.get_frame_rect().x).toBe(10);
   });
@@ -206,11 +213,11 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     const dialog = dialogOf(parent, 3010, { x: 0, y: 32, width: 400, height: 300 });
     windowState(dialog).newDialog = true;
     windowState(dialog).awaitingFirstFrame = true;
-    ctx.windowManager.processFloats();
+    place();
     expect(dialog.get_frame_rect().x).toBe(0);
 
     windowState(dialog).awaitingFirstFrame = false;
-    ctx.windowManager.processFloats();
+    place();
     expect(dialog.get_frame_rect().x).toBe(280);
   });
 
@@ -222,7 +229,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     const dialog = dialogOf(parent, 3011, { x: 1000, y: 0, width: 400, height: 300 });
     windowState(dialog).newDialog = true;
 
-    ctx.windowManager.processFloats();
+    place();
 
     // Centred over the parent would start at y 50, above its work area.
     expect(dialog.get_frame_rect().y).toBe(100);
@@ -244,7 +251,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     // Float it via an explicit override so processFloats keeps it floating.
     ctx.configMgr.windowProps.overrides = [{ wmId: 3005, wmClass: "TestApp", mode: "float" }];
 
-    ctx.windowManager.processFloats();
+    place();
 
     const fRect = floatWin.get_frame_rect();
     expect(fRect.x).toBe(1000);
