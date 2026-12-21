@@ -72,6 +72,7 @@ function runSession(seed, hits) {
   const workspace = ctx.workspaces[0];
   vi.spyOn(wm, "renderTree").mockImplementation(() => {});
   const failures = [];
+  const midDrag = [];
   let created = 0;
 
   const monitors = () => tree.workspaceNode(workspace).childNodes;
@@ -116,6 +117,8 @@ function runSession(seed, hits) {
       [0.5, 0.95],
     ]);
     holdDrag(wm, node, target);
+    // Mid-drag the tree holds too: a forced render checks it (forge-00rh)
+    midDrag.push(...tree.verifyIntegrity().map((v) => `mid-drag ${v.rule}`));
     setPointer(rect.x + rect.width * fx, rect.y + rect.height * fy);
     wm.moveWindowToPointer(node, false);
     // As the grab's end does
@@ -183,7 +186,7 @@ function runSession(seed, hits) {
       // No step but a close takes a window out of the tree
       const lost = kept.filter((w) => !tree.contains(w) || tree.findNode(w.nodeValue) !== w);
       const rules = [
-        ...new Set(tree.verifyIntegrity().map((v) => v.rule)),
+        ...new Set([...midDrag.splice(0), ...tree.verifyIntegrity().map((v) => v.rule)]),
         ...(lost.length > 0 ? ["lost-window"] : []),
       ];
       if (rules.length === 0) continue;
