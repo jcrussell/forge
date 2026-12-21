@@ -19,8 +19,9 @@ import { MotionDirection } from "../../mocks/gnome/Meta.js";
  * drawn from: add a window (on a monitor, in a container or after a window),
  * close one, move it in each direction, swap it, the Split, LayoutToggle,
  * stacked and tabbed commands, float or minimize it, drop it on another window
- * (a tile, or one that floated before the drop) at a random zone, and toggle monocle. The window manager's own methods run;
- * render is stubbed, so cleanTree never tidies up after a step: each step must
+ * (a tile, or one that floated before the drop) at a random zone, grow or shrink it, and toggle monocle. The window
+ * manager's own methods run; render is stubbed, so cleanTree never tidies up
+ * after a step: each step must
  * leave the tree valid by itself (no empty container, no container chain,
  * every monitor in place, the shares of each split following the share rule),
  * and no step but a close takes a window node out of the tree.
@@ -167,6 +168,11 @@ function runSession(seed, hits) {
       wm._onMinimizeChange(metaWindow.minimized ? "minimize" : "unminimize", { metaWindow });
     },
     drop,
+    // A keyboard resize: the shares stop being an even split
+    expand: (node) => {
+      focus(node);
+      wm.expand(pick(rng, [-120, -40, 40, 120]));
+    },
     monocle: (node) => {
       focus(node);
       wm.toggleWorkspaceMonocle();
@@ -175,6 +181,8 @@ function runSession(seed, hits) {
   const names = Object.keys(steps);
 
   try {
+    // Where a render would have laid the monitors out (a resize reads them)
+    monitors().forEach((m, i) => (m.rect = { x: i * SIZE.width, y: 0, ...SIZE }));
     for (let i = 0; i < 3; i++) addWindow(pick(rng, monitors()));
     for (let step = 0; step < STEPS && failures.length === 0; step++) {
       const name = pick(rng, names);
