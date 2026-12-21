@@ -99,7 +99,7 @@ describe("CommandHandler", () => {
   function createMockTree(nodeWindow) {
     return {
       getTiledChildren: vi.fn(() => [nodeWindow]),
-      resetSiblingPercent: vi.fn(),
+      resetShares: vi.fn(),
       move: vi.fn(() => true),
       focus: vi.fn(() => nodeWindow),
       focusSibling: vi.fn(() => nodeWindow),
@@ -156,15 +156,13 @@ describe("CommandHandler", () => {
     it("should reset sibling percentages for parent node", () => {
       commandHandler.execute({ name: "WindowResetSizes" });
 
-      expect(mockTree.resetSiblingPercent).toHaveBeenCalledWith(mockNodeWindow.parentNode);
+      expect(mockTree.resetShares).toHaveBeenCalledWith(mockNodeWindow.parentNode);
     });
 
     it("should reset sibling percentages for grandparent node", () => {
       commandHandler.execute({ name: "WindowResetSizes" });
 
-      expect(mockTree.resetSiblingPercent).toHaveBeenCalledWith(
-        mockNodeWindow.parentNode.parentNode
-      );
+      expect(mockTree.resetShares).toHaveBeenCalledWith(mockNodeWindow.parentNode.parentNode);
     });
 
     it("should render tree after reset", () => {
@@ -178,7 +176,7 @@ describe("CommandHandler", () => {
 
       commandHandler.execute({ name: "WindowResetSizes" });
 
-      expect(mockTree.resetSiblingPercent).not.toHaveBeenCalled();
+      expect(mockTree.resetShares).not.toHaveBeenCalled();
     });
 
     it("should handle missing grandparent gracefully", () => {
@@ -187,7 +185,7 @@ describe("CommandHandler", () => {
       commandHandler.execute({ name: "WindowResetSizes" });
 
       // Should still reset parent
-      expect(mockTree.resetSiblingPercent).toHaveBeenCalledWith(mockNodeWindow.parentNode);
+      expect(mockTree.resetShares).toHaveBeenCalledWith(mockNodeWindow.parentNode);
     });
   });
 
