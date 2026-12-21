@@ -144,6 +144,12 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     return this.title;
   }
 
+  // Test helper: the app sets a new parent. Forge does not listen for
+  // notify::transient-for, so a test renders after it.
+  set_transient_for(parent) {
+    this._transient_for = parent;
+  }
+
   // Mirrors meta_window_get_workspace(): a sticky window reports the active
   // workspace.
   get_workspace() {
