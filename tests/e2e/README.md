@@ -270,8 +270,10 @@ into `global.window_group`: every container decoration (`type "forge-deco"`) mus
 
 **Deliberately NOT invariants** — do not re-add these; the code contradicts them:
 
-- *child percents sum to 1.0* — `computeSizes` sizes each child independently; floats keep
-  stale percents.
+- *child percents sum to 1.0* everywhere — the share rule holds only in a split where
+  windows tile (`share-sum` checks it there): a stacked/tabbed group's children, and every
+  window where nothing tiles, keep their shares for later, and the children of a split may
+  all have none (an even split).
 - *no CON with 0 tiled children* — `cleanTree` keys on `childNodes.length`, so an
   all-floated/minimized CON legitimately survives.
 - *no single-WINDOW-child CON* — `cleanTree` only flattens a CON whose lone child is a CON.
