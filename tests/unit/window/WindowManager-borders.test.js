@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
+import { alignToScale } from "../../../lib/extension/arrange.js";
 import {
   createMockWindow,
   createWindowManagerFixture,
@@ -642,7 +643,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
   });
 
   // Bug #164 (forge-uqx): on Wayland HiDPI, move() aligns the window to buffer
-  // scale via _alignToBufferScale, but showWindowBorders() sized the border from
+  // scale via alignToScale, but showWindowBorders() sized the border from
   // the raw frame rect — so the border ended up offset/smaller than the window.
   describe("Bug #164: HiDPI buffer-scale border alignment", () => {
     beforeEach(() => {
@@ -696,7 +697,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       // forge-hcbz: inset is now dpi-scaled (3 * 2 at this scale) to match the CSS
       // border-width St scales to 6 physical px.
       const inset = 3 * 2;
-      const align = (v) => wm()._alignToBufferScale(v, 2);
+      const align = (v) => alignToScale(v, 2);
       const ax = align(rawRect.x);
       const ay = align(rawRect.y);
       const aw = align(rawRect.width);
@@ -712,7 +713,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
     // integer HiDPI the border painted 3 physical px over window content on every
     // straight edge. The inset must scale by dpi() to match the drawn border width.
     it("scales the border inset by dpi() so the ring stays outside the window", () => {
-      // Already buffer-scale-aligned coords (all even) so _alignToBufferScale is
+      // Already buffer-scale-aligned coords (all even) so alignToScale is
       // identity here, isolating the inset-scaling behavior from the #164 alignment.
       const rect = new Rectangle({ x: 100, y: 100, width: 960, height: 540 });
       const metaWindow = createMockWindow({

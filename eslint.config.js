@@ -263,6 +263,19 @@ const shareOwned = [
   },
 ];
 
+// The layout's arithmetic is lib/extension/arrange.js, where the property tests
+// (tests/unit/extension/arrange.test.js) check that sizes sum to their
+// container, slots tile it and drop zones cover the frame (docs/dev/hazards.md
+// § 15). A rounding in the tree or the window manager is layout arithmetic
+// those tests do not see.
+const roundingOutsideArrange = [
+  {
+    selector: "MemberExpression[object.name='Math'][property.name=/^(floor|round|ceil|trunc)$/]",
+    message:
+      "Layout arithmetic belongs in arrange.js, which the property tests check: add a function there.",
+  },
+];
+
 // Every guard above, by name. A config block that sets no-restricted-syntax
 // replaces what an earlier block set for the same file, so a block that listed
 // its guards by hand silently dropped the ones it forgot. Each block builds its
@@ -333,7 +346,17 @@ module.exports = [
   {
     // The tree's owner links its nodes and gives their shares
     files: ["lib/extension/tree.js"],
-    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["treeOwned", "shareOwned"] }) },
+    rules: {
+      "no-restricted-syntax": restrictedSyntax({
+        exempt: ["treeOwned", "shareOwned"],
+        extra: roundingOutsideArrange,
+      }),
+    },
+  },
+  {
+    // The window manager places windows with the layout's numbers
+    files: ["lib/extension/window.js"],
+    rules: { "no-restricted-syntax": restrictedSyntax({ extra: roundingOutsideArrange }) },
   },
   {
     // The window state record's owner

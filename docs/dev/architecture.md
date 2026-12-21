@@ -97,7 +97,7 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 | `window.js` `WindowManager` | Event hub: binds GNOME signals, tracks windows, owns `renderTree`/`move`, focus. |
 | `grab.js` `Grab` | The grab in progress (a pointer drag or resize, a keyboard resize) as one record, `WindowManager.grab`: its state, snapshots and drop preview, one method per event, one `release()` ([rendering.md](rendering.md#grabs--grabjs)). |
 | `rules.js` | Whether a window floats: `floatDecision(facts, rules)` returns the float or tile, the step that settled it and the rules that matched, from the facts `WindowManager._windowFacts` reads of the window. No imports; `processFloats` applies it on every render. |
-| `arrange.js` | The layout arithmetic: a split's sizes from shares and minimums, a child's slot, the gap inset, the margins, a stacked or tabbed group's content and title bar strip. Numbers and rects in and out, no imports; the tree walks its nodes and asks it where each goes. |
+| `arrange.js` | The layout arithmetic: a split's sizes from shares and minimums, a child's slot, the gap inset, the margins, a stacked or tabbed group's content and title bar strip, how far a resize may move an edge, the drop zones of a tile, buffer-scale alignment. Numbers and rects in and out, no imports; the tree and the window manager gather what it reads and apply what it returns ([hazards.md § 15](hazards.md#15-layout-arithmetic-inside-the-tree-and-the-window-manager)). |
 | `command.js` `CommandHandler` | Turns a user action into tree mutations. |
 | `focus.js` `FocusManager` | Focus tracking and the active-window signal lifecycle. |
 | `decoration.js` `DecorationManager` | Stacked/tabbed decorations and their actors. |
