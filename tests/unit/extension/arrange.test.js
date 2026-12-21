@@ -1,5 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { DROP_ZONES, dropRegions, dropZone } from "../../../lib/extension/arrange.js";
+import {
+  DROP_ZONES,
+  alignToScale,
+  centre,
+  clampPairSize,
+  dropRegions,
+  dropZone,
+  expandShares,
+  groupLayout,
+  inset,
+  sharesKeepingSiblings,
+  sizes,
+  splitSlot,
+  tabStrip,
+} from "../../../lib/extension/arrange.js";
 
 describe("dropRegions", () => {
   it("should calculate correct left region", () => {
@@ -154,4 +168,461 @@ describe("dropZone", () => {
     // Bottom-right corner
     expect(dropZone(regions, [900, 700])).toBe(DROP_ZONES.RIGHT);
   });
+});
+
+// Seeded property tests of the layout arithmetic (docs/dev/hazards.md § 15).
+// Each check runs over CASES seeded random inputs. A check that fails for a
+// known bug is tolerated on the cases `when` picks out, under the bug's bead
+// id, and must still fail on one of them: the fix deletes its entry, so a fix
+// that forgets to, or a check that stops finding the bug, fails here. A
+// failure `when` does not pick out fails as any other.
+const sizesBelowOnePixelEach = (c) => c.total < c.shares.length;
+const TOLERATED = {
+  // Equal tiles get the floor of their share and the last takes the remainder
+  "P1 equal shares differ by at most 1px": { bead: "forge-oq4z", when: () => true },
+  // Fewer pixels than children, minimums that do not fit
+  "P2 none negative": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
+  "P3 inside the container": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
+  "P3 do not overlap": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
+  // A gap too big for the slot is dropped, not shrunk to fit
+  "P4 a bigger gap never gives a bigger frame": {
+    bead: "forge-u8r1",
+    when: (c) => c.rect.width <= c.more * 2 || c.rect.height <= c.more * 2,
+  },
+  // Title bars taller than the group
+  ...Object.fromEntries(
+    [
+      "P5 the content is inside the group",
+      "P5 the title bars are inside the group",
+      "P5 the title bars and the content do not overlap",
+    ].map((name) => [
+      name,
+      { bead: "forge-ahk2", when: (c) => c.barHeight * (c.stacked ? c.count : 1) >= c.rect.height },
+    ])
+  ),
+  // A pair that starts below a minimum that fits jumps to it
+  ...Object.fromEntries(
+    [
+      "P6 a pair resize for no change changes nothing",
+      "P6 a pair resize never goes past the request",
+    ].map((name) => [
+      name,
+      {
+        bead: "forge-nz2z",
+        when: (c) =>
+          c.minFirst + c.minSecond <= c.total && (c.first < c.minFirst || c.second < c.minSecond),
+      },
+    ])
+  ),
+  // A keyboard expand takes from the pair with no bound
+  "P6 an expand leaves both shares in [0, 1]": { bead: "forge-n25a", when: () => true },
+  "P6 an expand stops at the minimums (at least 1px)": { bead: "forge-n25a", when: () => true },
+  // Float drop regions, edges included: the far edge is the neighbour's
+  "P7 every region has whole-pixel edges": { bead: "forge-gnow", when: () => true },
+  "P7 a point outside the frame is in none": { bead: "forge-gnow", when: () => true },
+};
+
+const CASES = 3000;
+
+/** A deterministic PRNG (mulberry32): floats in [0, 1) */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const randInt = (rng, min, max) => min + Math.floor(rng() * (max - min + 1));
+const chance = (rng, p) => rng() < p;
+const pick = (rng, values) => values[randInt(rng, 0, values.length - 1)];
+const sum = (values) => values.reduce((a, b) => a + b, 0);
+
+/** `count` cases built from a seeded rng each */
+const cases = (make, count = CASES) =>
+  Array.from({ length: count }, (_, i) => ({ seed: i + 1, ...make(mulberry32(i + 1)) }));
+
+const randRect = (rng) => ({
+  x: randInt(rng, -3000, 3000),
+  y: randInt(rng, -3000, 3000),
+  width: randInt(rng, 1, 4000),
+  height: randInt(rng, 1, 4000),
+});
+
+const right = (r) => r.x + r.width;
+const bottom = (r) => r.y + r.height;
+const isWhole = (r) => [r.x, r.y, r.width, r.height].every(Number.isInteger);
+const inside = (inner, outer) =>
+  inner.x >= outer.x &&
+  inner.y >= outer.y &&
+  right(inner) <= right(outer) &&
+  bottom(inner) <= bottom(outer);
+const disjoint = (a, b) =>
+  a.width <= 0 ||
+  a.height <= 0 ||
+  b.width <= 0 ||
+  b.height <= 0 ||
+  right(a) <= b.x ||
+  right(b) <= a.x ||
+  bottom(a) <= b.y ||
+  bottom(b) <= a.y;
+
+/**
+ * One check per property: `fails(c)` is true for a case that breaks it. The
+ * check passes when nothing fails, or, when it is tolerated, when something
+ * still does.
+ */
+function property(name, all, fails) {
+  const tolerated = TOLERATED[name];
+  it(tolerated ? `${name} (tolerated: ${tolerated.bead})` : name, () => {
+    const failing = all.filter((c) => fails(c));
+    const known = tolerated ? failing.filter((c) => tolerated.when(c)) : [];
+    const unknown = failing.filter((c) => !known.includes(c)).map((c) => c.seed);
+    expect(unknown.slice(0, 10), `failing seeds, of ${unknown.length}`).toEqual([]);
+    if (tolerated) {
+      expect(
+        known.length,
+        `${tolerated.bead} no longer fails "${name}": delete its entry`
+      ).toBeGreaterThan(0);
+    }
+  });
+}
+
+describe("TOLERATED", () => {
+  it("names only checks that exist", () => {
+    for (const name of Object.keys(TOLERATED)) expect(CHECKS, name).toContain(name);
+  });
+});
+const CHECKS = [];
+const check = (name, all, fails) => {
+  CHECKS.push(name);
+  property(name, all, fails);
+};
+
+describe("P1: sizes from shares", () => {
+  const all = cases((rng) => {
+    const count = randInt(rng, 1, 8);
+    const kind = pick(rng, ["unset", "equal", "random"]);
+    const share = rng();
+    const shares = Array.from({ length: count }, () =>
+      kind === "unset" ? 0 : kind === "equal" ? share : chance(rng, 0.2) ? 0 : rng()
+    );
+    return { total: randInt(rng, 0, 4000), shares, equal: kind !== "random" };
+  });
+  const of = (c) => sizes(c.total, c.shares);
+
+  check("P1 whole pixels, none negative", all, (c) =>
+    of(c).some((s) => !Number.isInteger(s) || s < 0)
+  );
+  check("P1 sum to the total", all, (c) => sum(of(c)) !== c.total);
+  check(
+    "P1 equal shares differ by at most 1px",
+    all.filter((c) => c.equal),
+    (c) => Math.max(...of(c)) - Math.min(...of(c)) > 1
+  );
+  check("P1 the same answer twice, the arguments left alone", all, (c) => {
+    const before = JSON.stringify(c.shares);
+    return JSON.stringify(of(c)) !== JSON.stringify(of(c)) || JSON.stringify(c.shares) !== before;
+  });
+});
+
+describe("P2: sizes with minimums", () => {
+  const all = cases((rng) => {
+    const count = randInt(rng, 1, 8);
+    const total = randInt(rng, 0, 4000);
+    const shares = Array.from({ length: count }, () => (chance(rng, 0.3) ? 0 : rng()));
+    const scale = pick(rng, [50, 300, 1500]);
+    const mins = Array.from({ length: count }, () =>
+      chance(rng, 0.4) ? 0 : randInt(rng, 1, scale)
+    );
+    return { total, shares, mins };
+  });
+  const of = (c) => sizes(c.total, c.shares, c.mins);
+  const fit = all.filter((c) => sum(c.mins) > 0 && sum(c.mins) < c.total);
+
+  check("P2 none negative", all, (c) => of(c).some((s) => s < 0));
+  check("P2 whole pixels that sum to the total", all, (c) => {
+    const s = of(c);
+    return !s.every(Number.isInteger) || sum(s) !== c.total;
+  });
+  check("P2 every minimum, when they fit", fit, (c) => of(c).some((s, i) => s < c.mins[i]));
+  check(
+    "P2 at least 1px each, when they do not fit",
+    all.filter((c) => sum(c.mins) >= c.total && c.total >= c.mins.length),
+    (c) => of(c).some((s) => s < 1)
+  );
+});
+
+describe("P3: split slots", () => {
+  const all = cases((rng) => {
+    const rect = randRect(rng);
+    const horizontal = chance(rng, 0.5);
+    const count = randInt(rng, 1, 8);
+    const shares = Array.from({ length: count }, () => (chance(rng, 0.3) ? 0 : rng()));
+    const mins = chance(rng, 0.5)
+      ? []
+      : Array.from({ length: count }, () => (chance(rng, 0.5) ? 0 : randInt(rng, 1, 1500)));
+    const total = horizontal ? rect.width : rect.height;
+    return { rect, horizontal, total, shares, sizes: sizes(total, shares, mins) };
+  });
+  const slots = (c) => c.sizes.map((_, i) => splitSlot(c.rect, c.horizontal, c.sizes, i));
+
+  check("P3 whole pixels", all, (c) => !slots(c).every(isWhole));
+  check("P3 inside the container", all, (c) => slots(c).some((s) => !inside(s, c.rect)));
+  check("P3 do not overlap", all, (c) => {
+    const s = slots(c);
+    return s.some((a, i) => s.some((b, j) => i < j && !disjoint(a, b)));
+  });
+  check("P3 tile the container", all, (c) => {
+    const s = slots(c);
+    const along = c.horizontal ? ["x", "width", right] : ["y", "height", bottom];
+    const across = c.horizontal ? ["y", "height"] : ["x", "width"];
+    return (
+      s[0][along[0]] !== c.rect[along[0]] ||
+      along[2](s[s.length - 1]) !== along[2](c.rect) ||
+      s.some((a, i) => i > 0 && a[along[0]] !== along[2](s[i - 1])) ||
+      s.some((a) => a[across[0]] !== c.rect[across[0]] || a[across[1]] !== c.rect[across[1]])
+    );
+  });
+});
+
+describe("P3: placing a slot on the screen", () => {
+  const all = cases((rng) => ({
+    value: randInt(rng, -4000, 4000),
+    scale: randInt(rng, 1, 4),
+    outer: randRect(rng),
+    inner: { width: randInt(rng, 1, 4000), height: randInt(rng, 1, 4000) },
+  }));
+
+  // The layout's slots are checked above in logical pixels; on a HiDPI Wayland
+  // display move() rounds them to the buffer scale
+  check("P3 buffer-scale alignment moves a value by at most half the scale", all, (c) => {
+    const aligned = alignToScale(c.value, c.scale);
+    return aligned % c.scale !== 0 || Math.abs(aligned - c.value) > c.scale / 2;
+  });
+  check("P3 a centred rect that fits is whole pixels inside", all, (c) => {
+    if (c.inner.width > c.outer.width || c.inner.height > c.outer.height) return false;
+    const { x, y } = centre(c.outer, c.inner);
+    return !isWhole({ x, y, ...c.inner }) || !inside({ x, y, ...c.inner }, c.outer);
+  });
+});
+
+describe("P4: the gap inset", () => {
+  const all = cases((rng) => {
+    const rect = chance(rng, 0.3)
+      ? { ...randRect(rng), width: randInt(rng, 1, 200), height: randInt(rng, 1, 200) }
+      : randRect(rng);
+    const gap = chance(rng, 0.2) ? 0 : randInt(rng, 1, chance(rng, 0.5) ? 40 : 600);
+    return { rect, gap, more: gap + randInt(rng, 1, 300) };
+  });
+
+  check("P4 the frame is inside the slot", all, (c) => !inside(inset(c.rect, c.gap), c.rect));
+  check("P4 no side is inset by more than the gap", all, (c) => {
+    const f = inset(c.rect, c.gap);
+    return [
+      f.x - c.rect.x,
+      f.y - c.rect.y,
+      right(c.rect) - right(f),
+      bottom(c.rect) - bottom(f),
+    ].some((d) => d < 0 || d > c.gap);
+  });
+  check("P4 a gap of 0 leaves the slot as it is", all, (c) => {
+    return JSON.stringify(inset(c.rect, 0)) !== JSON.stringify(c.rect);
+  });
+  check("P4 a bigger gap never gives a bigger frame", all, (c) => {
+    return !inside(inset(c.rect, c.more), inset(c.rect, c.gap));
+  });
+});
+
+describe("P5: a stacked or tabbed group", () => {
+  const all = cases((rng) => {
+    const rect = chance(rng, 0.3)
+      ? { ...randRect(rng), height: randInt(rng, 1, 300) }
+      : randRect(rng);
+    return {
+      rect,
+      barHeight: randInt(rng, 1, 200) * pick(rng, [1, 2]),
+      count: randInt(rng, 1, 8),
+      stacked: chance(rng, 0.5),
+      position: pick(rng, ["top", "bottom"]),
+    };
+  });
+  const of = (c) => {
+    const { barSize, content } = groupLayout(c.rect, c.barHeight, c.count, c.stacked, c.position);
+    // Without a gap or a border the strip is the group's own band
+    return { content, strip: tabStrip(c.rect, 0, 0, 4, barSize, c.position) };
+  };
+
+  check("P5 the content is inside the group", all, (c) => !inside(of(c).content, c.rect));
+  check("P5 the content is at least 1px high", all, (c) => of(c).content.height < 1);
+  check("P5 the title bars are inside the group", all, (c) => !inside(of(c).strip, c.rect));
+  check("P5 the title bars and the content do not overlap", all, (c) => {
+    const { content, strip } = of(c);
+    return !disjoint(content, strip);
+  });
+});
+
+describe("P6: a resize", () => {
+  const pairs = cases((rng) => {
+    const first = randInt(rng, 0, 2000);
+    const second = randInt(rng, 0, 2000);
+    const total = first + second;
+    return {
+      first,
+      second,
+      total,
+      requested: randInt(rng, -500, total + 500),
+      minFirst: chance(rng, 0.3) ? 0 : randInt(rng, 0, 1500),
+      minSecond: chance(rng, 0.3) ? 0 : randInt(rng, 0, 1500),
+    };
+  });
+  const clamp = (c, requested = c.requested) =>
+    clampPairSize(c.first, c.second, requested, c.minFirst, c.minSecond);
+
+  check("P6 a pair resize stays inside the pair", pairs, (c) => {
+    const size = clamp(c);
+    return size < 0 || size > c.total;
+  });
+  check("P6 a pair resize keeps both minimums when they fit", pairs, (c) => {
+    if (c.minFirst + c.minSecond > c.total) return false;
+    if (c.first < c.minFirst || c.second < c.minSecond) return false;
+    const size = clamp(c);
+    return size < c.minFirst || c.total - size < c.minSecond;
+  });
+  check("P6 a pair resize leaves neither further below its minimum", pairs, (c) => {
+    const size = clamp(c);
+    return size < Math.min(c.first, c.minFirst) || c.total - size < Math.min(c.second, c.minSecond);
+  });
+  check(
+    "P6 a pair resize for no change changes nothing",
+    pairs,
+    (c) => clamp(c, c.first) !== c.first
+  );
+  check("P6 a pair resize never goes past the request", pairs, (c) => {
+    const size = clamp(c);
+    return c.requested >= c.first ? size > c.requested : size < c.requested;
+  });
+
+  const paths = cases((rng) => {
+    const sizes = Array.from({ length: randInt(rng, 1, 6) }, () => randInt(rng, 1, 2000));
+    const index = randInt(rng, 0, sizes.length - 1);
+    const size = sum(sizes) - sizes[index] + randInt(rng, 1, sizes[index] + 1000);
+    return { sizes, index, size };
+  });
+  check("P6 a path resize keeps the other children's sizes", paths, (c) => {
+    const { shares, childSize } = sharesKeepingSiblings(c.sizes, c.index, c.size);
+    return (
+      Math.abs(sum(shares) - 1) > 1e-9 ||
+      shares.some((s) => s < 0 || s > 1) ||
+      childSize !== c.size - (sum(c.sizes) - c.sizes[c.index]) ||
+      shares.some((s, i) => i !== c.index && Math.abs(s * c.size - c.sizes[i]) > 1e-6)
+    );
+  });
+  check("P6 a path resize for no change changes nothing", paths, (c) => {
+    const size = sum(c.sizes);
+    const { shares } = sharesKeepingSiblings(c.sizes, c.index, size);
+    return shares.some((s, i) => s !== c.sizes[i] / size);
+  });
+
+  const expands = cases((rng) => {
+    const parentSize = randInt(rng, 100, 4000);
+    const nodeShare = rng() * 0.9 + 0.05;
+    const pairShare = rng() * (1 - nodeShare);
+    const room = (share) => share * parentSize;
+    return {
+      parentSize,
+      nodeShare,
+      pairShare,
+      delta: pick(rng, [-1, 1]) * randInt(rng, 0, 600),
+      minNode: chance(rng, 0.4) ? 0 : randInt(rng, 0, room(nodeShare)),
+      minPair: chance(rng, 0.4) ? 0 : randInt(rng, 0, room(pairShare)),
+    };
+  });
+  const expand = (c, delta = c.delta) =>
+    expandShares(c.nodeShare, c.pairShare, delta, c.parentSize, c.minNode, c.minPair);
+  const floor = (min, c) => Math.max(min, 1) / c.parentSize - 1e-9;
+
+  check("P6 an expand keeps the pair's combined share", expands, (c) => {
+    const [node, pair] = expand(c);
+    return Math.abs(node + pair - (c.nodeShare + c.pairShare)) > 1e-9;
+  });
+  check("P6 an expand leaves both shares in [0, 1]", expands, (c) =>
+    expand(c).some((s) => s < 0 || s > 1)
+  );
+  check("P6 an expand stops at the minimums (at least 1px)", expands, (c) => {
+    const [node, pair] = expand(c);
+    return (
+      (pair < floor(c.minPair, c) && pair < c.pairShare) ||
+      (node < floor(c.minNode, c) && node < c.nodeShare)
+    );
+  });
+  check(
+    "P6 an expand never shrinks, a shrink never grows, neither past the request",
+    expands,
+    (c) => {
+      const [node] = expand(c);
+      const moved = (node - c.nodeShare) * c.parentSize;
+      return c.delta >= 0
+        ? moved < -1e-6 || moved > c.delta + 1e-6
+        : moved > 1e-6 || moved < c.delta - 1e-6;
+    }
+  );
+  check("P6 an expand by 0 changes nothing", expands, (c) => {
+    const [node, pair] = expand(c, 0);
+    return node !== c.nodeShare || pair !== c.pairShare;
+  });
+});
+
+describe("P7: drop zones", () => {
+  const all = cases((rng) => {
+    const rect = chance(rng, 0.3)
+      ? { ...randRect(rng), width: randInt(rng, 1, 40), height: randInt(rng, 1, 40) }
+      : randRect(rng);
+    // A point in the frame, often on its edges, or just outside
+    const along = (start, size) =>
+      pick(rng, [
+        start,
+        start + size - 1,
+        start + size,
+        start - 1,
+        start + randInt(rng, 0, size - 1),
+        start + randInt(rng, 0, size - 1),
+      ]);
+    return {
+      rect,
+      ratio: pick(rng, [0.3, 0.5]),
+      point: [along(rect.x, rect.width), along(rect.y, rect.height)],
+    };
+  });
+  // The frame holds the pixels [x, x + width): its far edge is its neighbour's
+  const inFrame = (r, [px, py]) => r.x <= px && px < right(r) && r.y <= py && py < bottom(r);
+  const regionsOf = (c) => dropRegions(c.rect, c.ratio);
+  const zoneOf = (c) => dropZone(regionsOf(c), c.point);
+  const NAMES = ["left", "right", "top", "bottom", "center"];
+
+  check("P7 every region has whole-pixel edges", all, (c) =>
+    NAMES.some((n) => !isWhole(regionsOf(c)[n]))
+  );
+  check(
+    "P7 a point in the frame is in a zone",
+    all.filter((c) => inFrame(c.rect, c.point)),
+    (c) => zoneOf(c) === DROP_ZONES.NONE
+  );
+  check(
+    "P7 a point outside the frame is in none",
+    all.filter((c) => !inFrame(c.rect, c.point)),
+    (c) => zoneOf(c) !== DROP_ZONES.NONE
+  );
+  check(
+    "P7 the edge zones and the center do not overlap",
+    all.filter((c) => inFrame(c.rect, c.point)),
+    (c) => {
+      const r = regionsOf(c);
+      const holding = ["left", "right", "center"].filter((n) => inFrame(r[n], c.point));
+      const rows = ["top", "bottom", "center"].filter((n) => inFrame(r[n], c.point));
+      return holding.length > 1 || rows.length > 1;
+    }
+  );
 });

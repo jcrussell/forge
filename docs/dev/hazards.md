@@ -380,6 +380,16 @@ change (forge-nz2z), equal tiles differed by several pixels (forge-oq4z).
 - **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
   an import in `arrange.js`, and on `Math.floor`, `round`, `ceil` or `trunc` in
   `tree.js` and `window.js` (`tests/unit/eslint-rules/shell-guards.test.js`).
+- **Guardrail (tests):** seeded property tests in
+  `tests/unit/extension/arrange.test.js` check each function over random input:
+  sizes are whole pixels that sum to the container, honour minimums that fit and
+  split equal shares within a pixel; slots tile their container; a gap inset
+  stays inside its slot; a group's content and title bars stay inside it apart;
+  a resize keeps the pair's total and minimums and never goes past the request
+  or moves for no change; the drop zones partition the frame `[x, x + width)`.
+  A check that still fails for an open bug is tolerated, on the cases that show
+  it, under the bug's bead id (`TOLERATED`), and must keep failing there until
+  the fix deletes the entry.
 - **Gap:** arithmetic without a rounding (a sum of sizes, an offset) still
   passes the lint in the tree and the window manager; review catches that.
 
