@@ -206,6 +206,13 @@ describe("geometry", () => {
     }
   });
 
+  it("equal tiles differ by a pixel at most (forge-oq4z)", () => {
+    start();
+    for (const letter of "ABCDEF") screen.open(letter);
+    const widths = Object.values(screen.frames()).map(([, , width]) => width);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+  });
+
   it("a lone window without its gap fills the work area, inside the margins", () => {
     start({
       "window-gap-size": 16,

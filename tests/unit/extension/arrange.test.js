@@ -179,8 +179,6 @@ describe("dropZone", () => {
 // failure `when` does not pick out fails as any other.
 const sizesBelowOnePixelEach = (c) => c.total < c.shares.length;
 const TOLERATED = {
-  // Equal tiles get the floor of their share and the last takes the remainder
-  "P1 equal shares differ by at most 1px": { bead: "forge-oq4z", when: () => true },
   // Fewer pixels than children, minimums that do not fit
   "P2 none negative": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
   "P3 inside the container": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
@@ -553,6 +551,17 @@ describe("P6: a resize", () => {
   check("P6 an expand by 0 changes nothing", expands, (c) => {
     const [node, pair] = expand(c, 0);
     return node !== c.nodeShare || pair !== c.pairShare;
+  });
+});
+
+describe("sizes", () => {
+  // forge-oq4z: the remainder goes a pixel at a time from the first child, as
+  // i3 spreads it, with or without minimums
+  it("spreads the rounding remainder a pixel at a time from the first child", () => {
+    expect(sizes(1000, [0, 0, 0])).toEqual([334, 333, 333]);
+    expect(sizes(1000, [0, 0, 0, 0, 0, 0], [100, 100, 100, 100, 100, 100])).toEqual([
+      167, 167, 167, 167, 166, 166,
+    ]);
   });
 });
 
