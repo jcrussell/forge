@@ -354,7 +354,8 @@ holding all of it (forge-c6zo).
   the shell but `tree.js` (`tests/unit/eslint-rules/shares-in-tree-js.test.js`).
 - **Guardrail (tests):** `verifyIntegrity`'s `share-sum` rule, which the seeded
   property test (`tests/unit/tree/Tree-operations-property.test.js`) checks after
-  every step and mid-drag.
+  every step and mid-drag, and the e2e fuzzer's oracle after every step in a real
+  shell.
 - **Gap:** a share written through `Object.assign` or a computed key passes the
   lint. Shares that sum to within 1e-3 of 1 are left as a resize wrote them, so
   the rule allows that much; `computeSizes` scales them anyway.
@@ -370,8 +371,8 @@ holding all of it (forge-c6zo).
   mutations, plus one `WORKSPACE` node per
   Mutter workspace in index order (`workspace-sync`), one `MONITOR` node per
   monitor on each (`monitor-children`), and the share rule in each split where
-  windows tile (`share-sum`, [class 14](#14-shares-settled-piecemeal)); the same rule family the e2e fuzzer
-  checks, run inline on every dev render (log-and-continue).
+  windows tile (`share-sum`, [class 14](#14-shares-settled-piecemeal)); run inline on
+  every dev render (log-and-continue), and by the e2e fuzzer's oracle after every step.
 - **Seeded e2e fuzzer** (`tests/e2e/fuzz/`) — stateless step executor with an
   oracle bundle (liveness eval, `fuzzCheckInvariants`, log scan) after every step;
   ddmin shrinker for repros. Invariant list: `tests/e2e/README.md`.
