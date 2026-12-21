@@ -27,10 +27,6 @@ describe("eslint.config.js: window rules are matched in rules.js", () => {
     }
   );
 
-  it("still flags GNOME 51 removed API there", async () => {
-    expect(await messages("box.set_vertical(true);\n", "lib/extension/window.js")).toHaveLength(1);
-  });
-
   it("allows a node's mode compared with WINDOW_MODES", async () => {
     const code = "export const f = (n, M) => n.mode === M.FLOAT;\n";
     expect(await messages(code, "lib/extension/window.js")).toEqual([]);

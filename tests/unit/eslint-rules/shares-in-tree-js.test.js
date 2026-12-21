@@ -10,8 +10,7 @@ async function messages(code, filePath) {
   return result.messages.filter((m) => m.ruleId === "no-restricted-syntax");
 }
 
-// One file for each config block that sets no-restricted-syntax for shell code:
-// a later block's rule replaces an earlier one's, so each carries the selectors.
+// One file for each config block (shell-guards.test.js checks every guard there)
 const OUTSIDE = [
   "extension.js",
   "lib/extension/window.js",
@@ -50,44 +49,5 @@ describe("eslint.config.js: only tree.js gives shares and sets modes", () => {
     const code =
       "child.percent = 0.0;\nchild.percent /= total;\nnode.mode = mode;\nthis.float = !value;\n";
     expect(await messages(code, "lib/extension/tree.js")).toEqual([]);
-  });
-
-  // Every guard each block sets still fires beside these: [file, guards it carries]
-  const GUARDS = {
-    gnome51: ["box.set_vertical(true);", /GNOME 51/],
-    windowState: ["metaWindow._forgeSetAbove = true;", /Utils\.windowState/],
-    ruleMode: ['const f = rule.mode === "float";', /floatDecision/],
-    workspaceIndex: ["const key = `ws${i}`;", /ws\{n\}/],
-    tree: ["node.parentNode = null;", /Only tree\.js links nodes/],
-    grabRecord: ["tree.dragged = node;", /only grab\.js writes/],
-    grabOld: ["const op = this.grabOp;", /grab record/],
-    shares: ["node.percent = 0.5;", /Tree\.settle/],
-    rulesImports: ['import x from "./y.js";', /rules\.js imports nothing/],
-    prefsSignals: ["obj.connectObject('x', f, this);", /signalTracker/],
-  };
-  const ALL = Object.keys(GUARDS);
-  const without = (...names) => ALL.filter((g) => !names.includes(g));
-  it.each([
-    ["extension.js", without("ruleMode", "rulesImports", "prefsSignals")],
-    ["lib/extension/window.js", without("rulesImports", "prefsSignals")],
-    ["lib/extension/tree.js", without("tree", "shares", "rulesImports", "prefsSignals")],
-    ["lib/extension/utils.js", without("windowState", "rulesImports", "prefsSignals")],
-    ["lib/extension/grab.js", without("grabRecord", "rulesImports", "prefsSignals")],
-    ["lib/extension/rules.js", ["tree", "grabRecord", "grabOld", "shares", "rulesImports"]],
-    ["lib/shared/logger.js", ["gnome51", "windowState", "tree", "shares", "prefsSignals"]],
-  ])("%s keeps every guard its block sets", async (filePath, expected) => {
-    const lines = ALL.map((g) => GUARDS[g][0]);
-    // An import is only valid at the top of a module
-    const code = [
-      lines[ALL.indexOf("rulesImports")],
-      ...lines.filter((_, i) => ALL[i] !== "rulesImports"),
-    ].join("\n");
-    const found = (await messages(code, filePath)).map((m) => m.message);
-    for (const g of ALL) {
-      expect(
-        found.some((m) => GUARDS[g][1].test(m)),
-        `${filePath} ${g}`
-      ).toBe(expected.includes(g));
-    }
   });
 });

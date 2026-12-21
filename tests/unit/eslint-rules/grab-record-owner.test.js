@@ -11,8 +11,6 @@ async function messages(code, filePath) {
   return result.messages.filter((m) => m.ruleId === "no-restricted-syntax");
 }
 
-// A later config block's no-restricted-syntax replaces an earlier one's, so every
-// block that sets it for shell code carries the grab selectors.
 const SHELL_FILES = [
   "lib/extension/window.js",
   "lib/extension/tree.js",
@@ -81,27 +79,4 @@ describe("eslint.config.js: the grab is one record grab.js writes", () => {
       []
     );
   });
-
-  // The guards the earlier classes set in the same blocks still fire beside these
-  it.each(["lib/extension/window.js", "lib/extension/grab.js", "lib/extension/utils.js"])(
-    "keeps the window-state, rule-mode, workspace-index and tree guards in %s",
-    async (filePath) => {
-      const code = [
-        "metaWindow._forgeSetAbove = true;",
-        'const f = rule.mode === "float";',
-        "const key = `ws${i}`;",
-        "box.set_vertical(true);",
-        "node.parentNode = null;",
-      ].join("\n");
-      const found = (await messages(code, filePath)).map((m) => m.message);
-      expect(found.some((m) => /GNOME 51/.test(m))).toBe(true);
-      expect(found.some((m) => /ws\{n\}/.test(m))).toBe(true);
-      expect(found.some((m) => /rules\.js/.test(m))).toBe(true);
-      expect(found.some((m) => /Only tree\.js links nodes/.test(m))).toBe(true);
-      // utils.js owns the window record
-      expect(found.some((m) => /Utils\.windowState/.test(m))).toBe(
-        filePath !== "lib/extension/utils.js"
-      );
-    }
-  );
 });

@@ -190,8 +190,8 @@ between the steps was fixed ad hoc (forge-jbkg, forge-11k, forge-n29i, forge-5k2
   that reads what it reads of a window. `processFloats` still applies it on
   every render, adding the workspace and monitor skip lists.
 - **Guardrail (blocking):** `no-restricted-syntax` (in `eslint.config.js`) bans
-  comparing a rule's `mode` with `"float"` or `"tile"` in `lib/extension/`
-  outside `rules.js`, and bans imports and shell globals in `rules.js`
+  comparing a rule's `mode` with `"float"` or `"tile"` in the shell's own code
+  (`lib/extension/`, `extension.js`) outside `rules.js`, and bans imports and shell globals in `rules.js`
   (`tests/unit/eslint-rules/float-rules-in-rules-js.test.js`). The precedence and
   what each rule matches are a table in `tests/unit/extension/rules.test.js`.
 - **To add a reason to float:** a fact in `_windowFacts` and a step in
@@ -239,8 +239,7 @@ returns -1 with a critical.
 - **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
   a `ws${…}` / `mo${…}ws${…}` template, on `findNode` / `getNodeByValue` with a
   string key, and on a map `get`/`set`/`has`/`delete` keyed by `.index()` or
-  `get_active_workspace_index()`, in every config block that sets the rule for
-  shell code (`tests/unit/eslint-rules/no-workspace-index-key.test.js`).
+  `get_active_workspace_index()` (`tests/unit/eslint-rules/no-workspace-index-key.test.js`).
 - **Guardrail (tests):** the mock `Workspace.index()` throws for a workspace its
   manager no longer lists, and seeded sessions
   (`tests/unit/window/WindowManager-workspace-identity-fuzz.test.js`) add, remove
@@ -273,8 +272,7 @@ original node outside the tree.
   error. `split()` moves the node itself into the new container.
 - **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
   `removeChild`, on a write to a node's `parentNode` / `childNodes` (or a
-  `childNodes` slot, length or mutating method) anywhere in `lib/` but `tree.js`,
-  in every config block that sets the rule
+  `childNodes` slot, length or mutating method) anywhere but `tree.js`
   (`tests/unit/eslint-rules/tree-links-in-tree-js.test.js`).
 - **Guardrail (tests):** `Node.appendChild` / `insertBefore` log a `Forge: reparent`
   error for a node still in a container, which fails the unit test that does it
@@ -316,8 +314,7 @@ lifted early (forge-ds8f, forge-09kp, forge-8g78), a drag a mode write took away
   write to a field of `grab` (`x.grab.f = …`, `grab.f = …`), to `dragged`, or to an
   `initRect` / `pairInitRects` outside `grab.js`, and on the fields the record
   replaced (`grabOp`, `grabMode`, `previewHint`, `GRAB_TILE`, `freezeRender`, …)
-  anywhere, in every block that sets the rule for shell code
-  (`tests/unit/eslint-rules/grab-record-owner.test.js`).
+  anywhere (`tests/unit/eslint-rules/grab-record-owner.test.js`).
 - **Guardrail (tests):** `tests/unit/grab/grab.test.js` names the state each
   event leads to from each state; seeded sessions
   (`tests/unit/window/WindowManager-grab-fuzz.test.js`) replay every event through
@@ -347,9 +344,7 @@ holding all of it (forge-c6zo).
   every window's container once the modes are decided.
 - **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on a
   write to `percent`, `mode`, `float` or `tile`, and on `sharePending`, anywhere in
-  the shell but `tree.js`, in every block that sets the rule
-  (`tests/unit/eslint-rules/shares-in-tree-js.test.js`, which also checks that every
-  other guard each block sets still fires).
+  the shell but `tree.js` (`tests/unit/eslint-rules/shares-in-tree-js.test.js`).
 - **Guardrail (tests):** `verifyIntegrity`'s `share-sum` rule, which the seeded
   property test (`tests/unit/tree/Tree-operations-property.test.js`) checks after
   every step and mid-drag.
@@ -396,3 +391,12 @@ cheapest blocking layer that can catch it: a `tsc` annotation, then a repo-local
 ESLint rule (`eslint-rules/` + a test in `tests/unit/eslint-rules/`), then a
 runtime invariant in `verifyIntegrity`/the fuzzer. Land new rules as `warn` while
 burning down the existing violations, then promote them to `error`.
+
+A `no-restricted-syntax` guard is a list of selectors and one entry in
+`shellGuards` (`eslint.config.js`). Every config block that sets the rule builds
+it with `restrictedSyntax({ exempt, extra })`: all the guards but the ones its
+files are exempt from (the owner of a class: `tree.js`, `utils.js`, `grab.js`,
+`rules.js`, and `compat.js` for the GNOME 51 API), plus selectors of its own. A
+block that set the rule by hand would replace the earlier block's and drop any
+guard it forgot, so don't. `tests/unit/eslint-rules/shell-guards.test.js` is the
+matrix of which guard fires in which file; a new guard is a row there.

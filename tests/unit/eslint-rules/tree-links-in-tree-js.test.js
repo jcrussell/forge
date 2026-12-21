@@ -54,49 +54,4 @@ describe("eslint.config.js: only tree.js links nodes", () => {
       "parent.removeChild(node);\nnode.parentNode = null;\nparent.childNodes.splice(i, 0, node);\n";
     expect(await messages(code, "lib/extension/tree.js")).toEqual([]);
   });
-
-  // A later config block's no-restricted-syntax replaces an earlier one's, so the
-  // block that exempts tree.js must keep every other ban, and each block that
-  // sets the rule for shell code must carry these selectors next to its own
-  it("keeps the other bans in tree.js", async () => {
-    const code = [
-      "w._forgeSetAbove = true;",
-      'if (rule.mode === "float") {}',
-      "tree.findNode(`ws${i}`);",
-      "box.set_vertical(true);",
-      "node.previewHint = null;",
-      "",
-    ].join("\n");
-    const found = (await messages(code, "lib/extension/tree.js")).map((m) => m.message);
-    expect(found).toEqual([
-      expect.stringMatching(/Utils\.windowState/),
-      expect.stringMatching(/rules\.js/),
-      expect.stringMatching(/Nodes are found by object/),
-      expect.stringMatching(/ws\{n\}/),
-      expect.stringMatching(/GNOME 51/),
-      expect.stringMatching(/grab record/),
-    ]);
-  });
-
-  it.each([
-    ["lib/extension/window.js", [/Utils\.windowState/, /rules\.js/, /found by object/]],
-    ["lib/extension/grab.js", [/Utils\.windowState/, /rules\.js/, /found by object/]],
-    ["lib/extension/utils.js", [/rules\.js/, /found by object/]],
-    ["lib/extension/rules.js", [/imports nothing/]],
-    ["lib/shared/logger.js", [/Utils\.windowState/, /shell process/]],
-    ["extension.js", [/Utils\.windowState/, /found by object/]],
-  ])("fires in %s beside that file's other bans", async (filePath, others) => {
-    const code = [
-      'import x from "y";',
-      "node.parentNode = null;",
-      "w._forgeSetAbove = true;",
-      'if (rule.mode === "float") {}',
-      'tree.findNode("ws0");',
-      "settings.connectObject();",
-      "",
-    ].join("\n");
-    const found = (await messages(code, filePath)).map((m) => m.message);
-    expect(found).toContainEqual(expect.stringMatching(/Only tree\.js links nodes/));
-    for (const other of others) expect(found).toContainEqual(expect.stringMatching(other));
-  });
 });
