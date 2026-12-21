@@ -62,7 +62,7 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
   forgets the node's tabs). It settles what is left in one place: containers left
   empty go, the rest fill the node's share, a tabbed group left with one tab
   becomes a split, an emptied monitor takes its own shape's split, and a
-  container left holding only a container is flattened. `Tree.attach(node,
+  container left holding only a container is flattened, and so on up the tree. `Tree.attach(node,
   container, anchor, position)` puts a detached node back next to an anchor read
   after the detach (a move or a drop is detach then attach), since the detach may
   have flattened the container the anchor was in. A monitor or workspace never moves: `detach`
