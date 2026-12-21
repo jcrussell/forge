@@ -27,9 +27,10 @@ const GUARDS = {
   rulesImports: ['import x from "./y.js";', /rules\.js imports nothing/],
   arrangeImports: ['import z from "./w.js";', /arrange\.js imports nothing/],
   prefsSignals: ["obj.connectObject('x', f, this);", /signalTracker/],
+  rounding: ["const w = Math.floor(n / 2);", /arrange\.js, which the property tests/],
 };
 const ALL = Object.keys(GUARDS);
-const LOCAL = ["rulesImports", "arrangeImports", "prefsSignals"];
+const LOCAL = ["rulesImports", "arrangeImports", "prefsSignals", "rounding"];
 // Every guard but the local ones and the file's exemptions, plus its local ones
 const expected = (exempt, local = []) =>
   ALL.filter((g) => !LOCAL.includes(g) && !exempt.includes(g)).concat(local);
@@ -39,9 +40,9 @@ const PREFS = { exempt: ["ruleMode"], local: ["prefsSignals"] };
 
 const MATRIX = {
   "extension.js": { exempt: [] },
-  "lib/extension/window.js": { exempt: [] },
+  "lib/extension/window.js": { exempt: [], local: ["rounding"] },
   "lib/extension/workspace.js": { exempt: [] },
-  "lib/extension/tree.js": { exempt: ["tree", "shares"] },
+  "lib/extension/tree.js": { exempt: ["tree", "shares"], local: ["rounding"] },
   "lib/extension/utils.js": { exempt: ["windowState"] },
   "lib/extension/grab.js": { exempt: ["grabRecord"] },
   "lib/extension/rules.js": { exempt: ["ruleMode"], local: ["rulesImports"] },

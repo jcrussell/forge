@@ -360,6 +360,29 @@ holding all of it (forge-c6zo).
   lint. Shares that sum to within 1e-3 of 1 are left as a resize wrote them, so
   the rule allows that much; `computeSizes` scales them anyway.
 
+### 15. Layout arithmetic inside the tree and the window manager
+How many pixels each window gets was worked out where the tree walked its nodes
+and the window manager handled a resize or a drag, between settings reads and
+actor calls, so it was tested only by rendering a tree and pinning the pixels of
+the cases someone thought of. Rounding there went wrong in cases nobody pinned:
+a pointer on the far edge of a tile dropped nothing (forge-gnow), a keyboard
+expand drove a share negative (forge-n25a), a resize moved an edge for no
+change (forge-nz2z), equal tiles differed by several pixels (forge-oq4z).
+
+- **Mechanism:** `arrange.js` is the arithmetic, numbers and rects in and out
+  ([architecture.md](architecture.md#subsystems)): a split's `sizes`, a child's
+  `splitSlot`, the gap `inset`, `applyMargins`, a group's `groupLayout` and
+  `tabStrip`, a resize's `clampPairSize`, `sharesKeepingSiblings` and
+  `pathMinSize`, a keyboard expand's `expandShares` and `ratioShares`, the drop `dropRegions` and `dropZone`, `alignToScale` and
+  `centre`. The tree and the window manager gather what it reads (shares,
+  minimum sizes, gaps, the rects at the start of a grab) and apply what it
+  returns.
+- **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
+  an import in `arrange.js`, and on `Math.floor`, `round`, `ceil` or `trunc` in
+  `tree.js` and `window.js` (`tests/unit/eslint-rules/shell-guards.test.js`).
+- **Gap:** arithmetic without a rounding (a sum of sizes, an offset) still
+  passes the lint in the tree and the window manager; review catches that.
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME
