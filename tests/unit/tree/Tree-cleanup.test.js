@@ -633,7 +633,7 @@ describe("Tree Cleanup and Container Management", () => {
     });
   });
 
-  describe("resetSiblingPercent", () => {
+  describe("resetShares", () => {
     it("should reset all sibling percents to 0", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
@@ -649,7 +649,7 @@ describe("Tree Cleanup and Container Management", () => {
       node2.percent = 0.3;
       node3.percent = 0.2;
 
-      ctx.tree.resetSiblingPercent(container);
+      ctx.tree.resetShares(container);
 
       expect(node1.percent).toBe(0);
       expect(node2.percent).toBe(0);
