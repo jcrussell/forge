@@ -66,7 +66,7 @@ describe("eslint.config.js: the grab is one record grab.js writes", () => {
     "node.grabLaidOut = true;\n",
     "node.grabbedTabbedAncestors = [];\n",
     "node.previewHint = hint;\n",
-    "node.mode = WINDOW_MODES.GRAB_TILE;\n",
+    "const mode = WINDOW_MODES.GRAB_TILE;\n",
     "const dragged = node.isGrabTile();\n",
   ])("flags the old grab field in %s, in grab.js too", async (code) => {
     for (const filePath of [...SHELL_FILES, "lib/extension/grab.js"]) {
