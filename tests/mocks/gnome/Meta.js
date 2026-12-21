@@ -254,12 +254,17 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     this.emit("notify::above");
   }
 
+  // Mutter notifies minimized on every change, animated or not
   minimize() {
+    if (this.minimized) return;
     this.minimized = true;
+    this.emit("notify::minimized", this);
   }
 
   unminimize() {
+    if (!this.minimized) return;
     this.minimized = false;
+    this.emit("notify::minimized", this);
   }
 
   raise() {

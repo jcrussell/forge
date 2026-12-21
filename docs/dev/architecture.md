@@ -77,7 +77,8 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
   (i3's `con_fix_percent`), and one that left gives its share to the rest.
   `detach`, `attach`, `rehome` and `resetShares` settle; the render's
   `processFloats` settles every window's container once their modes are
-  decided, and a minimize or unminimize settles at once. A stacked or tabbed
+  decided, and a minimize or unminimize (the window's `notify::minimized`) settles
+  at once. A stacked or tabbed
   group's children, and every window where windows do not tile
   (`Tree.tilesHere`: tiling off, `workspace-skip-tile`, `monitor-skip-tile`),
   keep their shares for when they are a split or tile again. A resize gives
