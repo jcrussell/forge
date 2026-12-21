@@ -212,6 +212,36 @@ const grabOldFields = [
   },
 ];
 
+// The shares of a split follow one rule (docs/dev/hazards.md § 14), which
+// Tree.settle keeps after anything that changes which children tile or where
+// they are. Each helper that settled part of it (fixShares, takeShare,
+// insertChildPercent, the resize's own normalization, a sharePending flag) left
+// a gap the next one did not cover (forge-4bgx, forge-svmh, forge-00rh,
+// forge-c6zo). A share or a window's mode written outside tree.js is one more.
+const shareMessage =
+  "Only the tree gives a share: Tree.settle and its verbs (attach, rehome, resetShares, setShares) keep the share rule.";
+const modeMessage =
+  "Set a window's mode with Tree.setMode: the render's settle then gives or takes its share.";
+const shareOwned = [
+  {
+    selector: "AssignmentExpression > MemberExpression.left[property.name='percent']",
+    message: shareMessage,
+  },
+  {
+    selector: "UpdateExpression > MemberExpression.argument[property.name='percent']",
+    message: shareMessage,
+  },
+  {
+    selector: "AssignmentExpression > MemberExpression.left[property.name=/^(mode|float|tile)$/]",
+    message: modeMessage,
+  },
+  {
+    selector: "MemberExpression[property.name='sharePending']",
+    message:
+      "sharePending is gone: a tile with no share beside shared ones is new there, and Tree.settle gives it one.",
+  },
+];
+
 module.exports = [
   {
     // Lint for the extension's own ES-module sources under js.configs.recommended plus the
@@ -258,6 +288,7 @@ module.exports = [
         ...treeOwned,
         ...grabRecordOwned,
         ...grabOldFields,
+        ...shareOwned,
       ],
     },
   },
@@ -278,6 +309,7 @@ module.exports = [
         ...treeOwned,
         ...grabRecordOwned,
         ...grabOldFields,
+        ...shareOwned,
       ],
     },
   },
@@ -308,6 +340,7 @@ module.exports = [
         ...treeOwned,
         ...grabRecordOwned,
         ...grabOldFields,
+        ...shareOwned,
       ],
     },
   },
@@ -323,6 +356,7 @@ module.exports = [
         ...workspaceIndexKeys,
         ...treeOwned,
         ...grabOldFields,
+        ...shareOwned,
       ],
     },
   },
@@ -340,6 +374,7 @@ module.exports = [
         ...treeOwned,
         ...grabRecordOwned,
         ...grabOldFields,
+        ...shareOwned,
       ],
       "no-restricted-globals": ["error", "global", "imports"],
     },
@@ -378,6 +413,7 @@ module.exports = [
             "connectObject/disconnectObject exist only in the shell process (signalTracker.js), not in prefs: keep the handler id and disconnect() it.",
         },
         ...treeOwned,
+        ...shareOwned,
       ],
     },
   },

@@ -290,7 +290,7 @@ original node outside the tree.
   chains made outside `detach`: the stacked and tabbed toggles and a center drop
   turn the split in a group of one into a group (forge-90vk, pinned in the property
   test), and re-homing a window onto another workspace's node (`Tree.rehome`) moves
-  whole subtrees and settles the shares itself, without a detach.
+  whole subtrees without a detach (it settles the shares where they land).
   `WorkspaceManager.sortWorkspaceNodes` reorders the root's children through an
   alias the lint does not see.
 
@@ -328,6 +328,35 @@ lifted early (forge-ds8f, forge-09kp, forge-8g78), a drag a mode write took away
   the lint. Escape is told from a drop by the frame alone, which a Wayland window
   Mutter must reconfigure to put back has not reached yet (forge-ceqh).
 
+### 14. Shares settled piecemeal
+A node's `percent` is its share of its split. Nine helpers each settled part of a
+change to them (`fixShares`, `redistributeSiblingPercent`, `dropShare`, `takeShare`,
+`insertChildPercent`, `takeContainerShare`, `resetSiblingPercent`, the resize's
+`_normalizeSiblingPercents`, a `sharePending` flag), and which ran depended on the
+path: a container moved whole from a workspace that does not tile kept a stale
+share (forge-4bgx), a minimize the shell did not animate kept the window's share
+(forge-svmh), the check counted a dragged tile's container as holding none
+(forge-00rh), and a fuzz run left a tiled container without a share beside one
+holding all of it (forge-c6zo).
+
+- **Mechanism:** one rule and one normalizer
+  ([architecture.md](architecture.md#the-tiling-tree)). `Tree.settle(container)`
+  keeps the rule from the container up to its monitor; `detach`, `attach`,
+  `rehome`, `resetShares` and `setShares` (a resize) settle what they touch,
+  `Tree.setMode` sets a window's mode, and the render's `processFloats` settles
+  every window's container once the modes are decided.
+- **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on a
+  write to `percent`, `mode`, `float` or `tile`, and on `sharePending`, anywhere in
+  the shell but `tree.js`, in every block that sets the rule
+  (`tests/unit/eslint-rules/shares-in-tree-js.test.js`, which also checks that every
+  other guard each block sets still fires).
+- **Guardrail (tests):** `verifyIntegrity`'s `share-sum` rule, which the seeded
+  property test (`tests/unit/tree/Tree-operations-property.test.js`) checks after
+  every step and mid-drag.
+- **Gap:** a share written through `Object.assign` or a computed key passes the
+  lint. Shares that sum to within 1e-3 of 1 are left as a resize wrote them, so
+  the rule allows that much; `computeSizes` scales them anyway.
+
 ## Cross-cutting guardrails
 
 - **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME
@@ -339,7 +368,7 @@ lifted early (forge-ds8f, forge-09kp, forge-8g78), a drag a mode write took away
   mutations, plus one `WORKSPACE` node per
   Mutter workspace in index order (`workspace-sync`), one `MONITOR` node per
   monitor on each (`monitor-children`), and the share rule in each split where
-  windows tile (`share-sum`); the same rule family the e2e fuzzer
+  windows tile (`share-sum`, [class 14](#14-shares-settled-piecemeal)); the same rule family the e2e fuzzer
   checks, run inline on every dev render (log-and-continue).
 - **Seeded e2e fuzzer** (`tests/e2e/fuzz/`) — stateless step executor with an
   oracle bundle (liveness eval, `fuzzCheckInvariants`, log scan) after every step;

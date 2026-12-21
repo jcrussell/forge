@@ -82,7 +82,9 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
   group's children, and every window where windows do not tile
   (`Tree.tilesHere`: tiling off, `workspace-skip-tile`, `monitor-skip-tile`),
   keep their shares for when they are a split or tile again. A resize gives
-  shares through `Tree.setShares(container, Map)`.
+  shares through `Tree.setShares(container, Map)`, and a window's mode is set
+  with `Tree.setMode`; only `tree.js` writes a share or a mode
+  ([hazards.md § 14](hazards.md#14-shares-settled-piecemeal)).
 - **Window modes** (`WINDOW_MODES` in `tree.js`): `TILE`, `FLOAT`, `DEFAULT`.
   Float state is the node's `mode`, **not** tree membership — a floating window
   keeps its node. A tile being dragged keeps `TILE`; the tree holds it out of
