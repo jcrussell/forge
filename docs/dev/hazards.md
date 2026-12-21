@@ -337,8 +337,9 @@ lifted early (forge-ds8f, forge-09kp, forge-8g78), a drag a mode write took away
   empty-container / container-chain (`con-chain`: a container whose only child is a
   container, bar a stacked or tabbed group over a split) invariants after tree
   mutations, plus one `WORKSPACE` node per
-  Mutter workspace in index order (`workspace-sync`) and one `MONITOR` node per
-  monitor on each (`monitor-children`); the same rule family the e2e fuzzer
+  Mutter workspace in index order (`workspace-sync`), one `MONITOR` node per
+  monitor on each (`monitor-children`), and the share rule in each split where
+  windows tile (`share-sum`); the same rule family the e2e fuzzer
   checks, run inline on every dev render (log-and-continue).
 - **Seeded e2e fuzzer** (`tests/e2e/fuzz/`) — stateless step executor with an
   oracle bundle (liveness eval, `fuzzCheckInvariants`, log scan) after every step;

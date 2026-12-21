@@ -22,8 +22,8 @@ import { MotionDirection } from "../../mocks/gnome/Meta.js";
  * (a tile, or one that floated before the drop) at a random zone, and toggle monocle. The window manager's own methods run;
  * render is stubbed, so cleanTree never tidies up after a step: each step must
  * leave the tree valid by itself (no empty container, no container chain,
- * every monitor in place), and no step but a close takes a window node out of
- * the tree.
+ * every monitor in place, the shares of each split following the share rule),
+ * and no step but a close takes a window node out of the tree.
  *
  * A violation that has a bead is tolerated by that bead's entry in KNOWN: the
  * session ends there. Each entry must still be hit, so the fix that closes the
@@ -34,7 +34,19 @@ const STEPS = 40;
 const MAX_WINDOWS = 8;
 
 /** @type {{bead: string, step: string, rule: string}[]} */
-const KNOWN = [];
+const KNOWN = [
+  // The share rule (share-sum) is broken by each helper that settles only part
+  // of what a step changes: a float, a minimized window or a container of
+  // those keeps a share (redistributeSiblingPercent scales every child), a
+  // window that tiles again or a new one waits for the render's processFloats
+  // to take its share (sharePending), a new window beside resized ones has
+  // none until then.
+  ...["add", "close", "float", "minimize", "monocle"].map((step) => ({
+    bead: "forge-l1qb.7",
+    step,
+    rule: "share-sum",
+  })),
+];
 
 function mulberry32(seed) {
   let a = seed >>> 0;
