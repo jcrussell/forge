@@ -36,7 +36,7 @@ tree.pruneDeadWindows()              // drop finalized windows; one would throw 
 processFloats()                      // classify every window TILE vs FLOAT
 _reconcileFullscreenFloatDemotion()  // after processFloats, which re-pins floats
 tree.render(from)                    // compute rects + move tiled windows
-_placeDialogs()                      // a dialog over its parent, parent first, over the laid-out tiles
+_placeDialogs()                      // a dialog over its parent, parent first, where the layout put the tiles (_tileRect)
 handleMaximizeOnSingle()             // maximize a lone tiled window per monitor
 updateDecorationLayout()             // tab/stack decorations
 updateBorderLayout()                 // focus/split borders
