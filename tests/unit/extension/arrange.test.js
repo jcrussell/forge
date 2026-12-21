@@ -201,36 +201,6 @@ const TOLERATED = {
       { bead: "forge-ahk2", when: (c) => c.barHeight * (c.stacked ? c.count : 1) >= c.rect.height },
     ])
   ),
-  // A pair that starts below a minimum that fits jumps to it
-  ...Object.fromEntries(
-    [
-      "P6 a pair resize for no change changes nothing",
-      "P6 a pair resize never goes past the request",
-    ].map((name) => [
-      name,
-      {
-        bead: "forge-nz2z",
-        when: (c) =>
-          c.minFirst + c.minSecond <= c.total && (c.first < c.minFirst || c.second < c.minSecond),
-      },
-    ])
-  ),
-  // An expand stops at the minimums through clampPairSize, so a node or pair
-  // that starts below its minimum (or a pixel) jumps to it
-  ...Object.fromEntries(
-    [
-      "P6 an expand never shrinks, a shrink never grows, neither past the request",
-      "P6 an expand by 0 changes nothing",
-    ].map((name) => [
-      name,
-      {
-        bead: "forge-nz2z",
-        when: (c) =>
-          c.nodeShare * c.parentSize < Math.max(c.minNode, 1) ||
-          c.pairShare * c.parentSize < Math.max(c.minPair, 1),
-      },
-    ])
-  ),
 };
 
 const CASES = 3000;
@@ -583,6 +553,18 @@ describe("P6: a resize", () => {
   check("P6 an expand by 0 changes nothing", expands, (c) => {
     const [node, pair] = expand(c, 0);
     return node !== c.nodeShare || pair !== c.pairShare;
+  });
+});
+
+describe("clampPairSize", () => {
+  // forge-nz2z: a pair that starts below a minimum that fits is not pulled up
+  // to it by a request for no change, or past the request by any other
+  it("moves a pair that starts below a minimum only toward the request", () => {
+    expect(clampPairSize(200, 800, 200, 300, 0)).toBe(200);
+    expect(clampPairSize(800, 200, 800, 0, 300)).toBe(800);
+    expect(clampPairSize(200, 800, 250, 300, 0)).toBe(250);
+    expect(clampPairSize(200, 800, 150, 300, 0)).toBe(200);
+    expect(clampPairSize(200, 800, 600, 300, 0)).toBe(600);
   });
 });
 
