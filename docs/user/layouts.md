@@ -26,6 +26,9 @@ The container shows one child at a time, with a title bar per child: stacked
 
 - Each mode can be turned off in Preferences → Tiling; its shortcut then does
   nothing.
+- When a stacked container's title bars would not fit in it (many windows, or a
+  tall title bar height), they shrink so the column and the window both stay
+  inside the container.
 - **Auto exit tabbed tiling** (on) returns a tabbed container to a split when one
   tab is left, whether the others closed, moved out or were dragged out. A floating
   window is not a tab. A stacked container stays stacked.
