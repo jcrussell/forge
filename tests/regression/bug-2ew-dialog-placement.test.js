@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { WINDOW_MODES } from "../../lib/extension/window.js";
 import { NODE_TYPES } from "../../lib/extension/tree.js";
 import { GrabOp, Rectangle, WindowType } from "../mocks/gnome/Meta.js";
@@ -8,6 +8,7 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * Bug forge-2ew: a transient dialog opened from a tiled window can inherit
@@ -144,7 +145,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
   it("centres a new dialog over its parent when Mutter did not", () => {
     // Where Mutter cascades it on X11: it overlaps only its own parent.
     const dialog = dialogOf(parent, 3007, { x: 0, y: 32, width: 400, height: 300 });
-    dialog.forgeNewDialog = true;
+    windowState(dialog).newDialog = true;
 
     ctx.windowManager.processFloats();
 
@@ -160,7 +161,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
   it("leaves a new dialog Mutter centred over its parent where Mutter put it", () => {
     // Mutter's placement: centred across, a third of the way down.
     const dialog = dialogOf(parent, 3008, { x: 280, y: 260, width: 400, height: 300 });
-    dialog.forgeNewDialog = true;
+    windowState(dialog).newDialog = true;
 
     ctx.windowManager.processFloats();
 
@@ -177,14 +178,38 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     expect(dialog.get_frame_rect().x).toBe(10);
   });
 
+  // forge-itla: only that placement cleared the mark, so a window Forge let go
+  // of (disable(), a type change) before it was placed kept it, and was centred
+  // as new when tracked again with a parent.
+  it("does not place a dialog as new once Forge has let go of it", () => {
+    // Created while Forge ran, with no parent yet: nothing to centre it over.
+    const dialog = createMockWindow({
+      id: 3012,
+      window_type: WindowType.DIALOG,
+      workspace: ctx.workspaces[0],
+      rect: { x: 10, y: 10, width: 400, height: 300 },
+    });
+    ctx.windowManager._bindSignals();
+    ctx.display.emit("window-created", ctx.display, dialog);
+    dialog.get_compositor_private().emit("first-frame");
+    ctx.windowManager.processFloats();
+    ctx.windowManager._releaseWindow(dialog);
+
+    // Given a parent, then tracked again (a re-enable)
+    vi.spyOn(dialog, "get_transient_for").mockReturnValue(parent);
+    ctx.windowManager.processFloats();
+
+    expect(dialog.get_frame_rect().x).toBe(10);
+  });
+
   it("waits for the first frame, where Mutter has placed the dialog", () => {
     const dialog = dialogOf(parent, 3010, { x: 0, y: 32, width: 400, height: 300 });
-    dialog.forgeNewDialog = true;
-    dialog.forgeAwaitingFirstFrame = true;
+    windowState(dialog).newDialog = true;
+    windowState(dialog).awaitingFirstFrame = true;
     ctx.windowManager.processFloats();
     expect(dialog.get_frame_rect().x).toBe(0);
 
-    dialog.forgeAwaitingFirstFrame = false;
+    windowState(dialog).awaitingFirstFrame = false;
     ctx.windowManager.processFloats();
     expect(dialog.get_frame_rect().x).toBe(280);
   });
@@ -195,7 +220,7 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
       new Rectangle({ x: 0, y: 100, width: 1920, height: 980 });
     parent.move_resize_frame(false, 0, 100, 960, 200);
     const dialog = dialogOf(parent, 3011, { x: 1000, y: 0, width: 400, height: 300 });
-    dialog.forgeNewDialog = true;
+    windowState(dialog).newDialog = true;
 
     ctx.windowManager.processFloats();
 

@@ -484,17 +484,24 @@ describe("Utility Functions", () => {
   });
 
   describe("windowState / resetWindowState", () => {
+    const fresh = { awaitingFirstFrame: false, newDialog: false };
+
     it("gives a window one record for its life", () => {
       const win = createMockWindow();
       const state = windowState(win);
-      expect(state).toEqual({ pin: PIN.NONE, requestedRect: null, focusTime: null });
+      expect(state).toEqual({ pin: PIN.NONE, requestedRect: null, focusTime: null, ...fresh });
       expect(windowState(win)).toBe(state);
       expect(windowState(createMockWindow())).not.toBe(state);
     });
 
     it("reads a window's record without adding one to a window that has none", () => {
       const win = createMockWindow();
-      expect(peekWindowState(win)).toEqual({ pin: PIN.NONE, requestedRect: null, focusTime: null });
+      expect(peekWindowState(win)).toEqual({
+        pin: PIN.NONE,
+        requestedRect: null,
+        focusTime: null,
+        ...fresh,
+      });
       expect(win._forge).toBeUndefined();
       expect(() => {
         peekWindowState(win).focusTime = 1;
@@ -503,17 +510,19 @@ describe("Utility Functions", () => {
       expect(peekWindowState(win)).toBe(state);
     });
 
-    it("forgets the requested rect in place and keeps the pin and focus time", () => {
+    it("forgets the rest in place and keeps the pin and focus time", () => {
       const win = createMockWindow();
       const state = windowState(win);
       Object.assign(state, {
         pin: PIN.FORGE,
         requestedRect: { x: 1, y: 2, width: 3, height: 4 },
         focusTime: 42,
+        awaitingFirstFrame: true,
+        newDialog: true,
       });
       resetWindowState(win);
       expect(windowState(win)).toBe(state);
-      expect(state).toEqual({ pin: PIN.FORGE, requestedRect: null, focusTime: 42 });
+      expect(state).toEqual({ pin: PIN.FORGE, requestedRect: null, focusTime: 42, ...fresh });
     });
   });
 

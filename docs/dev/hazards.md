@@ -163,8 +163,8 @@ carries a stale value into the next track.
 - **Kept on purpose:** the reset keeps the pin state, which `disable()` lifts
   after it releases the windows, and the focus time, which orders focus across a
   re-enable.
-- **Gap:** `windowSignals` and the first-frame flags (`forgeAwaitingFirstFrame`,
-  `forgeNewDialog`) are still loose. The Wayland focus pin's timer is not window
+- **Gap:** `windowSignals`, `firstRender` and `forgeMaximizedOnSingle` are still
+  loose. The Wayland focus pin's timer is not window
   state: it is `WindowManager.timers`' key for that window.
 
 ### 8. Always-on-top pin flags out of step

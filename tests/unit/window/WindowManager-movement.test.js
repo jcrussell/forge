@@ -9,6 +9,7 @@ import {
   holdResize,
 } from "../../mocks/helpers/index.js";
 import { GrabOp } from "../../mocks/gnome/Meta.js";
+import { peekWindowState } from "../../../lib/extension/utils.js";
 
 /**
  * WindowManager movement and positioning tests
@@ -84,7 +85,7 @@ describe("WindowManager - Movement & Positioning", () => {
       wm()._awaitFirstFrame(metaWindow, () => {});
 
       expect(disconnectSpy).toHaveBeenCalledWith(77);
-      expect(metaWindow.forgeAwaitingFirstFrame).toBe(false);
+      expect(peekWindowState(metaWindow).awaitingFirstFrame).toBe(false);
     });
 
     it("drops the guard when disable() releases the handler before the first frame", () => {
