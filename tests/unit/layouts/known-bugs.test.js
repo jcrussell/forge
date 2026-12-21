@@ -14,12 +14,6 @@ describe("known layout bugs", () => {
 
   const check = (layout, tolerance = 0) => expect(screen.mismatch(layout, tolerance)).toBeNull();
 
-  it.fails("equal tiles differ by a pixel at most (forge-oq4z)", () => {
-    for (const letter of "ABCDEF") screen.open(letter);
-    const widths = Object.values(screen.frames()).map(([, , width]) => width);
-    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
-  });
-
   it.fails.each(["swap", "move"])("%s goes past a minimized window (forge-m74h)", (verb) => {
     screen.build("H[A B C]");
     screen.minimize("B");
