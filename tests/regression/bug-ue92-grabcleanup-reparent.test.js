@@ -18,7 +18,7 @@ import { GrabOp } from "../mocks/gnome/Meta.js";
  * container is no longer on the parentNode chain and never gets its stale
  * initRect cleared. The next tab resize inside that container then anchors on the
  * pre-drag rect (container.initRect || container.rect) and jumps, and the jump is
- * baked in by _normalizeSiblingPercents.
+ * baked in by the shares the resize sets.
  *
  * Fix: record the exact ancestors snapshotted at grab-begin and clear those in
  * cleanup, independent of any reparent. The snapshots now live in the grab
