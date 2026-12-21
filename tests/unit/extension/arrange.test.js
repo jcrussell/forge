@@ -188,17 +188,6 @@ const TOLERATED = {
     bead: "forge-u8r1",
     when: (c) => c.rect.width <= c.more * 2 || c.rect.height <= c.more * 2,
   },
-  // Title bars taller than the group
-  ...Object.fromEntries(
-    [
-      "P5 the content is inside the group",
-      "P5 the title bars are inside the group",
-      "P5 the title bars and the content do not overlap",
-    ].map((name) => [
-      name,
-      { bead: "forge-ahk2", when: (c) => c.barHeight * (c.stacked ? c.count : 1) >= c.rect.height },
-    ])
-  ),
 };
 
 const CASES = 3000;
@@ -429,13 +418,19 @@ describe("P5: a stacked or tabbed group", () => {
     };
   });
   const of = (c) => {
-    const { barSize, content } = groupLayout(c.rect, c.barHeight, c.count, c.stacked, c.position);
+    const rows = c.stacked ? c.count : 1;
+    const { barSize, content } = groupLayout(c.rect, c.barHeight, rows, c.position);
     // Without a gap or a border the strip is the group's own band
     return { content, strip: tabStrip(c.rect, 0, 0, 4, barSize, c.position) };
   };
 
   check("P5 the content is inside the group", all, (c) => !inside(of(c).content, c.rect));
   check("P5 the content is at least 1px high", all, (c) => of(c).content.height < 1);
+  check("P5 the title bars keep their height when they fit", all, (c) => {
+    const rows = c.stacked ? c.count : 1;
+    if (c.barHeight * rows >= c.rect.height) return false;
+    return groupLayout(c.rect, c.barHeight, rows, c.position).barSize !== c.barHeight * rows;
+  });
   check("P5 the title bars are inside the group", all, (c) => !inside(of(c).strip, c.rect));
   check("P5 the title bars and the content do not overlap", all, (c) => {
     const { content, strip } = of(c);
@@ -562,6 +557,18 @@ describe("sizes", () => {
     expect(sizes(1000, [0, 0, 0, 0, 0, 0], [100, 100, 100, 100, 100, 100])).toEqual([
       167, 167, 167, 167, 166, 166,
     ]);
+  });
+});
+
+describe("groupLayout", () => {
+  // forge-ahk2: seven 200px stacked headers in a 1040px group shrink to fit
+  it("shrinks title bars taller than the group to leave the content a pixel", () => {
+    const rect = { x: 960, y: 36, width: 956, height: 1040 };
+    expect(groupLayout(rect, 200, 7, "top")).toEqual({
+      barSize: 1036,
+      content: { x: 960, y: 1072, width: 956, height: 4 },
+    });
+    expect(groupLayout(rect, 200, 5, "top").barSize).toBe(1000);
   });
 });
 
