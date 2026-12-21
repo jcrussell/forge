@@ -156,15 +156,15 @@ carries a stale value into the next track.
   to a window that has none, and a read can reach a finalized wrapper (a sibling
   ranked as a window closes), on which setting an expando logs a critical:
   `peekWindowState` adds nothing. `no-restricted-syntax` selectors in
-  `eslint.config.js` ban any `_forge*` member outside `utils.js` and a read of a
+  `eslint.config.js` ban any `_forge*` or `forge*` member outside `utils.js` and a read of a
   field through `windowState(w).field` (test:
   `tests/unit/eslint-rules/window-state-owner.test.js`), so a new field lands in
   the record.
 - **Kept on purpose:** the reset keeps the pin state, which `disable()` lifts
-  after it releases the windows, and the focus time, which orders focus across a
-  re-enable.
-- **Gap:** `windowSignals`, `firstRender` and `forgeMaximizedOnSingle` are still
-  loose. The Wayland focus pin's timer is not window
+  after it releases the windows, the focus time, which orders focus across a
+  re-enable, and `maximizedOnSingle`, since `disable()` leaves Forge's maximize
+  in place.
+- **Gap:** `windowSignals` and `firstRender` are still loose. The Wayland focus pin's timer is not window
   state: it is `WindowManager.timers`' key for that window.
 
 ### 8. Always-on-top pin flags out of step

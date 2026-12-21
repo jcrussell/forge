@@ -484,7 +484,7 @@ describe("Utility Functions", () => {
   });
 
   describe("windowState / resetWindowState", () => {
-    const fresh = { awaitingFirstFrame: false, newDialog: false };
+    const fresh = { awaitingFirstFrame: false, newDialog: false, maximizedOnSingle: false };
 
     it("gives a window one record for its life", () => {
       const win = createMockWindow();
@@ -510,7 +510,7 @@ describe("Utility Functions", () => {
       expect(peekWindowState(win)).toBe(state);
     });
 
-    it("forgets the rest in place and keeps the pin and focus time", () => {
+    it("forgets the rest in place and keeps the pin, focus time and Forge's maximize", () => {
       const win = createMockWindow();
       const state = windowState(win);
       Object.assign(state, {
@@ -519,10 +519,17 @@ describe("Utility Functions", () => {
         focusTime: 42,
         awaitingFirstFrame: true,
         newDialog: true,
+        maximizedOnSingle: true,
       });
       resetWindowState(win);
       expect(windowState(win)).toBe(state);
-      expect(state).toEqual({ pin: PIN.FORGE, requestedRect: null, focusTime: 42, ...fresh });
+      expect(state).toEqual({
+        pin: PIN.FORGE,
+        requestedRect: null,
+        focusTime: 42,
+        ...fresh,
+        maximizedOnSingle: true,
+      });
     });
   });
 
