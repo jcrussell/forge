@@ -9,7 +9,9 @@ import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/i
  * stayed in the tree and could be tiled and focused.
  *
  * Fix: a notify::window-type handler untracks a window that is no longer
- * valid, through the closed-window path, and releases its signals.
+ * valid, through the closed-window path, and releases its signals; so do
+ * notify::wm-class and notify::title, as a class or title that lands late can
+ * make it the desktop-icons window (Utils.isDesktopWindow).
  */
 describe("forge-e85: a window retyped to DESKTOP leaves the tree", () => {
   let ctx;
@@ -24,8 +26,8 @@ describe("forge-e85: a window retyped to DESKTOP leaves the tree", () => {
 
   const track = (overrides = {}) => {
     const win = createMockWindow({
-      wm_class: "gjs",
-      title: "Desktop Icons 1",
+      wm_class: "com.example.Icons",
+      title: "Icons",
       allows_resize: true,
       workspace: ctx.workspaces[0],
       ...overrides,
@@ -78,5 +80,38 @@ describe("forge-e85: a window retyped to DESKTOP leaves the tree", () => {
 
     expect(ctx.tree.findNode(win)).toBeTruthy();
     expect(renderSpy).toHaveBeenCalledWith("window-type-changed");
+  });
+
+  // The desktop window is never tiled, so it never enters the tree: on Wayland
+  // Desktop Icons NG maps a NORMAL "gjs" window titled "Desktop Icons N"
+  it("never tracks the desktop-icons window", () => {
+    const win = createMockWindow({
+      wm_class: "gjs",
+      title: "Desktop Icons 1",
+      workspace: ctx.workspaces[0],
+    });
+
+    ctx.windowManager.trackWindow(null, win);
+
+    expect(ctx.tree.findNode(win)).toBeFalsy();
+    expect(win.windowSignals).toBeUndefined();
+  });
+
+  it("untracks a window whose class lands as the desktop-icons window's", () => {
+    const win = track({ wm_class: null, title: "Desktop Icons 1" });
+
+    win.set_wm_class("gjs");
+
+    expect(ctx.tree.findNode(win)).toBeFalsy();
+    expect(win.windowSignals).toBeUndefined();
+  });
+
+  it("untracks a gjs window whose title lands as the desktop-icons window's", () => {
+    const win = track({ wm_class: "gjs", title: null });
+
+    win.set_title("Desktop Icons 1");
+
+    expect(ctx.tree.findNode(win)).toBeFalsy();
+    expect(win.windowSignals).toBeUndefined();
   });
 });
