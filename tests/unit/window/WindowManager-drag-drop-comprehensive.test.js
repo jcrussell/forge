@@ -19,8 +19,7 @@ import { Rectangle } from "../../mocks/gnome/Meta.js";
  * - Tabbed container edge drops
  * - Monitor as stacked/tabbed parent
  * - Window ordering for LEFT/TOP drops
- * - createCon logic variations
- * - detachWindow + split() path
+ * - Edge drops that split the target into a new container
  * - Multiple windows in various layouts
  */
 
@@ -819,10 +818,10 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
   });
 
   // ============================================================================
-  // SECTION 7: createCon Logic Variations
+  // SECTION 7: Edge Drops That Create a Container
   // ============================================================================
 
-  describe("createCon Logic", () => {
+  describe("Edge Drops That Create a Container", () => {
     it("should create new container when dropping LEFT in VSPLIT with 2+ windows", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.VSPLIT;
@@ -1633,45 +1632,6 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
   // ============================================================================
 
   describe("Cleanup After Operations", () => {
-    /**
-     * Regression guard for the createCon reset path.
-     *
-     * The drop logic resets the createCon flag on focusNodeWindow (the dragged
-     * node) once the operation completes. A previous bug reset the flag on a
-     * reassigned childNode instead, leaving the dragged node's flag stale.
-     */
-    it("should reset createCon flag on focusNodeWindow after operation", () => {
-      const monitor = getMonitor();
-      monitor.layout = LAYOUT_TYPES.VSPLIT;
-
-      const { nodeWindow: target } = createWindowWithRect(monitor, {
-        x: 0,
-        y: 0,
-        width: 1920,
-        height: 540,
-      });
-      const { nodeWindow: other } = createWindowWithRect(monitor, {
-        x: 0,
-        y: 540,
-        width: 1920,
-        height: 540,
-      });
-      const { nodeWindow: dragged } = createWindowWithRect(
-        monitor,
-        { x: 0, y: 0, width: 1920, height: 540 },
-        DRAGGED
-      );
-
-      setPointer(100, 270);
-      wm().grab.target = target;
-
-      wm().moveWindowToPointer(dragged, false);
-
-      // The createCon flag is reset on focusNodeWindow (the dragged node),
-      // not on a reassigned childNode.
-      expect(dragged.createCon).toBe(false);
-    });
-
     // forge-w7ki: a drop that takes the only window out of a container removes
     // that container, as Tree.move does.
     it("removes the container the dropped window was the only child of", () => {
@@ -1711,36 +1671,6 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       expect(container1.childNodes).toEqual([dragged, target]);
       expect(monitor.childNodes).toEqual([container1]);
       expect(container2.parentNode).toBeNull();
-    });
-
-    it("should reset detachWindow flag after operation", () => {
-      const monitor = getMonitor();
-      monitor.layout = LAYOUT_TYPES.STACKED;
-
-      const { nodeWindow: target } = createWindowWithRect(monitor, {
-        x: 0,
-        y: 0,
-        width: 1920,
-        height: 1080,
-      });
-      const { nodeWindow: other } = createWindowWithRect(monitor, {
-        x: 0,
-        y: 0,
-        width: 1920,
-        height: 1080,
-      });
-      const { nodeWindow: dragged } = createWindowWithRect(
-        monitor,
-        { x: 0, y: 0, width: 1920, height: 1080 },
-        DRAGGED
-      );
-
-      setPointer(100, 540);
-      wm().grab.target = target;
-
-      wm().moveWindowToPointer(dragged, false);
-
-      expect(dragged.detachWindow).toBe(false);
     });
   });
 });

@@ -561,9 +561,6 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       const nodeWindow3 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow3);
       holdDrag(wm(), nodeWindow3);
 
-      // Set detachWindow flag
-      nodeWindow3.detachWindow = true;
-
       setPointer(100, 540);
       wm().grab.target = nodeWindow1;
 

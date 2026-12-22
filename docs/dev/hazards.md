@@ -82,7 +82,7 @@ fires after `disable()` — the classic extension leak.
   `lib/prefs/`, `prefs.js` and `lib/shared/` (which prefs also loads).
 - **Which idiom where:**
   - `connectObject` for the shell's process-wide sources (`global.display`,
-    `global.window_manager`, `global.workspace_manager`, `Main.overview`,
+    `global.workspace_manager`, `Main.overview`,
     `Main.layoutManager`, `Main.sessionMode`, the extension's settings). The owner
     is the subsystem, which drops them with `disconnectObject(this)` on teardown,
     or an actor whose `destroy` should end them (the cheatsheet backdrop's
