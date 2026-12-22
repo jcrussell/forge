@@ -61,13 +61,12 @@ stacked/tabbed containers' `ancestorRects`), `laidOut`, the drop `preview` and i
 | `MOVE_TILE` | a move grab of a tile | the tile is out of the layout (`tree.dragged`), the render is frozen (`Grab.freezesRender`), motion previews the drop |
 | `MOVE_FLOAT` | a move of a float or an untracked window, an op that is neither | motion does nothing |
 | `RESIZE` | a pointer resize | motion lays the neighbours out live |
-| `KEY_RESIZE` | `resize()` | each press resizes from the first press's snapshot; the `manual-resize-end` timer ends it 120 ms after the last |
+| `KEY_RESIZE` | `resize()` | each press resizes from the layout as it is; the `manual-resize-end` timer ends it 120 ms after the last |
 
 Each event is a `Grab` method that does its own work: `begin`, `motion`, `end`,
 `keyResize`, `keyTimeout`, `maximized`, `gone` (the grabbed window closed or
 was released), `tilingOff`, `reload` and `disable`. A begin while another grab
-is held lets go of it first; a begin of the window a keyboard resize holds keeps
-its snapshot. Tiling turned off and a tree reload (whose new tree has no dragged
+is held lets go of it first. Tiling turned off and a tree reload (whose new tree has no dragged
 node, forge-pqmm) take a tile drag out of the layout: it goes on as a plain move
 (`MOVE_FLOAT`) until Mutter's end, which drops nothing; a reload gives any other
 grab its window's new node. `tests/unit/grab/grab.test.js` has the state each
@@ -138,8 +137,8 @@ a window is or is going uses `_targetRect` or `_tileRect`.
 
 ### `move()` — the universal placement chokepoint (`window.js`)
 
-Every tiled window is positioned here. It early-returns on a missing/grabbed/
-**fullscreen** window and otherwise always calls `Compat.unmaximize()` before
+Every tiled window is positioned here. It early-returns on a missing or grabbed
+window (`apply()` leaves out a **fullscreen** one) and otherwise always calls `Compat.unmaximize()` before
 `move_resize_frame`. The exception to "grabbed" is a keyboard resize of a tiled
 window with a resize pair (`grab.laidOut`, see [Grabs](#grabs)):
 `resize()` sets the percents from the size it asks for and the render places

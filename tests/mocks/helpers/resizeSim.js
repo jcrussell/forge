@@ -40,11 +40,12 @@ export function createResizeSim(spec, { gap = 0 } = {}) {
   const { monitor } = getWorkspaceAndMonitor(ctx);
 
   const addWindow = (parent, child) => {
-    const { name, min, hinted, short = 0, float, minimized, share } = child;
+    const { name, min, hinted, short = 0, float, minimized, share, wmClass } = child;
     const size = { width: min?.width ?? 0, height: min?.height ?? 0 };
     const metaWindow = createMockWindow({
       id: name,
       title: name,
+      ...(wmClass && { wm_class: wmClass }),
       workspace: ctx.workspaces[0],
       size_hints: hinted ? { min_width: size.width, min_height: size.height } : null,
     });

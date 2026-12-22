@@ -83,6 +83,28 @@ describe("Resize: one result however the window is held", () => {
       ]);
     });
 
+    // forge-rgtz: the second direction went on from the first one's snapshot
+    it("a held resize that changes direction moves only the edge asked for", () => {
+      start(split("HSPLIT", "l", holder, "r"));
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 60, 2);
+      expect(widths("l", "a", "r")).toEqual([400, 520, 280]);
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_W, 60);
+      expect(widths("l", "a", "r")).toEqual([340, 580, 280]);
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, -60);
+      expect(widths("l", "a", "r")).toEqual([340, 520, 340]);
+    });
+
+    it("a window that opens while a key is held keeps its share", () => {
+      start(split("HSPLIT", holder, "b", win("c", { minimized: true })));
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15, 2);
+      sim.meta("c").minimized = false;
+      sim.tree.settle(sim.nodes.c.parentNode);
+      sim.render();
+      const [c] = widths("c");
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15, 4);
+      expect(widths("c")).toEqual([c]);
+    });
+
     it("gaps take no part", () => {
       start(split("HSPLIT", holder, "b", "c"), { gap: 10 });
       const before = widths("a", "b", "c");
@@ -137,6 +159,32 @@ describe("Resize: one result however the window is held", () => {
       expect(widths("a", "b", "c")).toEqual([490, 310, 400]);
       // The edges not dragged stay where they were
       expect(sim.meta("a").get_frame_rect()).toMatchObject({ x, y });
+    });
+  });
+
+  describe.each(HOLDERS.slice(1))("%s, an app that does not fill its slot", (_name, holder) => {
+    it.each([
+      ["larger than its slot", { min: { width: 500 } }],
+      ["smaller than its slot", { short: 5 }],
+    ])("a held key keeps its step when the app draws %s", (_fit, options) => {
+      start(split("HSPLIT", withA(holder, options), "b", "c"));
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15);
+      const [first] = widths("a");
+      const grown = [1, 2, 3].map(() => {
+        sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15);
+        return widths("a")[0] - first;
+      });
+      grown.forEach((px, i) => expect(Math.abs(px - 15 * (i + 1))).toBeLessThanOrEqual(1));
+    });
+
+    it("a held key keeps its step for an app that gets no gaps", () => {
+      const waydroid = { wmClass: "waydroid.app" };
+      start(split("HSPLIT", withA(holder, waydroid), "b", "c"), { gap: 10 });
+      const [before] = widths("a");
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15, 1);
+      expect(widths("a")).toEqual([before + 15]);
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15, 1);
+      expect(widths("a")).toEqual([before + 30]);
     });
   });
 
