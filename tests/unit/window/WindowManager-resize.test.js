@@ -262,7 +262,7 @@ describe("WindowManager - Resize Operations", () => {
   });
 
   describe("resize() - Grab Operation Handling", () => {
-    it("should begin the grab at start of resize", () => {
+    it("should begin the grab of the focused window at start of resize", () => {
       const metaWindow = createMockWindow({
         rect: new Rectangle({ x: 100, y: 100, width: 800, height: 600 }),
         workspace: ctx.workspaces[0],
@@ -274,7 +274,7 @@ describe("WindowManager - Resize Operations", () => {
 
       wm().resize(GrabOp.RESIZING_E, 50);
 
-      expect(beginSpy).toHaveBeenCalledWith(GrabOp.RESIZING_E);
+      expect(beginSpy).toHaveBeenCalledWith(metaWindow, GrabOp.RESIZING_E);
     });
 
     it("should schedule a debounced grab-end (forge-5v6/#532)", () => {
