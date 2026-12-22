@@ -83,6 +83,17 @@ describe("Grab", () => {
     expect(wm.grab.state).toBe(GRAB_STATES.IDLE);
   });
 
+  it("a grab that begins on a window without focus holds that window (forge-1kwe)", () => {
+    ctx.display.get_focus_window.mockReturnValue(b.nodeValue);
+    setPointer(100, 100);
+
+    wm._handleGrabOpBegin(ctx.display, a.nodeValue, GrabOp.MOVING_UNCONSTRAINED);
+
+    expect(wm.grab.window).toBe(a.nodeValue);
+    expect(wm.grab.holds(a)).toBe(true);
+    expect(ctx.tree.dragged).toBe(a);
+  });
+
   it("the end updates the group focus of the focused window, not the grabbed one", () => {
     dragAOverB();
     ctx.display.get_focus_window.mockReturnValue(b.nodeValue);
