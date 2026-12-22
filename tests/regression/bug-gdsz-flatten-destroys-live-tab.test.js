@@ -9,11 +9,11 @@ import {
 } from "../mocks/helpers/index.js";
 
 /**
- * Bug forge-gdsz: cleanTree's nested-CON flatten destroyed the tab actors of
+ * Bug forge-gdsz: the nested-CON flatten destroyed the tab actors of
  * windows that survive the flatten.
  *
  * A WINDOW node's tab actor is created once and, during render, parented into
- * its TABBED CON's decoration. When cleanTree flattens a single-child CON
+ * its TABBED CON's decoration. When Tree._collapse flattens a single-child CON
  * [outerCON[ tabbedCON[W1,W2] ]], it reparents W1/W2 to outerCON and then calls
  * outerCON.removeChild(tabbedCON) — whose decoration.destroy_all_children()
  * destroyed W1/W2's still-referenced tab actors. node.tab then dangled and every

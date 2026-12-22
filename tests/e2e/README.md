@@ -225,7 +225,7 @@ minimal repro.
    queue, pending idle renders and one-shot timers — Move/SnapLayoutMove finalize ~220ms
    later), then forces a **synchronous** `tree.render()`
    (`bridge.fuzzRenderNow`). `command()` only *queues* an idle render, so a naive read
-   races the pre-`cleanTree` tree; draining + the forced render is the positive settle.
+   reads the rects from before the render; draining + the forced render is the positive settle.
 3. **Oracle** (`bridge.fuzzCheckInvariants` + log scan) — liveness probe, then the
    **sound** rule set, then a scan of the live `/tmp/gnome-shell.log` for new
    `JS ERROR` / finalized-object lines and for the errors Forge logs with `logError`
@@ -274,7 +274,7 @@ into `global.window_group`: every container decoration (`type "forge-deco"`) mus
   windows tile (`share-sum` checks it there): a stacked/tabbed group's children, and every
   window where nothing tiles, keep their shares for later, and the children of a split may
   all have none (an even split).
-- *no CON with 0 tiled children* — `cleanTree` keys on `childNodes.length`, so an
+- *no CON with 0 tiled children* — `Tree.detach` removes a CON left with no children, so an
   all-floated/minimized CON legitimately survives.
 - *no single-WINDOW-child CON* — the flatten (`Tree._collapse`) only flattens a CON whose lone
   child is a CON.

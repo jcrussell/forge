@@ -255,7 +255,7 @@ returns -1 with a critical.
 
 ### 12. Tree surgery outside the tree
 A node left its container on five paths (a close, the keyboard move, a drop,
-monocle, render's `cleanTree`), each repeating part of the clean-up after it:
+monocle, a clean-up in the render), each repeating part of the clean-up after it:
 removing the containers it emptied, fixing shares, leaving a tabbed group of one
 tab, flattening a container left holding only a container. Each path did a
 different subset (forge-wtwb, forge-u7iq), at a different time (forge-dq36: a drop's
@@ -290,9 +290,9 @@ original node outside the tree.
   error for a node still in a container, which fails the unit test that does it
   (and the e2e log scan), then move it as before. The seeded property test
   (`tests/unit/tree/Tree-operations-property.test.js`) runs add, close, moves, swap,
-  the split and layout commands, float, minimize, drops and monocle through the
-  window manager with render stubbed, so `cleanTree` never tidies up, and fails on
-  any `verifyIntegrity` violation or a window lost from the tree after any step; a
+  the split and layout commands, float, minimize, drops (onto tiles and floats) and
+  monocle through the window manager with render stubbed, and fails on any
+  `verifyIntegrity` violation or a window lost from the tree after any step; a
   known failure is tolerated only by its bead's entry, which must still be hit.
 - **Guardrail (runtime):** `verifyIntegrity` reports `empty-con`, `con-chain` and
   `monitor-children`.

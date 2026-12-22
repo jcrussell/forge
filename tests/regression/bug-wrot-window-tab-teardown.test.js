@@ -13,7 +13,7 @@ import {
  * (_createWindowTab). Closing a window inside a 2+-tab container removed the
  * window node without destroying its tab, leaking the BoxLayout + its buttons +
  * signal handlers per close. The teardown lives in removeNode (the genuine
- * window-removal path, used by windowDestroy/cleanTree) — NOT in removeChild,
+ * window-removal path, used by windowDestroy) — NOT in removeChild,
  * which is also the reparent-detach primitive where a moved window keeps its tab.
  *
  * Bug forge-5r0j: _destroyTab guarded on `this.tab._destroyed`, a flag Forge
