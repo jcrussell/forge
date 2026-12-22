@@ -16,7 +16,7 @@ import { Rectangle } from "../mocks/gnome/Meta.js";
  * gap. The inset must follow the configured width.
  *
  * Fix: read the actual painted border-width from the border actor's themed node
- * (like tree.js _applyDecorationRect), falling back to 3px when none is themed.
+ * (like Tree._stripRect), falling back to 3px when none is themed.
  */
 describe("Bug forge-8rm0: focus-border inset follows the configured border-width", () => {
   let ctx;

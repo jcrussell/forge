@@ -5,6 +5,7 @@ import {
   getWorkspaceAndMonitor,
   createWindowNode,
   createContainerNode,
+  stripOf,
 } from "../../mocks/helpers/index.js";
 import St from "../../mocks/gnome/St.js";
 
@@ -21,7 +22,8 @@ import St from "../../mocks/gnome/St.js";
  */
 describe("DecorationManager.updateDecorationLayout", () => {
   let ctx;
-  let con;
+  let strip;
+  let windows;
 
   // A tabbed CON with two visible tiled windows is the canonical "decoration
   // should show" baseline (mirrors the forge-iwi fixture).
@@ -30,10 +32,14 @@ describe("DecorationManager.updateDecorationLayout", () => {
       settings: { "tiling-mode-enabled": true, "showtab-decoration-enabled": true, ...settings },
     });
     const { monitor } = getWorkspaceAndMonitor(ctx);
-    con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
-    con.decoration = { show: vi.fn(), hide: vi.fn() };
+    const con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
     createWindowNode(ctx.tree, con, { windowOverrides: { id: "tab-a" } });
     createWindowNode(ctx.tree, con, { windowOverrides: { id: "tab-b" } });
+    ctx.tree.processNode(ctx.tree);
+    strip = stripOf(ctx.tree, con);
+    windows = con.childNodes;
+    vi.spyOn(strip, "hide");
+    vi.spyOn(strip, "show");
   }
 
   // Add a window directly on the monitor (sibling of the CON) in a given state.
@@ -59,8 +65,8 @@ describe("DecorationManager.updateDecorationLayout", () => {
     ctx.windowManager.updateDecorationLayout();
 
     // Decorations are always hidden up-front, then re-shown for eligible CONs.
-    expect(con.decoration.hide).toHaveBeenCalled();
-    expect(con.decoration.show).toHaveBeenCalled();
+    expect(strip.hide).toHaveBeenCalled();
+    expect(strip.show).toHaveBeenCalled();
   });
 
   it("hides decorations but never re-shows them when showtab-decoration-enabled is off", () => {
@@ -69,22 +75,22 @@ describe("DecorationManager.updateDecorationLayout", () => {
     ctx.windowManager.updateDecorationLayout();
 
     // The up-front hide-all pass still runs, but the show gate is closed.
-    expect(con.decoration.hide).toHaveBeenCalled();
-    expect(con.decoration.show).not.toHaveBeenCalled();
+    expect(strip.hide).toHaveBeenCalled();
+    expect(strip.show).not.toHaveBeenCalled();
   });
 
   it("early-returns (decorations stay hidden) when every window on the workspace is minimized", () => {
     buildTabbedCon();
     // Minimize both tabbed children -> allWindows.length === allHiddenWindows.length.
-    con.childNodes.forEach((cn) => {
+    windows.forEach((cn) => {
       cn.nodeValue.minimized = true;
     });
 
     ctx.windowManager.updateDecorationLayout();
 
     // Hidden by the up-front pass; the early return prevents any re-show.
-    expect(con.decoration.hide).toHaveBeenCalled();
-    expect(con.decoration.show).not.toHaveBeenCalled();
+    expect(strip.hide).toHaveBeenCalled();
+    expect(strip.show).not.toHaveBeenCalled();
   });
 
   it("suppresses decorations on a monitor that has a visible maximized window", () => {
@@ -93,7 +99,7 @@ describe("DecorationManager.updateDecorationLayout", () => {
 
     ctx.windowManager.updateDecorationLayout();
 
-    expect(con.decoration.show).not.toHaveBeenCalled();
+    expect(strip.show).not.toHaveBeenCalled();
   });
 
   it("still shows decorations when the maximized window is merely minimized (forge-iwi)", () => {
@@ -104,7 +110,7 @@ describe("DecorationManager.updateDecorationLayout", () => {
 
     // A minimized maximized window covers nothing, so it must not keep the
     // tabbed decoration hidden.
-    expect(con.decoration.show).toHaveBeenCalled();
+    expect(strip.show).toHaveBeenCalled();
   });
 
   it("still shows decorations when a fullscreen window is minimized (forge-iwi)", () => {
@@ -113,7 +119,7 @@ describe("DecorationManager.updateDecorationLayout", () => {
 
     ctx.windowManager.updateDecorationLayout();
 
-    expect(con.decoration.show).toHaveBeenCalled();
+    expect(strip.show).toHaveBeenCalled();
   });
 });
 
@@ -145,42 +151,43 @@ describe("DecorationManager tab/stack bar stacking (forge-zhms)", () => {
     const { nodeWindow: other, metaWindow: otherMeta } = createWindowNode(ctx.tree, monitor, {
       windowOverrides: { id: "other" },
     });
-    con.decoration = { show: vi.fn(), hide: vi.fn() };
+    ctx.tree.processNode(ctx.tree);
     const group = ctx.windowGroup;
-    [con.decoration, a, b, float, other].forEach((n) => group.add_child(n.windowActor ?? n));
+    [a, b, float, other].forEach((n) => group.add_child(n.windowActor));
+    const strip = stripOf(ctx.tree, con);
     ctx.display.get_focus_window.mockReturnValue(otherMeta);
     const stack = () => group.get_children();
-    return { con, a, b, float, other, stack };
+    return { strip, a, b, float, other, stack };
   }
 
   it("anchors the bar below its own container's topmost window, not the focused one", () => {
-    const { con, b, float, stack } = build();
+    const { strip, b, float, stack } = build();
 
     ctx.windowManager.updateDecorationLayout();
 
     const order = stack();
-    expect(order.indexOf(con.decoration)).toBe(order.indexOf(b.windowActor) - 1);
-    expect(order.indexOf(con.decoration)).toBeLessThan(order.indexOf(float.windowActor));
+    expect(order.indexOf(strip)).toBe(order.indexOf(b.windowActor) - 1);
+    expect(order.indexOf(strip)).toBeLessThan(order.indexOf(float.windowActor));
   });
 
   it("re-anchors the bars after Mutter lowers every window actor under them", () => {
-    const { con, a, b, float, other, stack } = build();
+    const { strip, a, b, float, other, stack } = build();
     // sync_actor_stacking lowers each window actor to the bottom in turn,
     // leaving the bar on top of every window.
     [other, float, b, a].forEach((n) =>
       ctx.windowGroup.set_child_below_sibling(n.windowActor, null)
     );
-    expect(stack().at(-1)).toBe(con.decoration);
+    expect(stack().at(-1)).toBe(strip);
 
     ctx.windowManager.decorationManager.restackDecorations();
 
     const order = stack();
-    expect(order.indexOf(con.decoration)).toBe(order.indexOf(b.windowActor) - 1);
-    expect(order.indexOf(con.decoration)).toBeLessThan(order.indexOf(float.windowActor));
+    expect(order.indexOf(strip)).toBe(order.indexOf(b.windowActor) - 1);
+    expect(order.indexOf(strip)).toBeLessThan(order.indexOf(float.windowActor));
   });
 
   it("ignores a minimized member stacked above the float", () => {
-    const { con, a, b, float, stack } = build();
+    const { strip, a, b, float, stack } = build();
     // b was raised over the float, then minimized: the group shows only a.
     ctx.windowGroup.set_child_above_sibling(b.windowActor, null);
     b.nodeValue.minimized = true;
@@ -188,8 +195,8 @@ describe("DecorationManager tab/stack bar stacking (forge-zhms)", () => {
     ctx.windowManager.decorationManager.restackDecorations();
 
     const order = stack();
-    expect(order.indexOf(con.decoration)).toBe(order.indexOf(a.windowActor) - 1);
-    expect(order.indexOf(con.decoration)).toBeLessThan(order.indexOf(float.windowActor));
+    expect(order.indexOf(strip)).toBe(order.indexOf(a.windowActor) - 1);
+    expect(order.indexOf(strip)).toBeLessThan(order.indexOf(float.windowActor));
   });
 });
 

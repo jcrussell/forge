@@ -100,7 +100,8 @@ ROOT ─ WORKSPACE ─ MONITOR ─┬─ WINDOW
 | `arrange.js` | The layout arithmetic: a split's sizes from shares and minimums, a child's slot, the gap inset, the margins, a stacked or tabbed group's content and title bar strip, how far a resize may move an edge, the drop zones of a tile, buffer-scale alignment. Numbers and rects in and out, no imports; the tree and the window manager gather what it reads and apply what it returns ([hazards.md § 15](hazards.md#15-layout-arithmetic-inside-the-tree-and-the-window-manager)). |
 | `command.js` `CommandHandler` | Turns a user action into tree mutations. |
 | `focus.js` `FocusManager` | Focus tracking and the active-window signal lifecycle. |
-| `decoration.js` `DecorationManager` | Stacked/tabbed decorations and their actors. |
+| `title-bars.js` `TitleBars` | The tab and strip actors of the stacked and tabbed containers (`Tree.titleBars`), reconciled from the tree; nodes hold none ([hazards.md § 16](hazards.md#16-title-bar-actors-kept-on-tree-nodes)). |
+| `decoration.js` `DecorationManager` | Which title bars show and where they stack, and the focus and split borders. |
 | `keybindings.js` `Keybindings` | Registers shell keybindings → `CommandHandler`; drag modifier mask. |
 | `workspace.js` `WorkspaceManager` | Workspace nodes, each holding its `Meta.Workspace` (`Tree.workspaceNode`), and the per-workspace signal lifecycle. |
 | `monitor.js` `MonitorManager` | Monitor-per-workspace nodes, each carrying its monitor index (`Tree.monitorNode`); split orientation per monitor geometry. |

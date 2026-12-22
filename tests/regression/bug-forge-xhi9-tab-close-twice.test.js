@@ -5,6 +5,7 @@ import {
   createTreeFixture,
   createWindowNode,
   getWorkspaceAndMonitor,
+  tabOf,
 } from "../mocks/helpers/index.js";
 import Clutter from "../mocks/gnome/Clutter.js";
 
@@ -21,8 +22,9 @@ describe("forge-xhi9: a second close click on the tab of a closing window", () =
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const group = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
     const { nodeWindow } = createWindowNode(ctx.tree, group);
-    nodeWindow._createWindowTab();
-    tab = nodeWindow.tab;
+    createWindowNode(ctx.tree, group);
+    ctx.tree.render();
+    tab = tabOf(ctx.tree, nodeWindow);
     metaWindow = nodeWindow.nodeValue;
     vi.spyOn(metaWindow, "delete");
   });

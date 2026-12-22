@@ -98,7 +98,7 @@ fires after `disable()` — the classic extension leak.
     (2a) no longer returns its actor, so `_releaseWindow` takes it from the tree node.
   - Explicit ids in `lib/shared/` (`config-sync.js`), which prefs also loads.
   - Plain `connect()` for an actor's handlers on itself or its children (the
-    `tree.js` tab buttons), with a scoped `eslint-disable` and the reason: they
+    `title-bars.js` tab buttons), with a scoped `eslint-disable` and the reason: they
     are freed with the actor.
 
 ### 4. Actor use-after-destroy
@@ -107,8 +107,12 @@ has been destroyed or reparented, e.g. tab teardown racing a render ("St.BoxLayo
 already disposed").
 
 - **Guardrail (in-code):** null-check `get_compositor_private()` and gate
-  reparenting on `global.window_group.contains(actor)` (see `decoration.js`);
-  null a dangling actor ref from the actor's own `destroy` handler.
+  reparenting on `global.window_group.contains(actor)` (see `decoration.js`).
+  A tab or strip has one owner that drops it before destroying it
+  ([class 16](#16-title-bar-actors-kept-on-tree-nodes)).
+- **Guardrail (tests):** the St mocks finalize an actor on `destroy()`, its
+  children included, so any later method call throws, and refuse a child that
+  has a parent.
 - **Guardrail (runtime):** e2e fuzzer hazard sequences (spawn/drag/close
   adjacency) + the "already disposed" log markers.
 
@@ -397,6 +401,36 @@ change (forge-nz2z), equal tiles differed by several pixels (forge-oq4z).
   the fix deletes the entry.
 - **Gap:** arithmetic without a rounding (a sum of sizes, an offset) still
   passes the lint in the tree and the window manager; review catches that.
+
+### 16. Title bar actors kept on tree nodes
+Each node held its tab, each container its strip, and the strip also owned the
+tabs on it: destroying a strip killed tabs that nodes still referred to, and a
+node that moved kept a tab on another container's strip. Every path that took a
+node out of its place repaired that in its own way, and each missed path was a
+bug: a render throwing on a dead tab (forge-v2yz, forge-6asv, forge-gdsz,
+forge-5r0j), a tab with two parents (forge-bomy), a strip left on screen
+(forge-ogmd, forge-21xq, forge-tlhk, forge-ext/forge#548), a leaked tab
+(forge-wrot), a window with no tab in the group it joined.
+
+- **Mechanism:** `TitleBars` (`title-bars.js`, `Tree.titleBars`) has one strip
+  per stacked or tabbed container, and the strip owns the tabs of the
+  container's children. A tab is built on its strip, never moves to another and
+  dies with it, so the tree changes without touching an actor.
+  `TitleBars.reconcile(tree)` then drops the strips and tabs the tree no longer
+  has, and `place()` builds the ones the layout placed.
+- **Reconcile runs** in each layout (`Tree.processNode`) and in
+  `updateDecorationLayout`, before its frozen return: a change to the tree must
+  end in `renderTree` or `updateDecorationLayout`, or a tab stays on screen for
+  a window that left. A render that a freeze stops at its idle calls it too.
+- **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails
+  outside `title-bars.js` on a `tab` or `decoration` member, on an actor from
+  `tabOf` or `stripOf` stored on an object, and in `tree.js` on any actor but
+  its scaffold `St.Bin`s (`tests/unit/eslint-rules/title-bars-owner.test.js`).
+- **Guardrail (tests):** `WindowManager-titlebars-fuzz.test.js` runs seeded
+  sessions and checks after every step that no actor in reach is destroyed, and
+  after every render that each strip belongs to one container of the tree and
+  shows only its children's tabs. The e2e fuzzer's `orphan-decoration` rule
+  checks the same in a real shell.
 
 ## Cross-cutting guardrails
 

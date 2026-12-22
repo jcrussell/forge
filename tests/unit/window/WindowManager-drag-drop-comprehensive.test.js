@@ -8,6 +8,8 @@ import {
   createContainerNode,
   setPointer,
   holdDrag,
+  stripOf,
+  tabOf,
 } from "../../mocks/helpers/index.js";
 import { Rectangle } from "../../mocks/gnome/Meta.js";
 
@@ -1045,22 +1047,25 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       });
       const rect = { x: 960, y: 0, width: 960, height: 1080 };
       createWindowWithRect(group, rect);
+      createWindowWithRect(group, rect);
       const { nodeWindow: dragged } = createWindowWithRect(group, rect, DRAGGED);
-      const tab = dragged.tab;
-      group.decoration.add_child(tab);
+      wm().tree.titleBars.place(group, group.childNodes, rect, true);
+      const strip = stripOf(wm().tree, group);
+      expect(strip.get_children()).toHaveLength(3);
 
       setPointer(100, 540);
       wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
+      wm().renderTree("drop");
 
-      // Bug #328: the tab leaves the group's strip with the window, which keeps it
+      // Bug #328: the tab leaves the group's strip with the window
       expect(dragged.parentNode).toBe(monitor);
-      expect(group.decoration.contains(tab)).toBe(false);
-      expect(dragged.tab).toBe(tab);
+      expect(strip.get_children()).toEqual(group.childNodes.map((node) => tabOf(wm().tree, node)));
+      expect(tabOf(wm().tree, dragged)).toBeNull();
     });
 
-    it("should handle tab decoration removal when parent is null", () => {
+    it("drops a window that has no tab", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.HSPLIT;
 
@@ -1076,23 +1081,12 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
         DRAGGED
       );
 
-      // Add a mock tab with null parent. remove_child must NOT be invoked when
-      // there is no parent (the `if (decoParent)` guard), otherwise a null deref
-      // would be swallowed by the try/catch and silently skip the drop side effects.
-      const remove_child = vi.fn();
-      const mockTab = {
-        get_parent: vi.fn(() => null),
-        remove_child,
-      };
-      dragged.tab = mockTab;
+      expect(tabOf(wm().tree, dragged)).toBeNull();
 
       setPointer(100, 540);
       wm().grab.target = target;
 
       wm().moveWindowToPointer(dragged, false);
-
-      // No parent => no detach attempt.
-      expect(remove_child).not.toHaveBeenCalled();
 
       // The drop still completed: dragged dropped LEFT on target, so it is parented
       // in an HSPLIT and ordered before target.
@@ -1101,37 +1095,6 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       expect(parent.layout).toBe(LAYOUT_TYPES.HSPLIT);
       const children = parent.childNodes.filter((c) => c.nodeType === NODE_TYPES.WINDOW);
       expect(children.indexOf(dragged)).toBeLessThan(children.indexOf(target));
-    });
-
-    it("should handle tab decoration removal error gracefully", () => {
-      const monitor = getMonitor();
-      monitor.layout = LAYOUT_TYPES.HSPLIT;
-
-      const { nodeWindow: target } = createWindowWithRect(monitor, {
-        x: 0,
-        y: 0,
-        width: 960,
-        height: 1080,
-      });
-      const { nodeWindow: dragged } = createWindowWithRect(
-        monitor,
-        { x: 960, y: 0, width: 960, height: 1080 },
-        DRAGGED
-      );
-
-      // Add a mock tab that throws on get_parent
-      const mockTab = {
-        get_parent: vi.fn(() => {
-          throw new Error("Mock error");
-        }),
-      };
-      dragged.tab = mockTab;
-
-      setPointer(100, 540);
-      wm().grab.target = target;
-
-      // Should not throw - error is caught internally
-      expect(() => wm().moveWindowToPointer(dragged, false)).not.toThrow();
     });
   });
 

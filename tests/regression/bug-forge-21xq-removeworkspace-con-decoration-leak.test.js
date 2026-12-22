@@ -1,26 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
-import { createTreeFixture, createMockWindow } from "../mocks/helpers/index.js";
+import { WINDOW_MODES } from "../../lib/extension/window.js";
+import { createTreeFixture, createMockWindow, stripOf } from "../mocks/helpers/index.js";
+import { Bin } from "../mocks/gnome/St.js";
 
 /**
- * Bug forge-21xq (audit-2026-07b): the forge-98sa teardown collects the workspace
- * actorBin and each MONITOR actorBin, then splices the subtree out. But a
- * STACKED/TABBED CON inside that subtree owns a decoration St.BoxLayout that
- * Node._createDecoration parented directly into global.window_group, and
- * Tree.removeChild only tears down the decoration of the node handed to it (a
- * WORKSPACE node, which is always HSPLIT).
- *
- * After the splice the CON is unreachable from the tree, so
- * DecorationManager.updateDecorationLayout() — which iterates
- * tree.getNodeByType(CON) — can no longer hide it. It stays parented in
- * window_group for the rest of the session, and stays DRAWN if the last render
- * had shown it.
+ * Bug forge-21xq: a STACKED/TABBED CON on a removed workspace left its strip in
+ * global.window_group, where nothing in the tree reached it: it stayed for the
+ * rest of the session, and stayed DRAWN if the last render had shown it.
  *
  * Reachable whenever _containerFullyMigrates returns false (the forge-c2yp
  * finalized-wrapper race, or a transient get_monitor() === -1), so the live
- * windows are re-homed individually and the emptied CON is spliced out.
- *
- * Fix: destroy the subtree's CON decorations before removeChild.
+ * windows are re-homed individually and the CON goes with its workspace.
  */
 describe("Bug forge-21xq: removeWorkspace tears down descendant CON decorations", () => {
   let ctx;
@@ -34,47 +25,57 @@ describe("Bug forge-21xq: removeWorkspace tears down descendant CON decorations"
 
   afterEach(() => ctx.cleanup());
 
-  /** Build a TABBED container with a live decoration under ws1. */
-  function tabbedConOnWs1() {
-    const monitor = ctx.tree.workspaceNode(ctx.workspaces[1]).getNodeByType(NODE_TYPES.MONITOR)[0];
-    const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, LAYOUT_TYPES.HSPLIT);
+  /** Build a TABBED container with a live strip on workspace `index`. */
+  function tabbedCon(index) {
+    const monitor = ctx.tree
+      .workspaceNode(ctx.workspaces[index])
+      .getNodeByType(NODE_TYPES.MONITOR)[0];
+    const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
     con.layout = LAYOUT_TYPES.TABBED;
-    ctx.tree.createNode(con.nodeValue, NODE_TYPES.WINDOW, createMockWindow({ id: 1 }));
-    con._createDecoration();
+    const window = ctx.tree.createNode(
+      con.nodeValue,
+      NODE_TYPES.WINDOW,
+      createMockWindow({ id: 1 })
+    );
+    window.mode = WINDOW_MODES.TILE;
+    ctx.tree.processNode(ctx.tree);
     return con;
   }
 
   it("removes the CON's decoration from window_group", () => {
     const wg = global.window_group;
-    const con = tabbedConOnWs1();
-    const decoration = con.decoration;
+    const con = tabbedCon(1);
+    const decoration = stripOf(ctx.tree, con);
 
     expect(decoration).toBeTruthy();
     expect(wg.contains(decoration)).toBe(true);
 
     ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
+    ctx.tree.titleBars.reconcile(ctx.tree);
+
     expect(wg.contains(decoration)).toBe(false);
-    expect(con.decoration).toBeNull();
+    expect(stripOf(ctx.tree, con)).toBeNull();
   });
 
   it("leaves a CON decoration on an unrelated workspace intact", () => {
     const wg = global.window_group;
-    const monitor = ctx.tree.workspaceNode(ctx.workspaces[0]).getNodeByType(NODE_TYPES.MONITOR)[0];
-    const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, LAYOUT_TYPES.HSPLIT);
-    con.layout = LAYOUT_TYPES.TABBED;
-    con._createDecoration();
+    const con = tabbedCon(0);
+    const decoration = stripOf(ctx.tree, con);
 
     ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
-    expect(wg.contains(con.decoration)).toBe(true);
+    ctx.tree.titleBars.reconcile(ctx.tree);
+
+    expect(wg.contains(decoration)).toBe(true);
+    expect(stripOf(ctx.tree, con)).toBe(decoration);
   });
 
   it("still removes the workspace and its scaffold bins", () => {
     const wg = global.window_group;
     const ws1 = ctx.tree.workspaceNode(ctx.workspaces[1]);
     const bins = [ws1.actorBin, ...ws1.getNodeByType(NODE_TYPES.MONITOR).map((m) => m.actorBin)];
-    tabbedConOnWs1();
+    tabbedCon(1);
 
     ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
@@ -84,7 +85,7 @@ describe("Bug forge-21xq: removeWorkspace tears down descendant CON decorations"
 
   it("does not throw when a CON has no decoration", () => {
     const monitor = ctx.tree.workspaceNode(ctx.workspaces[1]).getNodeByType(NODE_TYPES.MONITOR)[0];
-    ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, LAYOUT_TYPES.HSPLIT);
+    ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
 
     expect(() => ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]))).not.toThrow();
   });

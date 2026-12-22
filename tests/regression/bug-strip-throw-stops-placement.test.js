@@ -5,6 +5,7 @@ import {
   createWindowManagerFixture,
   createWindowNode,
   getWorkspaceAndMonitor,
+  stripOf,
 } from "../mocks/helpers/index.js";
 import { takeLoggedErrors } from "../mocks/helpers/logError.js";
 
@@ -32,7 +33,7 @@ describe("a throw in one group's title bars", () => {
       createWindowNode(ctx.tree, group),
       createWindowNode(ctx.tree, group),
     ]);
-    first[0].metaWindow.get_compositor_private().border = {
+    first[1].metaWindow.get_compositor_private().border = {
       get_theme_node: () => {
         throw new Error("disposed border");
       },
@@ -43,7 +44,7 @@ describe("a throw in one group's title bars", () => {
 
     const placed = move.mock.calls.map(([metaWindow]) => metaWindow);
     expect(placed).toEqual([...first, ...second].map(({ metaWindow }) => metaWindow));
-    expect(groups[1].decoration.get_children()).toHaveLength(2);
+    expect(stripOf(ctx.tree, groups[1]).get_children()).toHaveLength(2);
     expect(takeLoggedErrors().map(({ error }) => error.message)).toEqual(["disposed border"]);
   });
 });
