@@ -134,10 +134,12 @@ schedules again if a throwing callback skips the reset (#531, forge-7c7o).
 
 - **Guardrail (in-code):** `Timers` (`lib/shared/timers.js`) holds every timeout
   and idle of its owner by key: `WindowManager.timers` (shared with the tree,
-  focus and workspace managers), `ConfigSync._timers` and the prefs
-  `EntryRow._timers`. A key is released when its callback returns or throws, and
-  the owner's teardown calls `clearAll()` (`_removeSignals`, `destroy`,
-  `vfunc_unroot`). The prefs process uses it too: it needs only GLib.
+  focus and workspace managers; per-window work has a string key with the
+  window's id, dropped when the window is unmanaged or released),
+  `ConfigSync._timers` and the prefs `EntryRow._timers`. A key is released when
+  its callback returns or throws (GJS logs the throw), and the owner's teardown
+  calls `clearAll()` (`_removeSignals`, `destroy`, `vfunc_unroot`). The prefs
+  process uses it too: it needs only GLib.
 - **Guardrail (blocking):** `local/no-untracked-timeout` bans `GLib.timeout_add` /
   `idle_add` / `Source.remove` / `source_remove` and `setTimeout` / `setInterval`
   everywhere under `lib/`, prefs included, except `timers.js`.

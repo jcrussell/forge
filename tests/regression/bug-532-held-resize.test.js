@@ -73,10 +73,9 @@ describe("Bug #532: held resize keeps the grab open and accumulates", () => {
 
     // The grab is still open: initRect is preserved (same object), not reset.
     expect(ctx.windowManager.grab.initRect).toBe(firstInit);
-    // A single debounced grab-end is pending (the fix), and the shared event
-    // queue is NOT used per-repeat (the old behaviour).
-    expect(ctx.windowManager.timers.has("manual-resize-end")).toBe(true);
-    expect(ctx.windowManager.eventQueue.length).toBe(0);
+    // A single debounced grab-end is pending (the fix), not one
+    // per repeat.
+    expect(ctx.windowManager.timers.keys()).toEqual(["manual-resize-end"]);
   });
 
   it("accumulates the resize across repeats instead of one step", () => {

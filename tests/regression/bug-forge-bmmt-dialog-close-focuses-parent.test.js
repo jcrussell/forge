@@ -21,7 +21,6 @@ describe("closing a dialog focuses its parent (forge-bmmt)", () => {
       globals: { workspaceManager: { workspaceCount: 2 } },
     });
     vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
-    vi.spyOn(ctx.windowManager, "queueEvent").mockImplementation(() => {});
     vi.spyOn(ctx.windowManager, "removeWindowOverrides").mockImplementation(() => {});
   });
 

@@ -19,7 +19,6 @@ describe("Bug forge-5tug: focus restore runs on unmanaging, not on the animated 
   beforeEach(() => {
     ctx = createWindowManagerFixture({ settings: { "tiling-mode-enabled": true } });
     vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
-    vi.spyOn(ctx.windowManager, "queueEvent").mockImplementation(() => {});
     vi.spyOn(ctx.windowManager, "removeWindowOverrides").mockImplementation(() => {});
   });
 

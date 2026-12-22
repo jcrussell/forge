@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
 import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../lib/extension/window.js";
-import { Logger } from "../../lib/shared/logger.js";
 import {
   createMockWindow,
   createWindowManagerFixture,
@@ -15,9 +14,7 @@ import { Bin } from "../mocks/gnome/St.js";
  * >=220ms later and dereferenced focusNodeWindow.parentNode / nodeValue with
  * no guards. The node captured at queue time can be gone by then: the focus
  * fallback can be null, the window can close (removeChild nulls parentNode),
- * or the MetaWindow can be disposed (sleep/resume). Since the Bug #531
- * hardening the throw is swallowed by queueEvent's catch - a silent
- * "callback failed" warn and lost raise/activate/pointer-follow. The
+ * or the MetaWindow can be disposed (sleep/resume). The
  * callback must bail cleanly on stale nodes and keep working on live ones.
  */
 describe("forge-ne1 (#324): Move's queued callback vs stale/dead nodes", () => {
@@ -40,8 +37,8 @@ describe("forge-ne1 (#324): Move's queued callback vs stale/dead nodes", () => {
     vi.restoreAllMocks();
   });
 
-  // Drain captured timeout sources like the GLib main loop (throws are
-  // logged-and-swallowed by queueEvent itself, never reach here).
+  // Drain captured timeout sources like the GLib main loop. A callback that
+  // throws throws here.
   function flush() {
     while (pending.length) {
       const cb = pending.shift();
@@ -72,26 +69,22 @@ describe("forge-ne1 (#324): Move's queued callback vs stale/dead nodes", () => {
     ctx.windowManager.command({ name: "Move", direction: "Right" });
   }
 
-  it("window closed before the callback fires: clean bail, no swallowed throw", () => {
+  it("window closed before the callback fires: clean bail, no throw", () => {
     const a = tiledWindow("A");
     tiledWindow("B");
-    const warnSpy = vi.spyOn(Logger, "warn");
 
     moveRightWithFocusOn(a.win);
     // The close lands between the command and the 220ms callback:
     // removeChild detaches the node and nulls parentNode (tree.js).
     a.node.parentNode.removeChild(a.node);
     const raiseSpy = vi.spyOn(a.win, "raise");
-    flush();
-
-    expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining("move callback failed"));
+    expect(flush).not.toThrow();
     expect(raiseSpy).not.toHaveBeenCalled();
   });
 
   it("disposed MetaWindow (sleep/resume shape): probe short-circuits before raise", () => {
     const a = tiledWindow("A");
     tiledWindow("B");
-    const warnSpy = vi.spyOn(Logger, "warn");
 
     moveRightWithFocusOn(a.win);
     // Wherever the move landed the node, pin it inside a STACKED con so the
@@ -104,19 +97,14 @@ describe("forge-ne1 (#324): Move's queued callback vs stale/dead nodes", () => {
     a.win.get_id = disposed;
     a.win.raise = disposed;
     a.win.activate = disposed;
-    flush();
-
-    expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining("move callback failed"));
+    expect(flush).not.toThrow();
   });
 
   it("no tracked focus window: callback bails instead of throwing on null", () => {
     const untracked = createMockWindow({ wm_class: "UntrackedApp" });
-    const warnSpy = vi.spyOn(Logger, "warn");
 
     moveRightWithFocusOn(untracked);
-    flush();
-
-    expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining("move callback failed"));
+    expect(flush).not.toThrow();
   });
 
   it("live window in a stacked container still gets raised and re-rendered", () => {

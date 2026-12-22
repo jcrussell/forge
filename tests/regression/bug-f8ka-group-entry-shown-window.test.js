@@ -30,7 +30,6 @@ describe("forge-f8ka: entering a group lands on the window it shows", () => {
 
   beforeEach(() => {
     ctx = createTreeFixture({ fullExtWm: true });
-    ctx.extWm.queueEvent = vi.fn();
     ctx.extWm.renderTree = vi.fn();
     focusManager = new FocusManager(ctx.tree, ctx.extWm);
     ({ monitor } = getWorkspaceAndMonitor(ctx));

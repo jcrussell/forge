@@ -71,7 +71,6 @@ describe("CommandHandler", () => {
       toggleFloatingMode: vi.fn(),
       move: vi.fn(),
       renderTree: vi.fn(),
-      queueEvent: vi.fn(),
       updateGroupFocus: vi.fn(),
       movePointerWith: vi.fn(),
       sameParentMonitor: vi.fn(() => true),
@@ -90,7 +89,6 @@ describe("CommandHandler", () => {
       shrink: vi.fn(),
       applyGoldenRatio: vi.fn(),
       moveCenter: vi.fn(),
-      eventQueue: [],
       timers: new Timers(),
     };
   }

@@ -79,7 +79,7 @@ atomic-only, so the atomic lane must keep running by default.
 - **End every state-changing step in a `wait_for_*`** on its own post-condition — there is
   no flake-rerun plugin, so this polling is the only stability mechanism, and longer
   sequences multiply the gates. Forge applies most changes on a later main-loop turn (a
-  200ms window-create wait, the 220ms event queue, idle renders):
+  200ms window-create wait, the 220ms focus finish, idle renders):
   `shell_proxy.wait_for_forge_settled()` waits until it has nothing pending, and the
   window fixtures and `restore_settings` writes already end with it. It covers Forge's
   side only: for geometry, `shell_proxy.wait_for_layout_landed()` also waits for its
@@ -221,8 +221,8 @@ minimal repro.
    on replay. Dispatch is D-Bus (`invoke_forge_action`), which avoids Mutter's
    tile-snap latch on synthetic keys.
 2. **Settle** — after each step the engine first waits for Forge's async work to
-   drain (`shell_proxy.wait_for_forge_settled` / `bridge.pendingWork`: the `wm.queueEvent`
-   queue, pending idle renders and one-shot timers — Move/SnapLayoutMove finalize ~220ms
+   drain (`shell_proxy.wait_for_forge_settled` / `bridge.pendingWork`: its pending
+   idle renders and one-shot timers — Move/SnapLayoutMove finalize ~220ms
    later), then forces a **synchronous** `tree.render()`
    (`bridge.fuzzRenderNow`). `command()` only *queues* an idle render, so a naive read
    reads the rects from before the render; draining + the forced render is the positive settle.

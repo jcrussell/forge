@@ -17,7 +17,6 @@ import { Rectangle, GrabOp, MotionDirection } from "../../mocks/gnome/Meta.js";
  * - resize(): Resize windows in all directions (UP, DOWN, LEFT, RIGHT)
  * - Testing resize with different amounts (positive/negative)
  * - Testing grab operation handling during resize
- * - Testing event queue management during resize
  */
 describe("WindowManager - Resize Operations", () => {
   let ctx;
@@ -287,9 +286,8 @@ describe("WindowManager - Resize Operations", () => {
 
       wm().resize(GrabOp.RESIZING_E, 50);
 
-      // A single debounced grab-end is pending; the shared event queue is unused.
-      expect(wm().timers.has("manual-resize-end")).toBe(true);
-      expect(wm().eventQueue.length).toBe(0);
+      // A single debounced grab-end is pending.
+      expect(wm().timers.keys()).toEqual(["manual-resize-end"]);
     });
 
     it("should keep one pending grab-end across repeats (forge-5v6/#532)", () => {
@@ -306,8 +304,7 @@ describe("WindowManager - Resize Operations", () => {
       wm().resize(GrabOp.RESIZING_E, 50);
 
       // The grab stays open (one pending end), not one queued event per repeat.
-      expect(wm().timers.has("manual-resize-end")).toBe(true);
-      expect(wm().eventQueue.length).toBe(0);
+      expect(wm().timers.keys()).toEqual(["manual-resize-end"]);
     });
   });
 

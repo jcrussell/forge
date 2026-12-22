@@ -1,12 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
-import { createWindowManagerFixture } from "../mocks/helpers/testFixtures.js";
+import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
 
 /**
  * Bug #531 hardening: a JS throw inside renderTree's idle callback (or a
- * queued event's callback in queueEvent's drain loop) left the source marked
- * as scheduled after GJS removed the throwing source. Every later
- * renderTree()/queueEvent() then no-oped
+ * deferred callback) left the source marked as scheduled after GJS removed the
+ * throwing source. Every later renderTree() then no-oped
  * forever, so newly created windows stayed in their initial FLOAT mode —
  * "Forge can't tile".
  *
@@ -15,7 +14,7 @@ import { createWindowManagerFixture } from "../mocks/helpers/testFixtures.js";
  * implementations and flush manually — mirroring real GJS, where the
  * callback runs after idle_add has returned.
  */
-describe("Bug #531: render/queue wedge after a throwing callback", () => {
+describe("Bug #531: render/timer wedge after a throwing callback", () => {
   let ctx;
   let wm;
   const realIdleAdd = GLib.idle_add;
@@ -75,35 +74,23 @@ describe("Bug #531: render/queue wedge after a throwing callback", () => {
     expect(renderSpy).toHaveBeenCalled();
   });
 
-  it("a throwing queued event must not kill the event queue", () => {
-    wm.queueEvent({
-      name: "bad",
-      callback: () => {
-        throw new Error("boom");
-      },
+  it("a throwing deferred callback leaves its key free and the others running", () => {
+    const pointer = vi.spyOn(wm, "movePointerWith").mockImplementationOnce(() => {
+      throw new Error("boom");
     });
+    const renders = vi.spyOn(wm, "renderTree");
+    const a = createMockWindow({ wm_class: "A", workspace: ctx.workspaces[0] });
+    wm.trackWindow(null, a);
+
+    a.emit("focus", a);
     flush();
 
-    expect(wm.timers.has("event-queue")).toBe(false);
+    expect(pointer).toHaveBeenCalledTimes(1);
+    expect(renders).toHaveBeenCalledWith("window-create", true);
+    expect(wm.timers.has("focus-update")).toBe(false);
 
-    const good = vi.fn();
-    wm.queueEvent({ name: "good", callback: good });
+    a.emit("focus", a);
     flush();
-    expect(good).toHaveBeenCalled();
-  });
-
-  it("a throwing event mid-queue still drains the rest of the queue", () => {
-    const after = vi.fn();
-    wm.queueEvent({
-      name: "bad",
-      callback: () => {
-        throw new Error("boom");
-      },
-    });
-    wm.queueEvent({ name: "after", callback: after });
-    flush();
-
-    expect(after).toHaveBeenCalled();
-    expect(wm.timers.has("event-queue")).toBe(false);
+    expect(pointer).toHaveBeenCalledTimes(2);
   });
 });

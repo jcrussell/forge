@@ -24,7 +24,6 @@ describe("Bug forge-jwwc: focus after close goes to the previously focused sibli
       globals: { workspaceManager: { workspaceCount: 2 } },
     });
     vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
-    vi.spyOn(ctx.windowManager, "queueEvent").mockImplementation(() => {});
     vi.spyOn(ctx.windowManager, "removeWindowOverrides").mockImplementation(() => {});
   });
 
