@@ -11,16 +11,13 @@ import { Rectangle, GrabOp, MotionDirection } from "../mocks/gnome/Meta.js";
 /**
  * Bug forge-hs6l
  *
- * Tree.next() returns the NUMBER -1 sentinel at a monitor boundary (single /
- * outermost monitor). nextVisible() used to pass that -1 through unchanged.
- * _handleResizing then treated the primitive -1 as a resize-pair node and
- * assigned `.percent` on it, throwing a TypeError on every size-changed event.
+ * Tree.next() returns the NUMBER -1 sentinel at a monitor boundary, and a resize
+ * that walked past the last sibling took it for a node and wrote its share,
+ * throwing on every size-changed event.
  *
  * Scenario: single monitor, three windows side-by-side in an HSPLIT; the
- * rightmost is FLOAT. Resizing the middle window's RIGHT edge walks past the
- * floating last sibling and hits the monitor boundary.
- *
- * Fix: nextVisible() normalizes the -1 sentinel to null.
+ * rightmost is FLOAT. The middle window's RIGHT edge has no tiled neighbour
+ * before the monitor boundary, so a resize there trades with nothing.
  */
 describe("Bug forge-hs6l - resize toward a floating last sibling", () => {
   let ctx;
@@ -37,37 +34,7 @@ describe("Bug forge-hs6l - resize toward a floating last sibling", () => {
   const wm = () => ctx.windowManager;
   const workspace0 = () => ctx.workspaces[0];
 
-  it("nextVisible returns null (not the -1 sentinel) at a monitor boundary", () => {
-    const { monitor } = getWorkspaceAndMonitor(ctx);
-    monitor.layout = LAYOUT_TYPES.HSPLIT;
-    monitor.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-
-    const left = ctx.tree.createNode(
-      monitor.nodeValue,
-      NODE_TYPES.WINDOW,
-      createMockWindow({ workspace: workspace0() })
-    );
-    left.mode = WINDOW_MODES.TILE;
-    const middle = ctx.tree.createNode(
-      monitor.nodeValue,
-      NODE_TYPES.WINDOW,
-      createMockWindow({ workspace: workspace0() })
-    );
-    middle.mode = WINDOW_MODES.TILE;
-    const right = ctx.tree.createNode(
-      monitor.nodeValue,
-      NODE_TYPES.WINDOW,
-      createMockWindow({ workspace: workspace0() })
-    );
-    right.mode = WINDOW_MODES.FLOAT;
-
-    // The next visible past `right` is the monitor boundary -> -1 sentinel.
-    const beyond = ctx.tree.nextVisible(right, MotionDirection.RIGHT);
-    expect(beyond).toBeNull();
-    expect(beyond).not.toBe(-1);
-  });
-
-  it("_handleResizing does not throw dragging the middle edge toward a floating last sibling", () => {
+  it("a drag of the middle edge toward a floating last sibling changes nothing", () => {
     const metaLeft = createMockWindow({
       rect: new Rectangle({ x: 0, y: 0, width: 640, height: 1080 }),
       workspace: workspace0(),
@@ -108,6 +75,7 @@ describe("Bug forge-hs6l - resize toward a floating last sibling", () => {
     wm().grab.op = GrabOp.RESIZING_E;
     global.display.get_focus_window.mockReturnValue(metaMiddle);
 
-    expect(() => wm()._handleResizing(middle)).not.toThrow();
+    expect(wm()._handleResizing(middle)).toBe(false);
+    expect([left, middle, right].map((node) => node.percent)).toEqual([0.5, 0.5, 0.5]);
   });
 });
