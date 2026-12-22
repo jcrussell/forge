@@ -441,6 +441,9 @@ describe("P8: placing a window", () => {
   check("P8 the frame is never below the window's minimum", all, (c) => {
     return axes(c).some((a) => a.frame < Math.max(a.size, a.least));
   });
+  check("P8 without a minimum the frame is the size asked for", all, (c) => {
+    return !c.limits.min && axes(c).some((a) => a.frame !== a.size);
+  });
   check("P8 a clamped frame that fits ends inside the work area", all, (c) => {
     if (!c.limits.clamp) return false;
     return axes(c).some((a) => a.frame <= a.room && a.at + a.frame > a.from + a.room);
