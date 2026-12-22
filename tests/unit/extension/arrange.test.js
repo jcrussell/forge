@@ -287,6 +287,21 @@ describe("P1: sizes from shares", () => {
     all.filter((c) => c.equal),
     (c) => Math.max(...of(c)) - Math.min(...of(c)) > 1
   );
+  // A resize writes every tile's share from its slot: a
+  // slot a pixel short of its share would hand that pixel to the first tile
+  check(
+    "P1 shares taken from slots give those slots",
+    cases((rng) => ({
+      slots: Array.from({ length: randInt(rng, 2, 6) }, () => randInt(rng, 1, 1500)),
+    })),
+    ({ slots }) => {
+      const total = sum(slots);
+      return sizes(
+        total,
+        slots.map((slot) => slot / total)
+      ).some((s, i) => s !== slots[i]);
+    }
+  );
   check("P1 the same answer twice, the arguments left alone", all, (c) => {
     const before = JSON.stringify(c.shares);
     return JSON.stringify(of(c)) !== JSON.stringify(of(c)) || JSON.stringify(c.shares) !== before;
