@@ -16,7 +16,7 @@ import { Bin } from "../mocks/gnome/St.js";
  * When parentCon is toggled TABBED/STACKED, the nested split container must be
  * preserved as a single i3-style header item rather than flattened. Previously
  * only WINDOW nodes got a header tab (Node._createWindowTab early-returned for
- * non-windows) and processTabbed's gate (`child.isWindow()`) skipped CON children
+ * non-windows) and the tab strip's gate (`child.isWindow()`) skipped CON children
  * — worse, naively relaxing that gate threw at `child.actor.border.get_theme_node()`
  * because CON actors have no border.
  *

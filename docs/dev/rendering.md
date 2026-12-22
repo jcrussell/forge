@@ -96,8 +96,14 @@ float decision is never re-evaluated.
 ## `tree.render → processNode → apply` — `tree.js`
 
 - **`Tree.render(from)`** (`tree.js`) walks the tree.
-- **`processNode`** (`tree.js`) sets each node's `renderRect` from its share of
-  the parent, applying gaps/margins. Sibling sizes come from their shares
+- **`processNode`** (`tree.js`) runs two passes. `_layOut` walks the tree and sets
+  each node's `rect`, and each window's `renderRect`, from its share of the
+  parent, applying gaps/margins; it touches no actor. `_applyStrip` then draws the
+  title bars of each container the walk placed: it creates the containers' tabs
+  and the strip, sizes it and attaches the tabs. A throw on one strip's size,
+  position or tab is caught and that strip rebuilt; a throw elsewhere in the
+  title bars leaves the render, before `apply`.
+  Sibling sizes come from their shares
   (`computeSizes`), which `Tree.settle` keeps to the share rule
   ([architecture.md](architecture.md#the-tiling-tree)). The tree gathers what
   the layout reads (shares, minimum sizes, gaps, margins, bar height) and the

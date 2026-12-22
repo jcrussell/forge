@@ -7,7 +7,7 @@ import { createTreeFixture } from "../../mocks/helpers/index.js";
 /**
  * Tree layout algorithm tests
  *
- * Tests the core tiling algorithms: processSplit, processStacked, processTabbed, computeSizes
+ * Tests the core tiling algorithms: processSplit, _placeChildren, computeSizes
  * These are the heart of the i3-like window management system.
  */
 describe("Tree Layout Algorithms", () => {
@@ -17,6 +17,14 @@ describe("Tree Layout Algorithms", () => {
     ctx = createTreeFixture({ fullExtWm: true });
     ctx.extWm.calculateGaps = vi.fn(() => 10); // 10px gap
   });
+
+  // Lay the group's children out, then its title bars, as a render does
+  const layOutGroup = (tree, container, tiledChildren, barHeight) => {
+    tree.settings.set_boolean("showtab-decoration-enabled", barHeight !== 0);
+    tree.settings.set_uint("stacked-tab-bar-height", barHeight);
+    const barSize = tree._placeChildren(container, tiledChildren);
+    tree._applyStrip({ node: container, tiledChildren, barSize });
+  };
 
   describe("computeSizes", () => {
     it("should divide space equally for horizontal split", () => {
@@ -246,7 +254,7 @@ describe("Tree Layout Algorithms", () => {
     });
   });
 
-  describe("processStacked", () => {
+  describe("stacked group", () => {
     it("should place a single stacked window below its title bar", () => {
       const container = new Node(NODE_TYPES.CON, new St.Bin());
       container.layout = LAYOUT_TYPES.STACKED;
@@ -255,9 +263,8 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = [child];
 
       const stackHeight = 35;
-      const params = { stackedHeight: stackHeight, tiledChildren: [child] };
 
-      ctx.tree.processStacked(container, child, params, 0);
+      layOutGroup(ctx.tree, container, [child], stackHeight);
 
       // One title bar at the top; window fills the rest.
       expect(child.rect.x).toBe(0);
@@ -277,15 +284,9 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = [child1, child2, child3];
 
       const stackHeight = 35;
-      const params = {
-        stackedHeight: stackHeight,
-        tiledChildren: [child1, child2, child3],
-      };
       const totalBars = stackHeight * 3;
 
-      ctx.tree.processStacked(container, child1, params, 0);
-      ctx.tree.processStacked(container, child2, params, 1);
-      ctx.tree.processStacked(container, child3, params, 2);
+      layOutGroup(ctx.tree, container, [child1, child2, child3], stackHeight);
 
       // i3 stacked: N title bars at the top, every window fills the same area below.
       [child1, child2, child3].forEach((child) => {
@@ -312,9 +313,8 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = [child, sibling];
 
       const stackHeight = 35;
-      const params = { stackedHeight: stackHeight, tiledChildren: [child, sibling] };
 
-      ctx.tree.processStacked(container, child, params, 0);
+      layOutGroup(ctx.tree, container, [child, sibling], stackHeight);
 
       expect(child.rect.x).toBe(100);
       expect(child.rect.y).toBe(50 + stackHeight * 2);
@@ -337,10 +337,9 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = children;
 
       // 5 bars * 35 = 175 > container height 100 (overflow regime).
-      const params = { stackedHeight: 35, tiledChildren: children };
 
-      children.forEach((child, i) => {
-        ctx.tree.processStacked(container, child, params, i);
+      layOutGroup(ctx.tree, container, children, 35);
+      children.forEach((child) => {
         const bottom = child.rect.y + child.rect.height;
         expect(bottom).toBeLessThanOrEqual(container.rect.y + container.rect.height);
       });
@@ -357,9 +356,7 @@ describe("Tree Layout Algorithms", () => {
       const sibling = new Node(NODE_TYPES.CON, new St.Bin());
       container.childNodes = [child, sibling];
 
-      const params = { stackedHeight: 35, tiledChildren: [child, sibling] };
-
-      ctx.tree.processStacked(container, child, params, 0);
+      layOutGroup(ctx.tree, container, [child, sibling], 35);
 
       // cappedBars clamped to 0, so the child never floats above the container.
       expect(child.rect.y).toBeGreaterThanOrEqual(container.rect.y);
@@ -367,7 +364,7 @@ describe("Tree Layout Algorithms", () => {
     });
   });
 
-  describe("processTabbed", () => {
+  describe("tabbed group", () => {
     it("should show single tab with full container", () => {
       const container = new Node(NODE_TYPES.CON, new St.Bin());
       container.layout = LAYOUT_TYPES.TABBED;
@@ -375,9 +372,8 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = [new Node(NODE_TYPES.CON, new St.Bin())];
 
       const child = new Node(NODE_TYPES.CON, new St.Bin());
-      const params = { stackedHeight: 0 };
 
-      ctx.tree.processTabbed(container, child, params, 0);
+      layOutGroup(ctx.tree, container, [child], 0);
 
       // With alwaysShowDecorationTab and stackedHeight=0, should show full size
       expect(child.rect.x).toBe(0);
@@ -388,20 +384,19 @@ describe("Tree Layout Algorithms", () => {
 
     it("should lay the header tabs out as a horizontal row", () => {
       const container = new Node(NODE_TYPES.CON, new St.Bin());
-      container.layout = LAYOUT_TYPES.TABBED;
+      container.layout = LAYOUT_TYPES.STACKED;
       container.rect = { x: 0, y: 0, width: 1000, height: 800 };
 
       const child = new Node(NODE_TYPES.CON, new St.Bin());
       const sibling = new Node(NODE_TYPES.CON, new St.Bin());
       container.childNodes = [child, sibling];
 
-      const params = { stackedHeight: 35, tiledChildren: [child, sibling] };
-
       // Start from a stacked (vertical) host so the flip back to a row is observable.
-      ctx.tree.processStacked(container, child, params, 0);
+      layOutGroup(ctx.tree, container, [child, sibling], 35);
       expect(container.decoration.vertical).toBe(true);
 
-      ctx.tree.processTabbed(container, child, params, 0);
+      container.layout = LAYOUT_TYPES.TABBED;
+      layOutGroup(ctx.tree, container, [child, sibling], 35);
 
       expect(container.decoration.vertical).toBe(false);
     });
@@ -441,9 +436,8 @@ describe("Tree Layout Algorithms", () => {
 
       const child = new Node(NODE_TYPES.CON, new St.Bin());
       const stackedHeight = 35; // Tab bar height
-      const params = { stackedHeight };
 
-      ctx.tree.processTabbed(container, child, params, 0);
+      layOutGroup(ctx.tree, container, [child], stackedHeight);
 
       // Y should be offset by tab bar
       expect(child.rect.y).toBe(stackedHeight);
@@ -465,7 +459,7 @@ describe("Tree Layout Algorithms", () => {
       ];
 
       const child = new Node(NODE_TYPES.CON, new St.Bin());
-      ctx.tree.processTabbed(container, child, { stackedHeight: 35 }, 0);
+      layOutGroup(ctx.tree, container, [child], 35);
 
       expect(child.rect.height).toBeGreaterThanOrEqual(1);
     });
@@ -482,11 +476,8 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = [child1, child2, child3];
 
       const stackedHeight = 35;
-      const params = { stackedHeight };
 
-      ctx.tree.processTabbed(container, child1, params, 0);
-      ctx.tree.processTabbed(container, child2, params, 1);
-      ctx.tree.processTabbed(container, child3, params, 2);
+      layOutGroup(ctx.tree, container, [child1, child2, child3], stackedHeight);
 
       // All tabs should have same rect (overlapping, only one shown)
       [child1, child2, child3].forEach((child) => {
@@ -504,9 +495,8 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = [new Node(NODE_TYPES.CON, new St.Bin())];
 
       const child = new Node(NODE_TYPES.CON, new St.Bin());
-      const params = { stackedHeight: 0 };
 
-      ctx.tree.processTabbed(container, child, params, 0);
+      layOutGroup(ctx.tree, container, [child], 0);
 
       expect(child.rect.x).toBe(200);
       expect(child.rect.y).toBe(100);
@@ -539,15 +529,9 @@ describe("Tree Layout Algorithms", () => {
       container.childNodes = [child1, child2, child3];
 
       const stackHeight = 35;
-      const params = {
-        stackedHeight: stackHeight,
-        tiledChildren: [child1, child2, child3],
-      };
       const totalBars = stackHeight * 3;
 
-      bottomCtx.tree.processStacked(container, child1, params, 0);
-      bottomCtx.tree.processStacked(container, child2, params, 1);
-      bottomCtx.tree.processStacked(container, child3, params, 2);
+      layOutGroup(bottomCtx.tree, container, [child1, child2, child3], stackHeight);
 
       // Bottom: content sits at the container top, the bar column fills the bottom.
       [child1, child2, child3].forEach((child) => {
@@ -574,9 +558,8 @@ describe("Tree Layout Algorithms", () => {
 
       const child = new Node(NODE_TYPES.CON, new St.Bin());
       const stackedHeight = 35;
-      const params = { stackedHeight, tiledChildren: container.childNodes };
 
-      bottomCtx.tree.processTabbed(container, child, params, 0);
+      layOutGroup(bottomCtx.tree, container, [child], stackedHeight);
 
       expect(child.rect.x).toBe(0);
       expect(child.rect.y).toBe(container.rect.y);
@@ -602,10 +585,8 @@ describe("Tree Layout Algorithms", () => {
       ];
       container.childNodes = children;
 
-      const params = { stackedHeight: 35, tiledChildren: children };
-
-      children.forEach((child, i) => {
-        bottomCtx.tree.processStacked(container, child, params, i);
+      layOutGroup(bottomCtx.tree, container, children, 35);
+      children.forEach((child) => {
         expect(child.rect.height).toBeGreaterThanOrEqual(1);
         // Content still starts at the container top in the overflow regime.
         expect(child.rect.y).toBe(container.rect.y);
@@ -622,7 +603,7 @@ describe("Tree Layout Algorithms", () => {
       ];
 
       const child = new Node(NODE_TYPES.CON, new St.Bin());
-      bottomCtx.tree.processTabbed(container, child, { stackedHeight: 35 }, 0);
+      layOutGroup(bottomCtx.tree, container, [child], 35);
 
       expect(child.rect.height).toBeGreaterThanOrEqual(1);
     });
