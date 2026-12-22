@@ -3,8 +3,8 @@
  *
  * Real GJS throws "Object <Type> has been already deallocated" on EVERY method
  * call once the underlying actor is finalized — after destroy()/destroy_all_children(),
- * a reparent-detach, or a container flatten. Production must reset the stale
- * reference (node.tab / node.decoration) before touching such an actor.
+ * a reparent-detach, or a container flatten. Production must drop its
+ * reference to such an actor before it is destroyed.
  *
  * Tests used to fake this ad hoc:
  *
@@ -17,13 +17,14 @@
  * through green. This helper replaces that pattern faithfully — after
  * finalizeActor(actor), ANY method call throws, exactly like the real actor.
  *
- * The St lifecycle is deferred (the actor is live until destroyed), so the common
- * usage is to arm destroy() to finalize:
- *
- *   tab.destroy = () => finalizeActor(tab);
+ * The St mocks finalize themselves on destroy(), children included. Call this for
+ * an actor that must be dead without a destroy(), or whose destroy() is replaced.
  *
  * See the mock-fidelity overhaul (bd forge-fhen.4).
  */
+
+// The mock's own inspectors, which no shell actor has: a test may still ask them.
+const INSPECTORS = ["getHandlerCount", "hasHandlers"];
 
 const finalizedActorError = (type) => `${type} has been already deallocated`;
 
@@ -46,7 +47,7 @@ export function finalizeActor(actor, type = "St.BoxLayout") {
   // Replace every function-valued property across the instance and its prototype
   // chain (down to, but excluding, Object.prototype) with the thrower. Definitions
   // land on the instance so the shared prototype is never mutated.
-  const patched = new Set();
+  const patched = new Set(INSPECTORS);
   for (let obj = actor; obj && obj !== Object.prototype; obj = Object.getPrototypeOf(obj)) {
     for (const name of Object.getOwnPropertyNames(obj)) {
       if (name === "constructor" || patched.has(name)) continue;
