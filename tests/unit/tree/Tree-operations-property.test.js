@@ -20,8 +20,7 @@ import { MotionDirection } from "../../mocks/gnome/Meta.js";
  * close one, move it in each direction, swap it, the Split, LayoutToggle,
  * stacked and tabbed commands, float or minimize it, drop it on another window
  * (a tile, or one that floated before the drop) at a random zone, grow or shrink it, and toggle monocle. The window
- * manager's own methods run; render is stubbed, so cleanTree never tidies up
- * after a step: each step must
+ * manager's own methods run; render is stubbed, and it repairs nothing: each step must
  * leave the tree valid by itself (no empty container, no container chain,
  * every monitor in place, the shares of each split following the share rule),
  * and no step but a close takes a window node out of the tree.
@@ -212,7 +211,7 @@ function runSession(seed, hits) {
   return failures;
 }
 
-describe("seeded operation sequences keep the tree valid without cleanTree", () => {
+describe("seeded operation sequences keep the tree valid", () => {
   it(`holds for ${SEED_COUNT} sessions`, () => {
     const failures = [];
     const hits = new Set();
@@ -227,8 +226,7 @@ describe("seeded operation sequences keep the tree valid without cleanTree", () 
 
 /**
  * A split in a group of only it that becomes a group makes a group in a group
- * (forge-90vk): the outer group takes the inner one's layout, as render's
- * cleanTree used to do afterwards. The sessions above reach these only past
+ * (forge-90vk): the outer group takes the inner one's layout. The sessions above reach these only past
  * 500 seeds.
  */
 describe("a split made a group in a group of one", () => {

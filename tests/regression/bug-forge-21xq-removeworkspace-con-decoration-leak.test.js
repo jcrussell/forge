@@ -12,9 +12,9 @@ import { createTreeFixture, createMockWindow } from "../mocks/helpers/index.js";
  *
  * After the splice the CON is unreachable from the tree, so
  * DecorationManager.updateDecorationLayout() — which iterates
- * tree.getNodeByType(CON) — can no longer hide it and cleanTree() can no longer
- * collect it. It stays parented in window_group for the rest of the session, and
- * stays DRAWN if the last render had shown it.
+ * tree.getNodeByType(CON) — can no longer hide it. It stays parented in
+ * window_group for the rest of the session, and stays DRAWN if the last render
+ * had shown it.
  *
  * Reachable whenever _containerFullyMigrates returns false (the forge-c2yp
  * finalized-wrapper race, or a transient get_monitor() === -1), so the live

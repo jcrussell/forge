@@ -12,7 +12,7 @@ import {
  * Bug #5 (forge), the STACKED analog of forge-gdsz, COUPLED with Bug #3.
  *
  * A STACKED CON now owns its child windows' tab actors in its decoration, exactly
- * like a TABBED CON. cleanTree's flatten loop nulls each surviving grandchild's
+ * like a TABBED CON. The flatten (Tree._collapse) nulls each surviving grandchild's
  * .tab/._tabRep BEFORE removeChild() so _createWindowTab rebuilds a fresh tab —
  * but it only did so when `child.isTabbed()`. Once Bug #3 makes removeChild()
  * destroy a STACKED con's decoration children too, flattening a nested STACKED

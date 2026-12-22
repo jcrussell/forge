@@ -9,7 +9,7 @@ import {
 import { Bin } from "../mocks/gnome/St.js";
 
 /**
- * Bug forge-in5v: cleanTree's flatten collapsed any container whose only child is
+ * Bug forge-in5v: the flatten collapsed any container whose only child is
  * a container and adopted the child's layout. Closing W1 in
  * STACKED[W1, HSPLIT[W2, W3]] turned the stack into a plain HSPLIT, and with
  * auto-exit-tabbed off TABBED[W1, CON[W2, W3]] was un-grouped on the next render.
