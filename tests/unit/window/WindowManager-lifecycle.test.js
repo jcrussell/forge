@@ -288,14 +288,10 @@ describe("WindowManager - Window Lifecycle", () => {
 
       const actor = metaWindow.get_compositor_private();
       vi.spyOn(ctx.tree, "findNodeByActor").mockReturnValue(nodeWindow);
-      const queueEventSpy = vi.spyOn(wm(), "queueEvent");
 
       wm().windowDestroy(actor);
 
-      expect(queueEventSpy).toHaveBeenCalledWith({
-        name: "window-destroy",
-        callback: expect.any(Function),
-      });
+      expect(wm().timers.has("window-destroy")).toBe(true);
     });
   });
 
