@@ -337,6 +337,21 @@ describe("WindowManager - Movement & Positioning", () => {
   });
 
   describe("rectForMonitor", () => {
+    it("leaves the rect the layout gave the window as it was", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const { nodeWindow, metaWindow } = createWindowNode(ctx.tree, monitor, { mode: "TILE" });
+      metaWindow.get_work_area_for_monitor = () => ({ x: 1920, y: 0, width: 2560, height: 1440 });
+      nodeWindow.rect = { x: 960, y: 0, width: 960, height: 1080 };
+
+      expect(wm().rectForMonitor(nodeWindow, 1)).toEqual({
+        x: 3200,
+        y: 0,
+        width: 1280,
+        height: 1440,
+      });
+      expect(nodeWindow.rect).toEqual({ x: 960, y: 0, width: 960, height: 1080 });
+    });
+
     it("should calculate rect for monitor with same dimensions", () => {
       // Both monitors 1920x1080
       const metaWindow = createMockWindow();
