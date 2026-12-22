@@ -66,12 +66,6 @@ export function createModelMutter({ ctx, wm, frames = null, commitOrder }) {
     ...stack.filter((w) => inTopLayer(w)),
   ];
 
-  /** Whether Mutter keeps `a` above `b` however they are raised. */
-  function keepsAbove(a, b) {
-    for (let p = parentOf(a); p; p = parentOf(p)) if (p === b) return true;
-    return inTopLayer(a) && !inTopLayer(b);
-  }
-
   /**
    * A window below its parent goes to just above it (stack_do_constrain), the
    * topmost child first, so that children keep their order.
@@ -190,6 +184,7 @@ export function createModelMutter({ ctx, wm, frames = null, commitOrder }) {
     // before it raises the window (meta_window_make_above).
     stack.push(metaWindow);
     constrain();
+    metaWindow.get_layer = () => (inTopLayer(metaWindow) ? 4 : 2);
     for (const [method, restack] of [
       ["raise", raise],
       ["make_above", raise],
@@ -279,5 +274,5 @@ export function createModelMutter({ ctx, wm, frames = null, commitOrder }) {
     if (effectHoldsActor) destroyActor();
   }
 
-  return { manage, map, setParent, setFullscreen, settle, close, keepsAbove };
+  return { manage, map, setParent, setFullscreen, settle, close };
 }
