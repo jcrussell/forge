@@ -10,6 +10,7 @@ import {
   frameHolds,
   groupLayout,
   inset,
+  pathMinSize,
   placement,
   sharesKeepingSiblings,
   sizes,
@@ -549,6 +550,12 @@ describe("P6: a resize", () => {
     return c.requested >= c.first ? size > c.requested : size < c.requested;
   });
 
+  check("P6 a pair resize leaves both a size when each has one and a minimum", pairs, (c) => {
+    if (c.first < 1 || c.second < 1) return false;
+    const size = clamp({ ...c, minFirst: c.minFirst || 1, minSecond: c.minSecond || 1 });
+    return size < 1 || c.total - size < 1;
+  });
+
   const paths = cases((rng) => {
     const sizes = Array.from({ length: randInt(rng, 1, 6) }, () => randInt(rng, 1, 2000));
     const index = randInt(rng, 0, sizes.length - 1);
@@ -568,6 +575,26 @@ describe("P6: a resize", () => {
     const size = sum(c.sizes);
     const { shares } = sharesKeepingSiblings(c.sizes, c.index, size);
     return shares.some((s, i) => s !== c.sizes[i] / size);
+  });
+
+  // Containers split along the axis inside each other: the resized window's side
+  // of each one, and what the others in it take
+  const nests = cases((rng) => {
+    const levels = [];
+    let size = randInt(rng, 1, 2000);
+    for (let i = randInt(rng, 1, 5); i > 0; i--) {
+      levels.unshift({ size, min: randInt(rng, 1, chance(rng, 0.3) ? size + 200 : size) });
+      size += randInt(rng, 0, 1000);
+    }
+    return { size, levels };
+  });
+  check("P6 a path resize takes no level below its minimum, or any it started with", nests, (c) => {
+    const taken = c.size - pathMinSize(c.size, c.levels);
+    return taken < 0 || c.levels.some((l) => l.size - taken < Math.min(l.size, l.min));
+  });
+  check("P6 a path resize stops only when a level is at its minimum", nests, (c) => {
+    const taken = c.size - pathMinSize(c.size, c.levels);
+    return !c.levels.some((l) => l.size - taken <= l.min);
   });
 
   const expands = cases((rng) => {
