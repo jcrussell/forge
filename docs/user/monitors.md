@@ -36,6 +36,8 @@ focus and moves across monitors work everywhere.
 
 ## Limitations
 
+- Swap (`Ctrl+Super+h/j/k/l`) works within one monitor and does nothing at its edge. Move
+  (`Super+Shift+h/j/k/l`) takes a window across.
 - Portrait monitors are not fully supported: focus and navigation across a portrait
   secondary monitor can misbehave. Excluding that monitor is the workaround.
 - After a display change, if a layout looks wrong, disable and re-enable Forge to
