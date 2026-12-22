@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
 
 /**
@@ -27,16 +27,22 @@ describe("the desktop-icons window takes the focus", () => {
     return metaWindow;
   };
 
-  it("the borders are refreshed", () => {
+  it("the tile's focus border goes", () => {
     const wm = ctx.windowManager;
-    open("A");
+    const tile = open("A");
+    open("B");
     const desktop = open("D", { title: "Desktop Icons 1", wm_class: "gjs" });
     expect(wm.findNodeWindow(desktop)).toBeNull();
-    const refresh = vi.spyOn(wm, "updateBorderLayout").mockImplementation(() => {});
+    tile.appears_focused = true;
+    ctx.display.get_focus_window.mockReturnValue(tile);
+    wm.updateBorderLayout();
+    const border = wm.decorationManager.bordersOf(tile.get_compositor_private()).focus;
+    expect(border.visible).toBe(true);
 
+    tile.appears_focused = false;
     ctx.display.get_focus_window.mockReturnValue(desktop);
     ctx.display.emit("notify::focus-window");
 
-    expect(refresh).toHaveBeenCalled();
+    expect(border.visible).toBe(false);
   });
 });

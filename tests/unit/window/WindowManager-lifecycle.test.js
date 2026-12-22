@@ -5,7 +5,9 @@ import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  setBorders,
 } from "../../mocks/helpers/index.js";
+import St from "../../mocks/gnome/St.js";
 import { Workspace, WindowType } from "../../mocks/gnome/Meta.js";
 
 /**
@@ -193,17 +195,14 @@ describe("WindowManager - Window Lifecycle", () => {
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
 
       const actor = metaWindow.get_compositor_private();
-      actor.border = { hide: vi.fn() };
-      actor.splitBorder = { hide: vi.fn() };
-
-      const removeChildSpy = vi.spyOn(ctx.windowGroup, "remove_child");
+      const borders = [new St.Bin(), new St.Bin()];
+      borders.forEach((border) => ctx.windowGroup.add_child(border));
+      setBorders(wm(), metaWindow, ...borders);
 
       wm().windowDestroy(actor);
 
-      expect(removeChildSpy).toHaveBeenCalledWith(actor.border);
-      expect(removeChildSpy).toHaveBeenCalledWith(actor.splitBorder);
-      expect(actor.border.hide).toHaveBeenCalled();
-      expect(actor.splitBorder.hide).toHaveBeenCalled();
+      borders.forEach((border) => expect(ctx.windowGroup.contains(border)).toBe(false));
+      expect(wm().borderOf(actor)).toBeNull();
     });
 
     it("should remove window node from tree", () => {
@@ -228,7 +227,7 @@ describe("WindowManager - Window Lifecycle", () => {
     it("should not remove non-window nodes", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
-      const actor = { border: null, splitBorder: null };
+      const actor = {};
 
       // Mock findNodeByActor to return monitor (non-window node)
       vi.spyOn(ctx.tree, "findNodeByActor").mockReturnValue(monitor);

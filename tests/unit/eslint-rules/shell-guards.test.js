@@ -24,6 +24,7 @@ const GUARDS = {
   grabOld: ["const op = this.grabOp;", /grab record/],
   shares: ["node.percent = 0.5;", /Tree\.settle/],
   titleBars: ["const tab = node.tab;", /belong to title-bars\.js/],
+  borders: ["windowActor.border.hide();", /belong to decoration\.js/],
   // Guards one block adds for its own files
   rulesImports: ['import x from "./y.js";', /rules\.js imports nothing/],
   arrangeImports: ['import z from "./w.js";', /arrange\.js imports nothing/],
@@ -46,6 +47,7 @@ const MATRIX = {
   "lib/extension/workspace.js": { exempt: [] },
   "lib/extension/tree.js": { exempt: ["tree", "shares"], local: ["treeActors", "rounding"] },
   "lib/extension/title-bars.js": { exempt: ["titleBars"] },
+  "lib/extension/decoration.js": { exempt: ["borders"] },
   "lib/extension/utils.js": { exempt: ["windowState"] },
   "lib/extension/grab.js": { exempt: ["grabRecord"] },
   "lib/extension/rules.js": { exempt: ["ruleMode"], local: ["rulesImports"] },

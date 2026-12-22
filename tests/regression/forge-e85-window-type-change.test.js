@@ -46,7 +46,7 @@ describe("forge-e85: a window retyped to DESKTOP leaves the tree", () => {
     expect(ctx.tree.findNode(win)).toBeFalsy();
     expect(win.windowSignals).toBeUndefined();
     expect(actor.actorSignals).toBeUndefined();
-    expect(actor.border).toBeUndefined();
+    expect(ctx.windowManager.borderOf(actor)).toBeNull();
   });
 
   it("drops the always-on-top pin Forge set on the window", () => {

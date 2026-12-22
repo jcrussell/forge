@@ -106,9 +106,9 @@ Touching a Clutter/St actor (or a window's `get_compositor_private()`) after it
 has been destroyed or reparented, e.g. tab teardown racing a render ("St.BoxLayout
 already disposed").
 
-- **Guardrail (in-code):** null-check `get_compositor_private()` and gate
-  reparenting on `global.window_group.contains(actor)` (see `decoration.js`).
-  A tab or strip has one owner that drops it before destroying it
+- **Guardrail (in-code):** null-check `get_compositor_private()`.
+  A tab, a strip or a border has one owner, which forgets it before destroying
+  it, so nothing holds a destroyed one
   ([class 16](#16-title-bar-actors-kept-on-tree-nodes)).
 - **Guardrail (tests):** the St mocks finalize an actor on `destroy()`, its
   children included, so any later method call throws, and refuse a child that
@@ -418,6 +418,9 @@ forge-5r0j), a tab with two parents (forge-bomy), a strip left on screen
   dies with it, so the tree changes without touching an actor.
   `TitleBars.reconcile(tree)` then drops the strips and tabs the tree no longer
   has, and `place()` builds the ones the layout placed.
+- **Borders:** a window's focus and split borders have one owner the same way,
+  `DecorationManager` (`bordersOf`, by window actor), which `updateBorderLayout`
+  reconciles with the tree's windows (`dropBorders`).
 - **Reconcile runs** in each layout (`Tree.processNode`) and in
   `updateDecorationLayout`, before its frozen return: a change to the tree must
   end in `renderTree` or `updateDecorationLayout`, or a tab stays on screen for
@@ -425,12 +428,13 @@ forge-5r0j), a tab with two parents (forge-bomy), a strip left on screen
 - **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails
   outside `title-bars.js` on a `tab` or `decoration` member, on an actor from
   `tabOf` or `stripOf` stored on an object, and in `tree.js` on any actor but
-  its scaffold `St.Bin`s (`tests/unit/eslint-rules/title-bars-owner.test.js`).
+  its scaffold `St.Bin`s; outside `decoration.js` on a `border` or `splitBorder`
+  member (`tests/unit/eslint-rules/title-bars-owner.test.js`).
 - **Guardrail (tests):** `WindowManager-titlebars-fuzz.test.js` runs seeded
   sessions and checks after every step that no actor in reach is destroyed, and
   after every render that each strip belongs to one container of the tree and
-  shows only its children's tabs. The e2e fuzzer's `orphan-decoration` rule
-  checks the same in a real shell.
+  shows only its children's tabs, and each border to a tracked window. The e2e
+  fuzzer's `orphan-decoration` rule checks the same in a real shell.
 
 ## Cross-cutting guardrails
 

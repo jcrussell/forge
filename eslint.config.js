@@ -291,6 +291,16 @@ const titleBarsOwned = [
     message: titleBarMessage,
   },
 ];
+// A window's focus and split borders belong to DecorationManager the same way: a
+// border kept on the window actor stayed in window_group when the window went
+// by a path that did not remove it.
+const bordersOwned = [
+  {
+    selector: "MemberExpression[property.name=/^_?(border|splitBorder|_borders)$/]",
+    message:
+      "Border actors belong to decoration.js: read one with decorationManager.bordersOf and keep none.",
+  },
+];
 // A node is built and moved without an actor of its own but its scaffold St.Bin,
 // so the tree builds nothing else.
 const actorsInTree = [
@@ -331,6 +341,7 @@ const shellGuards = {
   grabOldFields,
   shareOwned,
   titleBarsOwned,
+  bordersOwned,
 };
 
 function restrictedSyntax({ exempt = [], extra = [] } = {}) {
@@ -401,6 +412,11 @@ module.exports = [
     // The window manager places windows with the layout's numbers
     files: ["lib/extension/window.js"],
     rules: { "no-restricted-syntax": restrictedSyntax({ extra: roundingOutsideArrange }) },
+  },
+  {
+    // The borders' owner
+    files: ["lib/extension/decoration.js"],
+    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["bordersOwned"] }) },
   },
   {
     // The window state record's owner

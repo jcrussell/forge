@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import {
+  createMockWindow,
   createWindowManagerFixture,
+  finalizeWindow,
   getWorkspaceAndMonitor,
   createWindowNode,
   createContainerNode,
+  setBorders,
   stripOf,
 } from "../../mocks/helpers/index.js";
-import St from "../../mocks/gnome/St.js";
 
 /**
  * Dedicated unit suite for lib/extension/decoration.js (DecorationManager).
@@ -17,8 +19,8 @@ import St from "../../mocks/gnome/St.js";
  * decision-making entry points directly, asserting the SHOW vs HIDE outcome
  * (not merely "was called"):
  *   1. updateDecorationLayout() — the tab/stack header show/hide state machine.
- *   2. The border lifecycle — showWindowBorders() visibility gating and the
- *      idempotent _destroyActorBorder() teardown.
+ *   2. The border lifecycle — showWindowBorders() visibility gating, and one
+ *      owner that destroys the borders of every window that leaves.
  */
 describe("DecorationManager.updateDecorationLayout", () => {
   let ctx;
@@ -245,7 +247,7 @@ describe("DecorationManager border lifecycle", () => {
       windowOverrides: { id: "sibling", wm_class: "TestApp" },
     });
     const border = mockBorder();
-    metaWindow.get_compositor_private().border = border;
+    setBorders(wm(), metaWindow, border);
     global.display.get_focus_window.mockReturnValue(metaWindow);
     return { border, metaWindow };
   }
@@ -293,7 +295,7 @@ describe("DecorationManager border lifecycle", () => {
       metaWindow.appears_focused = true;
       metaWindow.maximize();
       const border = mockBorder();
-      metaWindow.get_compositor_private().border = border;
+      setBorders(wm(), metaWindow, border);
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
       wm().showWindowBorders();
@@ -311,7 +313,7 @@ describe("DecorationManager border lifecycle", () => {
       metaWindow.appears_focused = true;
       metaWindow.make_fullscreen();
       const border = mockBorder();
-      metaWindow.get_compositor_private().border = border;
+      setBorders(wm(), metaWindow, border);
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
       wm().showWindowBorders();
@@ -321,29 +323,89 @@ describe("DecorationManager border lifecycle", () => {
     });
   });
 
-  describe("_destroyActorBorder teardown is idempotent", () => {
-    it("removes the border from window_group, hides it, and is safe to call twice", () => {
-      const border = new St.Bin();
-      global.window_group.add_child(border);
-      const actor = { border };
-      const hideSpy = vi.spyOn(border, "hide");
+  describe("border ownership", () => {
+    const borderActors = () =>
+      global.window_group.get_children().filter((a) => /-border\b/.test(a.style_class));
 
-      expect(global.window_group.contains(border)).toBe(true);
+    function track(id) {
+      const metaWindow = createMockWindow({ id, workspace: ctx.workspaces[0] });
+      global.window_group.add_child(metaWindow.get_compositor_private());
+      wm().trackWindow(null, metaWindow);
+      return metaWindow;
+    }
 
-      wm()._destroyActorBorder(actor, "border");
+    it("tracking a window again keeps the border it has", () => {
+      const metaWindow = track("a");
+      const border = wm().borderOf(metaWindow.get_compositor_private());
+      expect(border).toBeTruthy();
 
-      // The actual teardown effect: detached from window_group and hidden.
-      expect(global.window_group.contains(border)).toBe(false);
-      expect(hideSpy).toHaveBeenCalled();
+      wm().decorationManager.addBorder(metaWindow.get_compositor_private());
 
-      // Second teardown must not throw or re-attach (no double-free).
-      expect(() => wm()._destroyActorBorder(actor, "border")).not.toThrow();
-      expect(global.window_group.contains(border)).toBe(false);
+      expect(wm().borderOf(metaWindow.get_compositor_private())).toBe(border);
+      expect(borderActors()).toEqual([border]);
     });
 
-    it("is a no-op when the named border slot is empty", () => {
-      const actor = { border: null };
-      expect(() => wm()._destroyActorBorder(actor, "border")).not.toThrow();
+    it.each([
+      ["closes", (w) => wm().windowDestroy(w.get_compositor_private())],
+      ["is pruned with a finalized wrapper", (w) => finalizeWindow(w)],
+    ])("destroys both borders of a window that %s", (_name, leave) => {
+      ctx.settings.set_boolean("split-border-toggle", true);
+      const [gone, stays] = [track("gone"), track("stays")];
+      global.display.get_focus_window.mockReturnValue(gone);
+      wm().renderTree("map");
+      const { focus, split } = wm().decorationManager.bordersOf(gone.get_compositor_private());
+      const destroyed = vi.fn();
+      [focus, split].forEach((border) => border.connect("destroy", destroyed));
+
+      global.display.get_focus_window.mockReturnValue(stays);
+      leave(gone);
+      wm().renderTree("close");
+
+      expect(destroyed).toHaveBeenCalledTimes(2);
+      const left = wm().decorationManager.bordersOf(stays.get_compositor_private());
+      expect(borderActors()).toEqual(expect.arrayContaining([left.focus, left.split]));
+      expect(borderActors()).toHaveLength(2);
+    });
+
+    it("showing the borders puts them back just above their window", () => {
+      ctx.settings.set_boolean("split-border-toggle", true);
+      const [focused, other] = [track("focused"), track("other")];
+      global.display.get_focus_window.mockReturnValue(focused);
+      wm().renderTree("map");
+      const actor = focused.get_compositor_private();
+      const { focus, split } = wm().decorationManager.bordersOf(actor);
+      const above = other.get_compositor_private();
+      // A restack left them over the other window
+      [actor, above, split, focus].forEach((a) =>
+        global.window_group.set_child_above_sibling(a, null)
+      );
+
+      wm().showWindowBorders();
+
+      const ours = [actor, focus, split, above];
+      const order = global.window_group.get_children().filter((a) => ours.includes(a));
+      expect(order.map((a) => ours.indexOf(a))).toEqual([0, 1, 2, 3]);
+    });
+
+    it("a focused window without borders of its own gets no split hint", () => {
+      ctx.settings.set_boolean("split-border-toggle", true);
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const [{ metaWindow }] = [1, 2].map(() => createWindowNode(ctx.tree, monitor));
+      global.display.get_focus_window.mockReturnValue(metaWindow);
+
+      wm().showWindowBorders();
+
+      expect(borderActors()).toEqual([]);
+    });
+
+    it("disable leaves none, a finalized window's included", () => {
+      track("a");
+      finalizeWindow(track("b"));
+      expect(borderActors()).toHaveLength(2);
+
+      wm().disable();
+
+      expect(borderActors()).toEqual([]);
     });
   });
 });

@@ -30,3 +30,6 @@ export * from "./grab.js";
 
 // A tree's title bar actors
 export * from "./titleBars.js";
+
+// A window's focus and split borders
+export * from "./borders.js";

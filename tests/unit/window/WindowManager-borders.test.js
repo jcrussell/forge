@@ -6,6 +6,7 @@ import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  setBorders,
   tabOf,
 } from "../../mocks/helpers/index.js";
 import Meta, { Rectangle } from "../../mocks/gnome/Meta.js";
@@ -71,12 +72,15 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
 
-      const hideActorBorderSpy = vi.spyOn(wm(), "hideActorBorder");
+      const borders = [metaWindow1, metaWindow2].map((metaWindow) => {
+        const pair = [new St.Bin(), new St.Bin()];
+        setBorders(wm(), metaWindow, ...pair);
+        return pair;
+      });
 
       wm().hideWindowBorders();
 
-      // Should have called hideActorBorder for each window
-      expect(hideActorBorderSpy).toHaveBeenCalled();
+      expect(borders.flat().map((border) => border.visible)).toEqual([false, false, false, false]);
     });
 
     it("should remove tab active class from tabbed windows", () => {
@@ -140,8 +144,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -179,8 +182,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -217,8 +219,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -328,8 +329,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
       global.display.get_n_monitors.mockReturnValue(1);
@@ -372,8 +372,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow1.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow1, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow1);
       global.display.get_n_monitors.mockReturnValue(1);
@@ -422,8 +421,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow1.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow1, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow1);
       global.display.get_n_monitors.mockReturnValue(1);
@@ -475,8 +473,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -521,8 +518,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -570,8 +566,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -615,8 +610,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
       global.display.get_n_monitors.mockReturnValue(2); // Multiple monitors
@@ -664,7 +658,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      metaWindow.get_compositor_private().border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -721,7 +715,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      metaWindow.get_compositor_private().border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
       const { monitor } = getWorkspaceAndMonitor(ctx);

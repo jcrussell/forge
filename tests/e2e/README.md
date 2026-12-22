@@ -266,7 +266,8 @@ Beyond the tree,
 `orphan-decoration` (`bridge.fuzzOrphanActors`) checks the actors Forge parents straight
 into `global.window_group`: every title bar strip must be the strip (`titleBars.stripOf`) of
 a stacked or tabbed container still in the tree and hold only its children's tabs, and every
-focus/split border must be the `.border`/`.splitBorder` of a window the tree still tracks.
+focus/split border must be a border (`decorationManager.bordersOf`) of a window the tree
+still tracks.
 
 **Deliberately NOT invariants** — do not re-add these; the code contradicts them:
 
