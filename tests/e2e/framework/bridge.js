@@ -2113,9 +2113,6 @@
           if (isStrip(a)) {
             decorations++;
             const con = strips.get(a);
-            // Up to v2026.12 a split keeps the hidden strip of the group it was
-            const spare = con && !r.titleBars && !con.isStackedOrTabbed() && !a.visible;
-            if (spare) continue;
             if (!con || !con.isStackedOrTabbed())
               violations.push({
                 rule: "orphan-decoration",
@@ -2127,7 +2124,7 @@
             else {
               const own = con.childNodes.map((n) => internals.tabOf(r, n)).filter(Boolean);
               const stray = a.get_children().filter((tab) => !own.includes(tab)).length;
-              if (r.titleBars && (stray || new Set(own).size !== own.length))
+              if (stray || new Set(own).size !== own.length)
                 violations.push({
                   rule: "orphan-decoration",
                   detail: `${stray} tab(s) on a strip belong to no child of its container`,
