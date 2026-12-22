@@ -52,4 +52,21 @@ describe("Bug forge-e5mh: updateDecorationLayout skips finalized windows", () =>
     expect(() => ctx.windowManager.updateDecorationLayout()).not.toThrow();
     expect(con.decoration.show).toHaveBeenCalled();
   });
+
+  it.each(["in a group", "in a split inside a group"])(
+    "does not throw when the finalized window is %s",
+    (where) => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
+      const split = createContainerNode(con, LAYOUT_TYPES.HSPLIT);
+      const parent = where === "in a group" ? con : split;
+      const { metaWindow: dead } = createWindowNode(ctx.tree, parent);
+      createWindowNode(ctx.tree, split);
+      createWindowNode(ctx.tree, con);
+      ctx.windowManager.renderTree("build the title bars");
+      finalizeWindow(dead);
+
+      expect(() => ctx.windowManager.updateDecorationLayout()).not.toThrow();
+    }
+  );
 });
