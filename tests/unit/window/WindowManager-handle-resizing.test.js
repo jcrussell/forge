@@ -286,7 +286,6 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
       container.layout = containerLayout;
       container.percent = 0.5;
-      wm().grab.ancestorRects = new Map([[container, { x: 0, y: 0, width: 960, height: 1080 }]]);
       container.rect = { x: 0, y: 0, width: 960, height: 1080 };
 
       const tab1 = ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, metaTab1);

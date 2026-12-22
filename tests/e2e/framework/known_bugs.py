@@ -20,7 +20,6 @@ KNOWN_BUGS = {
         EVERYWHERE,
     ),
     "test_directional_focus_passes_a_dialog": ("forge-0qso", EVERYWHERE),
-    "test_group_resize_starts_from_the_layout_at_the_first_motion": ("forge-tdly", EVERYWHERE),
     "test_hidden_tab_that_goes_fullscreen_stays_visible": ("forge-gs9w", EVERYWHERE),
     "test_move_right_crosses_past_a_minimized_window": ("forge-m74h", EVERYWHERE),
     "test_resize_of_a_tile_with_an_open_dialog": ("forge-dqo3", EVERYWHERE),
