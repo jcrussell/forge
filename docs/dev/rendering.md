@@ -15,7 +15,7 @@ of GNOME signals that follow one user action collapse into one layout pass.
   once: the next idle, possibly one already pending, renders, and the freeze
   holds again after it.
   A **resize** grab doesn't freeze: once `_handleResizing` has turned the
-  resized window's size into percents, a normal render lays its neighbours out
+  grabbed window's size into percents, a normal render lays its neighbours out
   live, and `move()` skips the grabbed window itself.
 - Otherwise it schedules the idle body **once** (the `"render"` key of
   `WindowManager.timers`).
@@ -50,7 +50,7 @@ floating.
 
 Mutter runs one pointer grab at a time and `resize()` one keyboard resize, so
 everything Forge keeps about a grab is one record, `WindowManager.grab` (`Grab`):
-its state, the grabbed window and node, the op, the begin frame and pointer, the
+its state, the grabbed window (focused or not) and node, the op, the begin frame and pointer, the
 resize snapshots (`initRect`, the grabbed window's frame; `pairInitRects`, the
 slots a resize starts from), `laidOut`, the drop `preview` and its `target`.
 Nodes carry none of it.

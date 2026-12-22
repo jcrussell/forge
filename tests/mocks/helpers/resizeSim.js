@@ -82,7 +82,7 @@ export function createResizeSim(spec, { gap = 0 } = {}) {
   monitor.layout = LAYOUT_TYPES[spec.layout];
   fill(monitor, spec.children);
 
-  wm.trackCurrentMonWs = () => {};
+  ctx.display.sort_windows_by_stacking = (windows) => windows;
   wm.updateBorderLayout = () => {};
   wm.updateDecorationLayout = () => {};
   const render = () => tree.render("resize-sim");
