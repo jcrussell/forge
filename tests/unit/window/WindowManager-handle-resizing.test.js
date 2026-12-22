@@ -356,7 +356,8 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       const { monitor } = getWorkspaceAndMonitor(ctx);
       monitor.layout = LAYOUT_TYPES.HSPLIT;
-      monitor.rect = { x: 0, y: 0, width: 1920, height: 1080 };
+      // The two tiles fill it; window 2 has no slot
+      monitor.rect = { x: 0, y: 0, width: 1280, height: 1080 };
 
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
@@ -373,7 +374,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow3 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow3);
       nodeWindow3.mode = WINDOW_MODES.TILE;
       nodeWindow3.percent = 0.333;
-      nodeWindow3.rect = { x: 1280, y: 0, width: 640, height: 1080 };
+      nodeWindow3.rect = { x: 640, y: 0, width: 640, height: 1080 };
 
       metaWindow1.move_resize_frame(false, 0, 0, 800, 1080);
 
@@ -409,7 +410,8 @@ describe("WindowManager - Handle Resizing Behavior", () => {
 
       const { monitor } = getWorkspaceAndMonitor(ctx);
       monitor.layout = LAYOUT_TYPES.HSPLIT;
-      monitor.rect = { x: 0, y: 0, width: 1920, height: 1080 };
+      // The two tiles fill it; window 2 has no slot
+      monitor.rect = { x: 0, y: 0, width: 1280, height: 1080 };
 
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
       nodeWindow1.mode = WINDOW_MODES.TILE;
@@ -425,7 +427,7 @@ describe("WindowManager - Handle Resizing Behavior", () => {
       const nodeWindow3 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow3);
       nodeWindow3.mode = WINDOW_MODES.TILE;
       nodeWindow3.percent = 0.333;
-      nodeWindow3.rect = { x: 1280, y: 0, width: 640, height: 1080 };
+      nodeWindow3.rect = { x: 640, y: 0, width: 640, height: 1080 };
 
       metaWindow1.move_resize_frame(false, 0, 0, 800, 1080);
 
