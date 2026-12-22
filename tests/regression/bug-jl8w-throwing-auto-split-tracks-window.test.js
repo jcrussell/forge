@@ -20,7 +20,6 @@ describe("a throwing auto-split", () => {
   beforeEach(() => {
     ctx = createWindowManagerFixture({ settings: { "auto-split-enabled": true } });
     wm().renderTree = vi.fn();
-    wm().queueEvent = vi.fn();
     wm().postProcessWindow = vi.fn();
   });
 

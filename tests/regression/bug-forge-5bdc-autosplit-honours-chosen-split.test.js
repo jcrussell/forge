@@ -25,7 +25,6 @@ describe("Bug forge-5bdc: auto-split honours a direction chosen with Split", () 
   beforeEach(() => {
     ctx = createWindowManagerFixture({ settings: { "auto-split-enabled": true } });
     wm().renderTree = vi.fn();
-    wm().queueEvent = vi.fn();
     wm().postProcessWindow = vi.fn();
     ({ monitor } = getWorkspaceAndMonitor(ctx));
     monitor.layout = LAYOUT_TYPES.HSPLIT;

@@ -268,7 +268,7 @@ describe("FocusManager", () => {
     it("is a no-op in a STACKED group when a tile drag freezes the render", () => {
       const nodeWindow = stackedNode(LAYOUT_TYPES.STACKED);
       const raiseSpy = vi.spyOn(nodeWindow.nodeValue, "raise");
-      const queueSpy = vi.spyOn(wm(), "queueEvent");
+      const queueSpy = vi.spyOn(wm().timers, "timeout");
       holdFreeze(wm());
 
       wm().updateGroupFocus(nodeWindow);
