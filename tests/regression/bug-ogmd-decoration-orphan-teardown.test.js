@@ -8,7 +8,7 @@ import {
 } from "../mocks/helpers/index.js";
 
 /**
- * Bug forge-ogmd: the processStacked/processTabbed self-heal catch blocks set
+ * Bug forge-ogmd: the title bars' self-heal catch block sets
  * node.decoration = null on a render-time throw to force recreation, but never
  * destroyed the existing St.BoxLayout first. _createDecoration's
  * window_group.contains() guard tests the NEW actor (always false), so the old
