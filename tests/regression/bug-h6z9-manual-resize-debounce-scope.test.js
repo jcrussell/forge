@@ -136,19 +136,15 @@ describe("forge-h6z9: manual resize debounce scoped to its window/grab", () => {
       expect(commit).toHaveBeenCalled();
     });
 
-    it("does NOT flush on same-window key auto-repeat (accumulation preserved)", () => {
+    it("a same-window key auto-repeat goes on resizing, with one end pending", () => {
       focus(winA);
-      wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-      const firstInit = nodeGrab(wm(), nodeA).initRect;
-
-      // Key held: resize() re-enters _handleGrabOpBegin for the SAME window.
-      wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-      wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-
-      // Identity, not equality: a flush would null it and re-anchor to the
-      // already-grown frame, which is the forge-12f/forge-5v6 breakage.
-      expect(nodeGrab(wm(), nodeA).initRect).toBe(firstInit);
-      expect(nodeGrab(wm(), nodeA).state).toBeTruthy();
+      const { width } = winA.get_frame_rect();
+      for (let press = 1; press <= 3; press++) {
+        wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
+        expect(nodeGrab(wm(), nodeA).state).toBe("KEY_RESIZE");
+        expect(wm().timers.has("manual-resize-end")).toBe(true);
+        expect(winA.get_frame_rect().width).toBe(width + 10 * press);
+      }
     });
   });
 });

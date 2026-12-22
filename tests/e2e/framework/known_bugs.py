@@ -14,7 +14,6 @@ WAYLAND = "Wayland"
 WAYLAND_BEFORE_49 = "Wayland before GNOME 49"
 
 KNOWN_BUGS = {
-    "test_change_of_direction_moves_the_other_edge": ("forge-rgtz", EVERYWHERE),
     "test_commands_change_the_place_behind_it[fullscreen]": ("forge-1w5j", WAYLAND_BEFORE_49),
     "test_dialog_of_a_window_outside_the_group_stays_behind_the_shown_tab": (
         "forge-305e",
