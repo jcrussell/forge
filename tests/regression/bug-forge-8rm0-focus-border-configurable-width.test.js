@@ -5,6 +5,7 @@ import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  setBorders,
 } from "../mocks/helpers/index.js";
 import { Rectangle } from "../mocks/gnome/Meta.js";
 
@@ -55,7 +56,7 @@ describe("Bug forge-8rm0: focus-border inset follows the configured border-width
       // Configured (user) border-width of 8 physical px.
       get_theme_node: () => ({ get_border_width: () => 8 }),
     };
-    metaWindow.get_compositor_private().border = mockBorder;
+    setBorders(ctx.windowManager, metaWindow, mockBorder);
 
     global.display.get_focus_window.mockReturnValue(metaWindow);
 

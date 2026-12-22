@@ -5,6 +5,7 @@ import {
   createWindowManagerFixture,
   createWindowNode,
   getWorkspaceAndMonitor,
+  setBorders,
   stripOf,
 } from "../mocks/helpers/index.js";
 import { takeLoggedErrors } from "../mocks/helpers/logError.js";
@@ -33,11 +34,11 @@ describe("a throw in one group's title bars", () => {
       createWindowNode(ctx.tree, group),
       createWindowNode(ctx.tree, group),
     ]);
-    first[1].metaWindow.get_compositor_private().border = {
+    setBorders(ctx.windowManager, first[1].metaWindow, {
       get_theme_node: () => {
         throw new Error("disposed border");
       },
-    };
+    });
     const move = vi.spyOn(ctx.windowManager, "move");
 
     expect(() => ctx.tree.render()).not.toThrow();

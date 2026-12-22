@@ -338,14 +338,15 @@ export function runTitleBarSession(seed, { steps = 40, onSettled = () => {} } = 
 }
 
 const isTab = (actor) => actor.style_class.includes("window-tabbed-tab");
+const isBorder = (actor) => /-border\b/.test(actor.style_class ?? "");
 const isStrip = (actor) => actor.style_class.includes("window-tabbed-bg");
 
 /**
- * Each strip in window_group is the strip of one container of the tree and
+ * Each border in window_group is one of a window of the tree. Each strip there is the strip of one container of the tree and
  * holds only the tabs of its children, and no actor in reach is destroyed.
  * Settled, none built is left over either.
  */
-function checkActors({ wm, windowGroup, built }, fail, settled) {
+function checkActors({ wm, windowGroup, windows, built }, fail, settled) {
   const tree = wm.tree;
   const nodes = allNodes(tree);
   for (const node of nodes) {
@@ -353,6 +354,12 @@ function checkActors({ wm, windowGroup, built }, fail, settled) {
     if (stripOf(tree, node)?.__finalized) fail(`the strip of a ${node.nodeType} is destroyed`);
   }
   if (!settled) return;
+  const tracked = windows().filter((window) => tree.findNode(window));
+  const borders = tracked.flatMap((window) =>
+    Object.values(wm.decorationManager.bordersOf(window.actor))
+  );
+  const strays = windowGroup.get_children().filter((a) => isBorder(a) && !borders.includes(a));
+  if (strays.length) fail(`${strays.length} borders of no window of the tree`);
   const strips = new Map(nodes.map((node) => [stripOf(tree, node), node]));
   const tabs = new Set(nodes.map((node) => tabOf(tree, node)));
   for (const actor of built) {
@@ -369,8 +376,10 @@ function checkActors({ wm, windowGroup, built }, fail, settled) {
   }
 }
 
-/** Once Forge is disabled every tab and strip on screen is gone. */
+/** Once Forge is disabled every tab, strip and border on screen is gone. */
 function checkLeftovers({ windowGroup, built }, fail) {
   const left = built.filter((actor) => !actor.__finalized && windowGroup.contains(actor));
   if (left.length) fail(`${left.length} strips outlive disable`);
+  const borders = windowGroup.get_children().filter(isBorder);
+  if (borders.length) fail(`${borders.length} borders outlive disable`);
 }

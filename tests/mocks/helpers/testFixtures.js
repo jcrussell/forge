@@ -272,6 +272,7 @@ export function createTreeFixture(options = {}) {
     timers: new Timers(),
     // Tree's minimum-size math counts the gaps around each window
     calculateGaps: vi.fn(() => 0),
+    borderOf: vi.fn(() => null),
   };
 
   // Add extended methods for operation tests (move, split, etc.)
