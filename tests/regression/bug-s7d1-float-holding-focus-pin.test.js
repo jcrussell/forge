@@ -13,14 +13,12 @@ import { peekWindowState } from "../../lib/extension/utils.js";
 import { PIN } from "../../lib/extension/pin.js";
 
 /**
- * forge-s7d1: the float setter pinned a float (float-always-on-top-enabled)
- * only when it was not above. A window Forge has just focused on Wayland holds
- * Forge's 50 ms focus pin (TRANSIENT), so it is above: floated then, it was
- * left TRANSIENT, and the focus pin's timeout took it to NONE and unmade above.
- * Only a user's own pin is left alone now; the pin table takes TRANSIENT to
- * FORGE.
+ * forge-s7d1: with float-always-on-top-enabled, the float setter pins a window
+ * unless the user already pinned it. A window that had just taken focus on
+ * Wayland was above for a moment, read as pinned already, and ended up not on
+ * top.
  */
-describe("forge-s7d1: a float that holds the focus pin gets Forge's float pin", () => {
+describe("forge-s7d1: a window floated right after it takes focus gets Forge's pin", () => {
   let ctx;
   let nodeA, nodeB;
   let timeouts;
@@ -51,11 +49,9 @@ describe("forge-s7d1: a float that holds the focus pin gets Forge's float pin", 
     ctx.cleanup();
   });
 
-  it("is pinned by Forge and stays above after the focus pin's timeout", () => {
+  it("is pinned by Forge and stays above", () => {
     const winB = nodeB.nodeValue;
     ctx.tree.focus(nodeA, MotionDirection.RIGHT);
-    expect(peekWindowState(winB).pin).toBe(PIN.TRANSIENT);
-    expect(winB.is_above()).toBe(true);
 
     nodeB.float = true;
     timeouts.forEach((cb) => cb());

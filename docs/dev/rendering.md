@@ -199,13 +199,12 @@ keeps its tree node, it is not detached.
   toggle's other windows, a title rule after a retitle), since the tiles that take
   its space would cover its old frame.
 - **Pin state** (`pin.js`): who holds a window's always-on-top pin, Forge
-  (`FORGE`, lowered as `DEMOTED` under a fullscreen window, or the Wayland focus
-  pin `TRANSIENT`) or nobody (`NONE`, where an above window is the user's pin), is
-  one value in the window's record. Every change is an event through
-  `Utils.setPin`, which moves it by `PIN_TABLE` and makes Mutter match (`holdsPin`);
-  the caller checks the setting, `is_above()` and fullscreen first. A new pin
-  behaviour is a row in the table, and `tests/unit/pin/pin.test.js` spells out
-  every (state, event) cell.
+  (`FORGE`, lowered as `DEMOTED` under a fullscreen window) or nobody (`NONE`,
+  where an above window is the user's pin), is one value in the window's record.
+  Every change is an event through `Utils.setPin`, which moves it by `PIN_TABLE`
+  and makes Mutter match (`holdsPin`); the caller checks the setting, `is_above()`
+  and fullscreen first. A new pin behaviour is a row in the table, and
+  `tests/unit/pin/pin.test.js` spells out every (state, event) cell.
 - **Always-on-top** is re-pinned (`make_above`) by `processFloats` on every render,
   so any code changing a float's above-state must run *after* `processFloats` in the
   same idle. To put a float beneath a fullscreen window you need `unmake_above()`
