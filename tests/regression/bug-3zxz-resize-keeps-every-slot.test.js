@@ -108,6 +108,42 @@ describe("Bug forge-3zxz: a resize keeps a place for every window", () => {
     }
   });
 
+  it("a pair with no room for both stays as it is", () => {
+    // Slots of 30 px, 34 px needed for the gaps and a window
+    const names = Array.from({ length: 40 }, (_, i) => `w${i}`);
+    sim = createResizeSim(split("HSPLIT", ...names), { gap: 16 });
+    const slots = () => sim.slots("width", ...names);
+    const before = slots();
+    for (const amount of [15, -15]) {
+      sim.keys("w5", GrabOp.KEYBOARD_RESIZING_E, amount, 5);
+      expect(slots()).toEqual(before);
+    }
+    sim.wm.grab.release();
+    sim.grab("w5", GrabOp.RESIZING_E);
+    for (const dw of [100, -100]) {
+      sim.drag({ dw }, 2);
+      expect(slots()).toEqual(before);
+    }
+  });
+
+  it("a slot below the floor grows, and does not shrink further", () => {
+    const start = () =>
+      (sim = createResizeSim(
+        split("HSPLIT", win("a", { share: 0.01 }), win("b", { share: 0.49 }), "c"),
+        { gap: 10 }
+      ));
+    start();
+    const [a] = sim.slots("width", "a");
+    expect(a).toBeLessThan(20);
+    sim.grab("a", GrabOp.RESIZING_E);
+    sim.drag({ dw: 0 });
+    expect(sim.slots("width", "a")).toEqual([a]);
+    sim.drag({ dw: -9 });
+    expect(sim.slots("width", "a")).toEqual([a]);
+    sim.drag({ dw: 60 });
+    expect(sim.slots("width", "a")).toEqual([a + 60]);
+  });
+
   it("a slot rounded down to no pixels keeps its share", () => {
     const thin = win("a", { share: 0.0005 });
     sim = createResizeSim(split("HSPLIT", win("b", { share: 0.4995 }), thin, "c"));
