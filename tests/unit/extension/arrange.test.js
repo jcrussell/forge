@@ -10,6 +10,7 @@ import {
   frameHolds,
   groupLayout,
   inset,
+  placement,
   sharesKeepingSiblings,
   sizes,
   splitSlot,
@@ -396,6 +397,77 @@ describe("P4: the gap inset", () => {
   });
   check("P4 a bigger gap never gives a bigger frame", all, (c) => {
     return !inside(inset(c.rect, c.more), inset(c.rect, c.gap));
+  });
+});
+
+describe("P8: placing a window", () => {
+  const all = cases((rng) => {
+    const workArea = {
+      x: randInt(rng, -2000, 2000),
+      y: randInt(rng, -2000, 2000),
+      width: randInt(rng, 300, 3000),
+      height: randInt(rng, 300, 2000),
+    };
+    // On the work area or a little off it
+    const rect = {
+      x: workArea.x + randInt(rng, -200, workArea.width),
+      y: workArea.y + randInt(rng, -200, workArea.height),
+      width: randInt(rng, 1, workArea.width),
+      height: randInt(rng, 1, workArea.height),
+    };
+    const min = chance(rng, 0.5)
+      ? { min_width: randInt(rng, 0, 3500), min_height: randInt(rng, 0, 2500) }
+      : null;
+    return { rect, limits: { min, workArea, scale: randInt(rng, 1, 3), clamp: chance(rng, 0.6) } };
+  });
+  const place = (c) => placement(c.rect, c.limits);
+  // Per axis: the request, the size Mutter commits and the work area's extent
+  const axes = (c) => {
+    const p = place(c);
+    const { min, workArea: wa } = c.limits;
+    return [
+      { at: p.x, size: p.width, frame: p.frameWidth, from: wa.x, room: wa.width },
+      { at: p.y, size: p.height, frame: p.frameHeight, from: wa.y, room: wa.height },
+    ].map((axis, i) => {
+      const slot = i === 0 ? c.rect.width : c.rect.height;
+      const least = min ? (i === 0 ? min.min_width : min.min_height) : 0;
+      return { ...axis, slot, start: i === 0 ? c.rect.x : c.rect.y, least };
+    });
+  };
+
+  check("P8 a clamp never changes the size asked for", all, (c) => {
+    return axes(c).some((a) => a.size !== alignToScale(a.slot, c.limits.scale));
+  });
+  check("P8 the frame is never below the window's minimum", all, (c) => {
+    return axes(c).some((a) => a.frame < Math.max(a.size, a.least));
+  });
+  check("P8 a clamped frame that fits ends inside the work area", all, (c) => {
+    if (!c.limits.clamp) return false;
+    return axes(c).some((a) => a.frame <= a.room && a.at + a.frame > a.from + a.room);
+  });
+  check("P8 a frame larger than the work area is not moved out past its start", all, (c) => {
+    // At a higher scale the alignment can round the start out by a pixel
+    if (c.limits.scale !== 1) return false;
+    return axes(c).some((a) => a.frame > a.room && a.at < a.from && a.start >= a.from);
+  });
+  check("P8 without the clamp only a minimum above the slot moves the window", all, (c) => {
+    if (c.limits.clamp) return false;
+    return axes(c).some((a) => a.least <= a.slot && a.at !== alignToScale(a.start, c.limits.scale));
+  });
+  check("P8 a minimum above the slot moves the window in even without the clamp", all, (c) => {
+    if (c.limits.scale !== 1) return false;
+    return axes(c).some(
+      (a) =>
+        a.least > a.slot && a.least <= a.room && (a.at < a.from || a.at + a.least > a.from + a.room)
+    );
+  });
+  check("P8 a rect inside the work area is asked for as it is", all, (c) => {
+    if (c.limits.scale !== 1 || c.limits.min || !inside(c.rect, c.limits.workArea)) return false;
+    return ["x", "y", "width", "height"].some((key) => place(c)[key] !== c.rect[key]);
+  });
+  check("P8 without a work area nothing is clamped", all, (c) => {
+    const p = placement(c.rect, { ...c.limits, workArea: null });
+    return Object.keys(c.rect).some((k) => p[k] !== alignToScale(c.rect[k], c.limits.scale));
   });
 });
 

@@ -140,6 +140,10 @@ true`. Mutter records a window's monitor, where it returns it after a monitor
 change, only for a user action or `move_to_monitor()`, so `move()` calls
 `move_to_monitor()` first when the target lands on another monitor.
 
+What `move()` asks for is `Arrange.placement`: the rect aligned to the buffer
+scale on Wayland and moved, never shrunk, into the work area of the monitor it
+lands on, counting the window's minimum size.
+
 `move()` records the rect it asked for in the window's record (`Utils.windowState(metaWindow).requestedRect`). On Wayland the
 frame only changes when the app commits, and GNOME 45-48 drop a request that
 matches the current frame, so an app can commit an older request afterwards.
