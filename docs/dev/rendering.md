@@ -120,9 +120,10 @@ float decision is never re-evaluated.
   raises its dialogs) and the windows whose root ancestor is not raised, so only
   the shown member moves relative to the others. A hidden member Mutter keeps
   above the shown one, its dialog or an Always on Top window, stays there: no
-  raise can change that. It never lowers a window, and waits while a tile drag freezes the
-  render. A focus restacks the focused window's groups (`updateGroupFocus`);
-  both ask `Tree.shownOnTop`.
+  raise can change that. A hidden member that is fullscreen and above the shown
+  one stays there too, as in i3. It never lowers a window, and waits while a
+  tile drag freezes the render. A focus restacks the focused window's groups
+  (`updateGroupFocus`), over a fullscreen member as well.
 
 ### The four rects of a window
 

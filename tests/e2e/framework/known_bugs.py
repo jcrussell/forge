@@ -16,7 +16,6 @@ WAYLAND_BEFORE_49 = "Wayland before GNOME 49"
 KNOWN_BUGS = {
     "test_commands_change_the_place_behind_it[fullscreen]": ("forge-1w5j", WAYLAND_BEFORE_49),
     "test_directional_focus_passes_a_dialog": ("forge-0qso", EVERYWHERE),
-    "test_hidden_tab_that_goes_fullscreen_stays_visible": ("forge-gs9w", EVERYWHERE),
     "test_move_right_crosses_past_a_minimized_window": ("forge-m74h", EVERYWHERE),
     "test_swap_of_a_fullscreen_window[Left-a]": ("forge-1w5j", WAYLAND_BEFORE_49),
 }
