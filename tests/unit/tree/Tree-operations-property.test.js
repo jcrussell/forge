@@ -226,20 +226,21 @@ describe("seeded operation sequences keep the tree valid without cleanTree", () 
 });
 
 /**
- * Known producers of a container chain outside Tree.detach, which render's
- * cleanTree still flattens and the sessions above reach only past 500 seeds.
- * Each pins today's violation under its bead: the fix makes it fail, and goes
- * with removing its case.
+ * A split in a group of only it that becomes a group makes a group in a group
+ * (forge-90vk): the outer group takes the inner one's layout, as render's
+ * cleanTree used to do afterwards. The sessions above reach these only past
+ * 500 seeds.
  */
-describe("known container-chain producers", () => {
+describe("a split made a group in a group of one", () => {
   let ctx;
+  let group;
 
   /** A stacked group whose only child is a split of two windows. */
   function groupOverSplit() {
     ctx = createWindowManagerFixture({ settings: { "dnd-center-layout": "stacked" } });
     vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
     const { monitor } = getWorkspaceAndMonitor(ctx);
-    const group = createContainerNode(monitor, LAYOUT_TYPES.STACKED);
+    group = createContainerNode(monitor, LAYOUT_TYPES.STACKED);
     const split = createContainerNode(group, LAYOUT_TYPES.HSPLIT);
     return [1, 2].map((id) => {
       const metaWindow = createMockWindow({ id, workspace: ctx.workspaces[0] });
@@ -254,24 +255,90 @@ describe("known container-chain producers", () => {
 
   afterEach(() => ctx.cleanup());
 
-  it("forge-90vk: the tabbed toggle makes the split a group in a group", () => {
-    const [a] = groupOverSplit();
+  it("the tabbed toggle makes the outer group tabbed", () => {
+    const [a, b] = groupOverSplit();
     ctx.display.get_focus_window.mockReturnValue(a.nodeValue);
     expect(rules()).toEqual([]);
 
     ctx.windowManager.command({ name: "LayoutTabbedToggle" });
 
-    expect(rules()).toEqual(["con-chain"]);
+    expect(rules()).toEqual([]);
+    expect(group.layout).toBe(LAYOUT_TYPES.TABBED);
+    expect(group.childNodes).toEqual([a, b]);
+    expect(ctx.tree.attachNode).toBe(group);
   });
 
-  it("forge-90vk: a center drop makes the split a group in a group", () => {
+  it("a center drop makes the outer group the drop's layout", () => {
     const [a, b] = groupOverSplit();
+    group.layout = LAYOUT_TYPES.TABBED;
     expect(rules()).toEqual([]);
 
     holdDrag(ctx.windowManager, b, a);
     setPointer(SIZE.width / 2, SIZE.height / 2);
     ctx.windowManager.moveWindowToPointer(b, false);
 
-    expect(rules()).toEqual(["con-chain"]);
+    expect(rules()).toEqual([]);
+    expect(group.layout).toBe(LAYOUT_TYPES.STACKED);
+    expect(group.childNodes).toEqual([a, b]);
+  });
+});
+
+/**
+ * Turning a group mode off makes its groups splits, and turning it back on
+ * makes them groups again: a group over a split becomes a split over a split,
+ * and a group over a split that was a group a group over a group. The outer
+ * container takes the inner one's layout (forge-90vk).
+ */
+describe("a group mode turned off and on again with a group over a split", () => {
+  let ctx;
+  let group;
+  let split;
+  let windows;
+
+  afterEach(() => ctx.cleanup());
+
+  function tabbedOverSplit() {
+    ctx = createWindowManagerFixture();
+    vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    group = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
+    split = createContainerNode(group, LAYOUT_TYPES.HSPLIT);
+    windows = [1, 2].map((id) => {
+      const metaWindow = createMockWindow({ id, workspace: ctx.workspaces[0] });
+      const node = ctx.tree.createNode(split.nodeValue, NODE_TYPES.WINDOW, metaWindow);
+      node.mode = WINDOW_MODES.TILE;
+      return node;
+    });
+  }
+
+  const tabbedMode = (on) => {
+    ctx.settings.set_boolean("tabbed-tiling-mode-enabled", on);
+    ctx.windowManager._handleLayoutModeToggle("tabbed-tiling-mode-enabled", LAYOUT_TYPES.TABBED);
+  };
+  const rules = () => ctx.tree.verifyIntegrity().map((v) => v.rule);
+
+  it("off leaves one split", () => {
+    tabbedOverSplit();
+    expect(rules()).toEqual([]);
+
+    tabbedMode(false);
+
+    expect(rules()).toEqual([]);
+    expect(group.layout).toBe(LAYOUT_TYPES.HSPLIT);
+    expect(group.childNodes).toEqual(windows);
+  });
+
+  it("on again leaves one group", () => {
+    tabbedOverSplit();
+    group.layout = LAYOUT_TYPES.STACKED;
+    // A tabbed group the mode turned off
+    split.prevLayout = LAYOUT_TYPES.TABBED;
+    expect(rules()).toEqual([]);
+
+    tabbedMode(true);
+
+    expect(rules()).toEqual([]);
+    expect(group.layout).toBe(LAYOUT_TYPES.TABBED);
+    expect(group.childNodes).toEqual(windows);
   });
 });

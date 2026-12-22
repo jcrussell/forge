@@ -291,11 +291,13 @@ original node outside the tree.
   known failure is tolerated only by its bead's entry, which must still be hit.
 - **Guardrail (runtime):** `verifyIntegrity` reports `empty-con`, `con-chain` and
   `monitor-children`.
-- **Gap:** render still runs `cleanTree`, whose flatten catches the container
-  chains made outside `detach`: the stacked and tabbed toggles and a center drop
-  turn the split in a group of one into a group (forge-90vk, pinned in the property
-  test), and re-homing a window onto another workspace's node (`Tree.rehome`) moves
-  whole subtrees without a detach (it settles the shares where they land). The
+- **Gap:** render still runs `cleanTree`, whose flatten catches a container chain
+  made outside `detach`. The ones known flatten where they are made, through
+  `Tree.flattenChains` (forge-90vk): the stacked and tabbed toggles and a center
+  drop that turn the split in a group of one into a group, a group mode turned
+  off or on, and re-homing a window onto another workspace's node (`Tree.rehome`,
+  which moves whole subtrees without a detach and settles the shares where they
+  land). The
   lint sees an alias made by `=` only: one passed as an argument, destructured or
   picked by a ternary passes it.
 
