@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PIN, PIN_TABLE, nextPin, holdsPin } from "../../../lib/extension/pin.js";
+import { PIN, PIN_TABLE, nextPin, holdsPin, userPinned } from "../../../lib/extension/pin.js";
 
 const { NONE, FORGE, DEMOTED, TRANSIENT } = PIN;
 const STATES = [NONE, FORGE, DEMOTED, TRANSIENT];
@@ -42,5 +42,10 @@ describe("pin.js: the pin state machine", () => {
 
   it("holds the window above in FORGE and TRANSIENT only", () => {
     expect(STATES.filter(holdsPin)).toEqual([FORGE, TRANSIENT]);
+  });
+
+  it("reads an above window as the user's pin unless Forge holds one", () => {
+    expect(STATES.filter((pin) => userPinned(pin, true))).toEqual([NONE, DEMOTED]);
+    expect(STATES.filter((pin) => userPinned(pin, false))).toEqual([]);
   });
 });
