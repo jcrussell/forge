@@ -45,4 +45,21 @@ describe("a window that leaves a tab group takes its tab along", () => {
     expect(() => tab.get_parent()).not.toThrow();
     expect(tab.get_parent()).toBeNull();
   });
+
+  it("gives a window swapped out of a group that then closes a new tab", () => {
+    const monitor = getMonitors(ctx)[0];
+    const rect = { x: 0, y: 0, width: 800, height: 600 };
+    const target = createContainerNode(monitor, LAYOUT_TYPES.TABBED, rect);
+    const source = createContainerNode(monitor, LAYOUT_TYPES.STACKED, rect);
+    const stays = createWindowNode(ctx.tree, target).nodeWindow;
+    const swapped = createWindowNode(ctx.tree, source).nodeWindow;
+    ctx.tree.processNode(ctx.tree);
+
+    ctx.tree.swapPairs(swapped, stays, false);
+    ctx.tree.removeNode(stays);
+    ctx.tree.processNode(ctx.tree);
+
+    expect(target.childNodes).toEqual([swapped]);
+    expect(target.decoration.get_children()).toHaveLength(1);
+  });
 });
