@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import St, { __setScaleFactor, __resetScaleFactor } from "gi://St";
 import Clutter from "gi://Clutter";
 import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
-import { createTreeFixture } from "../../mocks/helpers/index.js";
+import { createMockWindow, createTreeFixture, stripOf } from "../../mocks/helpers/index.js";
 
 /**
  * Tree layout algorithm tests
@@ -23,7 +23,8 @@ describe("Tree Layout Algorithms", () => {
     tree.settings.set_boolean("showtab-decoration-enabled", barHeight !== 0);
     tree.settings.set_uint("stacked-tab-bar-height", barHeight);
     const barSize = tree._placeChildren(container, tiledChildren);
-    tree._applyStrip({ node: container, tiledChildren, barSize });
+    const rect = tree._stripRect({ node: container, tiledChildren, barSize });
+    tree.titleBars.place(container, tiledChildren, rect, barHeight !== 0);
   };
 
   describe("computeSizes", () => {
@@ -299,9 +300,9 @@ describe("Tree Layout Algorithms", () => {
       // The decoration hosts the title-bar column vertically and is shown. The
       // suite runs as GNOME 47, which has no St `orientation` yet: `vertical` is
       // the property that lays the column out there.
-      expect(container.decoration.vertical).toBe(true);
-      expect(container.decoration.visible).toBe(true);
-      expect(container.decoration.height).toBe(totalBars);
+      expect(stripOf(ctx.tree, container).vertical).toBe(true);
+      expect(stripOf(ctx.tree, container).visible).toBe(true);
+      expect(stripOf(ctx.tree, container).height).toBe(totalBars);
     });
 
     it("should respect container offset", () => {
@@ -393,12 +394,12 @@ describe("Tree Layout Algorithms", () => {
 
       // Start from a stacked (vertical) host so the flip back to a row is observable.
       layOutGroup(ctx.tree, container, [child, sibling], 35);
-      expect(container.decoration.vertical).toBe(true);
+      expect(stripOf(ctx.tree, container).vertical).toBe(true);
 
       container.layout = LAYOUT_TYPES.TABBED;
       layOutGroup(ctx.tree, container, [child, sibling], 35);
 
-      expect(container.decoration.vertical).toBe(false);
+      expect(stripOf(ctx.tree, container).vertical).toBe(false);
     });
 
     // GNOME 51 removed St's `vertical`; the decoration host must be laid out via
@@ -409,16 +410,21 @@ describe("Tree Layout Algorithms", () => {
         PACKAGE_VERSION: "51.0",
       }));
       try {
-        const fresh = await import("../../../lib/extension/tree.js");
-        const container = new fresh.Node(fresh.NODE_TYPES.CON, new St.Bin());
+        const { TitleBars } = await import("../../../lib/extension/title-bars.js");
+        const titleBars = new TitleBars();
+        const container = new Node(NODE_TYPES.CON, new St.Bin());
+        const rect = { x: 0, y: 0, width: 100, height: 35 };
 
-        fresh.Tree.prototype._ensureDecoration(container, true);
-        expect(container.decoration.constructParams).not.toHaveProperty("vertical");
-        expect(container.decoration.vertical).toBe(false);
-        expect(container.decoration.orientation).toBe(Clutter.Orientation.VERTICAL);
+        container.layout = LAYOUT_TYPES.STACKED;
+        titleBars.place(container, [], rect, true);
+        const strip = titleBars.stripOf(container);
+        expect(strip.constructParams).not.toHaveProperty("vertical");
+        expect(strip.vertical).toBe(false);
+        expect(strip.orientation).toBe(Clutter.Orientation.VERTICAL);
 
-        fresh.Tree.prototype._ensureDecoration(container, false);
-        expect(container.decoration.orientation).toBe(Clutter.Orientation.HORIZONTAL);
+        container.layout = LAYOUT_TYPES.TABBED;
+        titleBars.place(container, [], rect, true);
+        expect(strip.orientation).toBe(Clutter.Orientation.HORIZONTAL);
       } finally {
         vi.doUnmock("resource:///org/gnome/shell/misc/config.js");
         vi.resetModules();
@@ -543,8 +549,10 @@ describe("Tree Layout Algorithms", () => {
 
       // Decoration anchored near the bottom of the (gap-shrunk) render rect.
       const renderRect = bottomCtx.tree.processGap(container);
-      expect(container.decoration.height).toBe(totalBars);
-      expect(container.decoration.y).toBe(renderRect.y + renderRect.height - totalBars);
+      expect(stripOf(bottomCtx.tree, container).height).toBe(totalBars);
+      expect(stripOf(bottomCtx.tree, container).y).toBe(
+        renderRect.y + renderRect.height - totalBars
+      );
     });
 
     it("places tabbed content at the container top with the tab strip at the bottom", () => {
@@ -567,7 +575,9 @@ describe("Tree Layout Algorithms", () => {
       expect(child.rect.height).toBe(800 - stackedHeight);
 
       const renderRect = bottomCtx.tree.processGap(container);
-      expect(container.decoration.y).toBe(renderRect.y + renderRect.height - stackedHeight);
+      expect(stripOf(bottomCtx.tree, container).y).toBe(
+        renderRect.y + renderRect.height - stackedHeight
+      );
     });
 
     // forge-aydd clamp must still hold at the bottom: a tiny container yields height >= 1.
@@ -732,12 +742,13 @@ describe("Tree Layout Algorithms", () => {
 
     it("passes the logical icon size (24), not 24*dpi(), so St scales it once", () => {
       __setScaleFactor(2);
-      // _buildTabBase is node-type agnostic (icon + title scaffold); a CON node
-      // avoids the WINDOW constructor's compositor/app wiring.
-      const node = new Node(NODE_TYPES.CON, new St.Bin());
-      const app = { create_icon_texture: vi.fn(() => new St.Bin()) };
-
-      node._buildTabBase(app, "Title");
+      const app = { create_icon_texture: vi.fn(() => new St.Bin()), get_name: () => "App" };
+      const node = new Node(NODE_TYPES.WINDOW, createMockWindow());
+      node.app = app;
+      const group = new Node(NODE_TYPES.CON, new St.Bin());
+      group.layout = LAYOUT_TYPES.TABBED;
+      group.childNodes = [node];
+      ctx.tree.titleBars.place(group, [node], { x: 0, y: 0, width: 100, height: 70 }, true);
 
       // Before forge-qy65 this was called with 48 (24*dpi()=48), which St then
       // scaled again to 96 physical — double-scaled against the 70px bar.

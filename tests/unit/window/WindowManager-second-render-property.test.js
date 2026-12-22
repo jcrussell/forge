@@ -218,7 +218,10 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
     children: node.childNodes.map(snapshot),
   });
   const titleBars = () =>
-    [...windows(), ...tree.getNodeByType(NODE_TYPES.CON)].flatMap((n) => [n.tab, n.decoration]);
+    [...windows(), ...tree.getNodeByType(NODE_TYPES.CON)].flatMap((n) => [
+      tree.titleBars.tabOf(n),
+      tree.titleBars.stripOf(n),
+    ]);
 
   const checkTree = (when) => {
     const violations = tree.verifyIntegrity();

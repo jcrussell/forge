@@ -27,3 +27,6 @@ export * from "./treeHelpers.js";
 
 // The window manager's grab, set up as a grab in progress holds it
 export * from "./grab.js";
+
+// A tree's title bar actors
+export * from "./titleBars.js";

@@ -75,6 +75,9 @@ export const PickMode = {
   ALL: 2,
 };
 
+export const BUTTON_PRIMARY = 1;
+export const BUTTON_MIDDLE = 2;
+
 // Clutter key symbol + event-handler return constants used by the cheatsheet.
 export const KEY_Escape = 0xff1b;
 export const EVENT_STOP = true;
@@ -116,6 +119,8 @@ export default {
   Orientation,
   AnimationMode,
   PickMode,
+  BUTTON_PRIMARY,
+  BUTTON_MIDDLE,
   KEY_Escape,
   EVENT_STOP,
   EVENT_PROPAGATE,

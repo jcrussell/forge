@@ -269,6 +269,38 @@ const shareOwned = [
   },
 ];
 
+// The title bars' actors belong to lib/extension/title-bars.js alone: a tab or
+// strip actor kept on a tree node outlived its destroy or its container in one
+// path after another (forge-v2yz, forge-6asv, forge-gdsz, forge-21xq,
+// forge-tlhk). A node holds none, and nothing outside title-bars.js reaches into
+// its strips; TitleBars.tabOf and stripOf give an actor to use at once, not keep.
+const titleBarMessage =
+  "Tab and strip actors belong to title-bars.js: read one with tree.titleBars.tabOf / stripOf and keep none.";
+const titleBarsOwned = [
+  {
+    selector: "MemberExpression[property.name=/^_?(tab|decoration|strip)(Actor|Rep|App)?$/]",
+    message: titleBarMessage,
+  },
+  {
+    selector: "MemberExpression[property.name='_strips']",
+    message: titleBarMessage,
+  },
+  {
+    selector:
+      "AssignmentExpression[left.type='MemberExpression'] > CallExpression.right[callee.property.name=/^(tabOf|stripOf)$/]",
+    message: titleBarMessage,
+  },
+];
+// A node is built and moved without an actor of its own but its scaffold St.Bin,
+// so the tree builds nothing else.
+const actorsInTree = [
+  {
+    selector:
+      "NewExpression[callee.object.name=/^(St|Clutter)$/]:not([callee.property.name='Bin'])",
+    message: "The tree builds no title bar actor: title-bars.js does, from the tree.",
+  },
+];
+
 // The layout's arithmetic is lib/extension/arrange.js, where the property tests
 // (tests/unit/extension/arrange.test.js) check that sizes sum to their
 // container, slots tile it and drop zones cover the frame (docs/dev/hazards.md
@@ -298,6 +330,7 @@ const shellGuards = {
   grabRecordOwned,
   grabOldFields,
   shareOwned,
+  titleBarsOwned,
 };
 
 function restrictedSyntax({ exempt = [], extra = [] } = {}) {
@@ -355,9 +388,14 @@ module.exports = [
     rules: {
       "no-restricted-syntax": restrictedSyntax({
         exempt: ["treeOwned", "shareOwned"],
-        extra: roundingOutsideArrange,
+        extra: [...roundingOutsideArrange, ...actorsInTree],
       }),
     },
+  },
+  {
+    // The title bars' owner
+    files: ["lib/extension/title-bars.js"],
+    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["titleBarsOwned"] }) },
   },
   {
     // The window manager places windows with the layout's numbers

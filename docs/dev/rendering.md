@@ -98,18 +98,16 @@ float decision is never re-evaluated.
 - **`Tree.render(from)`** (`tree.js`) walks the tree.
 - **`processNode`** (`tree.js`) runs two passes. `_layOut` walks the tree and sets
   each node's `rect`, and each window's `renderRect`, from its share of the
-  parent, applying gaps/margins; it touches no actor. `_applyStrip` then draws the
-  title bars of each container the walk placed: it creates the containers' tabs
-  and the strip, sizes it and attaches the tabs. A throw on one strip's size,
-  position or tab is caught and that strip rebuilt; any other throw in a
-  group's title bars is logged and skips the rest of that group's. Neither
-  stops the windows being placed.
-  Sibling sizes come from their shares
-  (`computeSizes`), which `Tree.settle` keeps to the share rule
-  ([architecture.md](architecture.md#the-tiling-tree)). The tree gathers what
-  the layout reads (shares, minimum sizes, gaps, margins, bar height) and the
-  arithmetic is `arrange.js`: `sizes`, `splitSlot`, `inset`, `applyMargins`,
-  `groupLayout` and `tabStrip`.
+  parent, applying gaps/margins; it touches no actor. `TitleBars` (`title-bars.js`) then
+  drops the strips and tabs the tree no longer has (`reconcile`) and places the strip of
+  each stacked or tabbed container the walk placed, with a tab per tiled child
+  (`place`). A throw in one group's title bars is logged and drops that strip, which the
+  next render builds anew; the windows are placed either way. Sibling sizes come from
+  their shares (`computeSizes`), which `Tree.settle` keeps to the share rule
+  ([architecture.md](architecture.md#the-tiling-tree)). The tree gathers what the layout
+  reads (shares, minimum sizes, gaps, margins, bar height) and the arithmetic is
+  `arrange.js`: `sizes`, `splitSlot`, `inset`, `applyMargins`, `groupLayout` and
+  `tabStrip`.
 - **`apply`** (`tree.js`) moves **every `mode === TILE` window** to its computed
   `renderRect` via `extWm.move()`.
 - **`_raiseShownMembers`** (`tree.js`), after the layout: where Mutter stacks

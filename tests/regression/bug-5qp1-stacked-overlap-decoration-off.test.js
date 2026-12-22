@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import St from "gi://St";
 import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
-import { createTreeFixture } from "../mocks/helpers/index.js";
+import { createTreeFixture, stripOf } from "../mocks/helpers/index.js";
 
 /**
  * forge-5qp1: Stacked layout — children fully overlap (no header offset) when
@@ -60,8 +60,9 @@ describe("forge-5qp1: stacked overlap when tab decoration disabled", () => {
 
     const tiledChildren = [child, sibling];
     const barSize = ctx.tree._placeChildren(container, tiledChildren);
-    ctx.tree._applyStrip({ node: container, tiledChildren, barSize });
+    const rect = ctx.tree._stripRect({ node: container, tiledChildren, barSize });
+    ctx.tree.titleBars.place(container, tiledChildren, rect, false);
 
-    expect(container.decoration.visible).toBe(false);
+    expect(stripOf(ctx.tree, container).visible).toBe(false);
   });
 });

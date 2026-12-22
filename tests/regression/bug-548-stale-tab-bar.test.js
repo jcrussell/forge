@@ -5,13 +5,13 @@ import {
   getWorkspaceAndMonitor,
   createWindowNode,
   createContainerNode,
+  stripOf,
 } from "../mocks/helpers/index.js";
 
 /**
  * Bug forge-ext/forge#548: a tabbed CON that auto-exit-tabbed (or the tabbed
- * toggle) switched back to a split keeps its decoration actor. removeChild only
- * tears down the decoration of a CON that is still stacked/tabbed, so when the
- * last window of such a CON closed, its tab bar stayed on screen.
+ * toggle) switched back to a split kept its tab bar, which stayed on screen when
+ * the last window of the CON closed.
  */
 describe("Bug #548: tab bar of a container that is no longer tabbed", () => {
   let ctx;
@@ -34,14 +34,28 @@ describe("Bug #548: tab bar of a container that is no longer tabbed", () => {
       height: 600,
     });
     const w1 = createWindowNode(ctx.tree, con).nodeWindow;
-    con._createDecoration();
-    const decoration = con.decoration;
-    expect(decoration).toBeTruthy();
+    ctx.tree.processNode(ctx.tree);
+    const strip = stripOf(ctx.tree, con);
+    expect(global.window_group.contains(strip)).toBe(true);
 
     con.layout = LAYOUT_TYPES.HSPLIT; // what auto-exit-tabbed does with one tab left
     ctx.tree.removeNode(w1);
+    ctx.tree.processNode(ctx.tree);
 
-    expect(con.decoration).toBe(null);
-    expect(global.window_group.contains(decoration)).toBe(false);
+    expect(stripOf(ctx.tree, con)).toBeNull();
+    expect(global.window_group.contains(strip)).toBe(false);
+  });
+
+  it("destroys the decoration when the CON becomes a split", () => {
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    const con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
+    createWindowNode(ctx.tree, con);
+    ctx.tree.processNode(ctx.tree);
+    const strip = stripOf(ctx.tree, con);
+
+    con.layout = LAYOUT_TYPES.HSPLIT;
+    ctx.tree.processNode(ctx.tree);
+
+    expect(global.window_group.contains(strip)).toBe(false);
   });
 });

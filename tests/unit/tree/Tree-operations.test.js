@@ -13,6 +13,8 @@ import {
   createTreeFixture,
   finalizeWindow,
   getWorkspaceAndMonitor,
+  stripOf,
+  tabOf,
 } from "../../mocks/helpers/index.js";
 import { Bin } from "../../mocks/gnome/St.js";
 import { MotionDirection } from "../../mocks/gnome/Meta.js";
@@ -203,15 +205,15 @@ describe("Tree Operations", () => {
       expect(container.percent).toBe(0.6);
     });
 
-    it("moves the node itself into the new container, in its place, with its tab", () => {
+    it("moves the node itself into the new container, in its place", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const group = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
       group.layout = LAYOUT_TYPES.TABBED;
       const [a, node, c] = [1, 2, 3].map((id) =>
         ctx.tree.createNode(group.nodeValue, NODE_TYPES.WINDOW, createMockWindow({ id }))
       );
-      const tab = node.tab;
-      group.decoration.add_child(tab);
+      [a, node, c].forEach((n) => (n.mode = WINDOW_MODES.TILE));
+      ctx.tree.processNode(ctx.tree);
 
       const con = ctx.tree.split(node, ORIENTATION_TYPES.HORIZONTAL, true);
 
@@ -220,10 +222,12 @@ describe("Tree Operations", () => {
       expect(node.parentNode).toBe(con);
       expect(group.childNodes.map((n) => [a, con, c].indexOf(n))).toEqual([0, 1, 2]);
       expect(ctx.tree.getNodeByType(NODE_TYPES.WINDOW)).toHaveLength(3);
-      // Its tab is still its own, out of the group's strip: the group shows
-      // a tab for the new container
-      expect(node.tab).toBe(tab);
-      expect(group.decoration.contains(tab)).toBe(false);
+      // The group shows a tab for the new container in the node's place
+      ctx.tree.processNode(ctx.tree);
+      expect(tabOf(ctx.tree, node)).toBeNull();
+      expect(stripOf(ctx.tree, group).get_children()).toEqual(
+        [a, con, c].map((n) => tabOf(ctx.tree, n))
+      );
       expect(ctx.tree.verifyIntegrity()).toEqual([]);
     });
 

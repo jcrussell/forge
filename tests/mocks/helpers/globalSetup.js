@@ -183,6 +183,12 @@ export function createMockWindowGroup() {
       _parentActor(child, group);
       children.push(child);
     }),
+    insert_child_above: vi.fn((child, sibling) => {
+      if (children.includes(child)) return;
+      _parentActor(child, group);
+      const index = children.indexOf(sibling);
+      children.splice(index === -1 ? children.length : index + 1, 0, child);
+    }),
     insert_child_below: vi.fn((child, sibling) => {
       if (children.includes(child)) return;
       _parentActor(child, group);

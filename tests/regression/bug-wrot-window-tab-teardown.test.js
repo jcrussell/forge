@@ -1,101 +1,76 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
-  createTreeFixture,
+  createWindowManagerFixture,
   getWorkspaceAndMonitor,
   createWindowNode,
   createContainerNode,
-  finalizeActor,
+  finalizeWindow,
+  stripOf,
+  tabOf,
 } from "../mocks/helpers/index.js";
 
 /**
- * Bug forge-wrot: every WINDOW in a stacked/tabbed CON owns a `tab` St.BoxLayout
- * (_createWindowTab). Closing a window inside a 2+-tab container removed the
- * window node without destroying its tab, leaking the BoxLayout + its buttons +
- * signal handlers per close. The teardown lives in removeNode (the genuine
- * window-removal path, used by windowDestroy) — NOT in removeChild,
- * which is also the reparent-detach primitive where a moved window keeps its tab.
+ * Bug forge-wrot: closing a window inside a container with two or more tabs
+ * removed the window node without destroying its tab, leaking the St.BoxLayout,
+ * its buttons and their signal handlers per close.
  *
- * Bug forge-5r0j: _destroyTab guarded on `this.tab._destroyed`, a flag Forge
- * never set — so the guard was vacuous and a second teardown (e.g. the parent
- * decoration's destroy_all_children already finalized the actor) threw
- * "already deallocated". _destroyTab MUST be idempotent.
+ * Bug forge-5r0j: a second teardown of a tab threw on the finalized actor. The
+ * strip destroys each tab once, a frozen render's close included.
  */
-describe("Bug forge-wrot/forge-5r0j: window tab teardown on removeChild, idempotently", () => {
+describe("Bug forge-wrot/forge-5r0j: a tab is destroyed once, when its window leaves the group", () => {
   let ctx;
+  let group;
+  let w1;
+  let destroyed;
 
   beforeEach(() => {
-    ctx = createTreeFixture({
-      fullExtWm: true,
+    ctx = createWindowManagerFixture({
       settings: { "tiling-mode-enabled": true, "showtab-decoration-enabled": true },
     });
-    ctx.extWm.currentMonWsNode = ctx.tree.nodeWorkpaces[0].getNodeByType(NODE_TYPES.MONITOR)[0];
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    group = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
+    [0, 1].forEach(() => createWindowNode(ctx.tree, group)); // the group survives the close
+    w1 = createWindowNode(ctx.tree, group).nodeWindow;
+    ctx.windowManager.renderTree("map");
+    destroyed = vi.fn();
+    tabOf(ctx.tree, w1).connect("destroy", destroyed);
   });
 
-  it("destroys a closed WINDOW node's tab actor via removeNode (forge-wrot)", () => {
-    const { monitor } = getWorkspaceAndMonitor(ctx);
-    const tabbedCon = createContainerNode(monitor, LAYOUT_TYPES.TABBED, {
-      x: 0,
-      y: 0,
-      width: 800,
-      height: 600,
-    });
-    createWindowNode(ctx.tree, tabbedCon); // sibling so the CON isn't single-child
-    const w1 = createWindowNode(ctx.tree, tabbedCon).nodeWindow;
+  const expectTabGone = () => {
+    expect(destroyed).toHaveBeenCalledOnce();
+    expect(tabOf(ctx.tree, w1)).toBeNull();
+    const tabs = group.childNodes.map((node) => tabOf(ctx.tree, node));
+    expect(tabs).toHaveLength(2);
+    expect(stripOf(ctx.tree, group).get_children()).toEqual(tabs);
+  };
 
-    expect(w1.tab).toBeTruthy();
-    const tab = w1.tab;
-    let destroyed = 0;
-    const realDestroy = tab.destroy.bind(tab);
-    tab.destroy = () => {
-      destroyed++;
-      realDestroy();
-    };
-
-    ctx.tree.removeNode(w1);
-
-    expect(destroyed).toBe(1);
-    expect(w1.tab).toBe(null);
+  it("when the window closes (forge-wrot)", () => {
+    ctx.windowManager.windowDestroy(w1.windowActor);
+    expectTabGone();
+    ctx.windowManager.renderTree("again");
+    expect(destroyed).toHaveBeenCalledOnce();
   });
 
-  it("does NOT destroy a window's tab on a reparent-detach (removeChild)", () => {
-    const { monitor } = getWorkspaceAndMonitor(ctx);
-    const tabbedCon = createContainerNode(monitor, LAYOUT_TYPES.TABBED, {
-      x: 0,
-      y: 0,
-      width: 800,
-      height: 600,
-    });
-    createWindowNode(ctx.tree, tabbedCon);
-    const w1 = createWindowNode(ctx.tree, tabbedCon).nodeWindow;
-    const tab = w1.tab;
-    expect(tab).toBeTruthy();
-
-    // A reparent takes the window out with removeChild; it must keep its tab.
-    tabbedCon.removeChild(w1);
-    monitor.appendChild(w1);
-
-    expect(w1.tab).toBe(tab);
+  it("when the window's wrapper is finalized before Forge hears of the close", () => {
+    finalizeWindow(w1.nodeValue);
+    ctx.windowManager.renderTree("prune");
+    expectTabGone();
   });
 
-  it("_destroyTab is idempotent on an already-finalized tab actor (forge-5r0j)", () => {
-    const { monitor } = getWorkspaceAndMonitor(ctx);
-    const tabbedCon = createContainerNode(monitor, LAYOUT_TYPES.TABBED, {
-      x: 0,
-      y: 0,
-      width: 800,
-      height: 600,
-    });
-    const w1 = createWindowNode(ctx.tree, tabbedCon).nodeWindow;
-    const tab = w1.tab;
-    expect(tab).toBeTruthy();
+  it.each([
+    ["closes", () => ctx.tree.removeNode(w1)],
+    ["moves out", () => ctx.tree.rehome([w1], getWorkspaceAndMonitor(ctx).monitor)],
+  ])("while a tile drag freezes the render and the window %s", (_name, leave) => {
+    vi.spyOn(ctx.windowManager.grab, "freezesRender", "get").mockReturnValue(true);
+    const strip = stripOf(ctx.tree, group);
+    const size = [strip.width, strip.height];
 
-    // Simulate the actor being finalized out from under the node (the parent
-    // decoration's destroy_all_children path): later touches throw.
-    tab.destroy = () => finalizeActor(tab);
-    tab.destroy(); // first teardown finalizes the actor
+    leave();
+    ctx.windowManager.renderTree("frozen");
 
-    expect(() => w1._destroyTab()).not.toThrow();
-    expect(w1.tab).toBe(null);
+    expectTabGone();
+    expect(stripOf(ctx.tree, group)).toBe(strip);
+    expect([strip.width, strip.height]).toEqual(size);
   });
 });
