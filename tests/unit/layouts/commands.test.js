@@ -96,6 +96,13 @@ describe("commands", () => {
     }
   });
 
+  it.each(["swap", "move"])("%s goes past a minimized window (forge-m74h)", (verb) => {
+    screen.build("H[A B C]");
+    screen.minimize("B");
+    screen[verb]("A", "Right");
+    check("H[C A]");
+  });
+
   it("swap with the last active window trades places, and a second press undoes it", () => {
     screen.build("H[A V[B C]]");
     for (const letter of "BAC") screen.focus(letter);

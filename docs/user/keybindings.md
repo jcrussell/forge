@@ -9,8 +9,9 @@ common defaults and the actions it can't show.
 
 Focus also accepts the arrow keys.
 
-Focus steps past floating and minimized windows. A tile whose modal dialog is open
-passes the focus to the dialog; from there, focus goes on from the tile.
+Focus, swap and move step past floating and minimized windows. A tile whose modal
+dialog is open passes the focus to the dialog; from there, focus goes on from the
+tile.
 
 | Action | Default |
 | --- | --- |
