@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { CommandHandler } from "../../../lib/extension/command.js";
+import { Timers } from "../../../lib/shared/timers.js";
 import { NODE_TYPES, LAYOUT_TYPES, ORIENTATION_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import {
@@ -90,6 +91,7 @@ describe("CommandHandler", () => {
       applyGoldenRatio: vi.fn(),
       moveCenter: vi.fn(),
       eventQueue: [],
+      timers: new Timers(),
     };
   }
 
@@ -556,10 +558,7 @@ describe("CommandHandler", () => {
         amount: 0.5,
       });
 
-      expect(mockWm.queueEvent).toHaveBeenCalledWith({
-        name: "snap-layout-move",
-        callback: expect.any(Function),
-      });
+      expect(mockWm.timers.has("snap-layout-move")).toBe(true);
     });
 
     it("should not snap if no focus window", () => {
