@@ -70,6 +70,31 @@ describe("Resize: one result however the window is held", () => {
       expect(widths("a", "b", "c")).toEqual([400, 400, 400]);
     });
 
+    // forge-tdly: a group started from its slot at the begin, its neighbour from
+    // the one at the first motion
+    it("starts from the layout as it is when a window unminimizes before the edge moves", () => {
+      start(split("HSPLIT", holder, "b", win("c", { minimized: true })));
+      expect(widths("a", "b")).toEqual([600, 600]);
+      sim.grab("a", GrabOp.RESIZING_E);
+      sim.meta("c").minimized = false;
+      sim.render();
+      sim.drag({});
+      expect(widths("a", "b", "c")).toEqual([400, 400, 400]);
+      sim.drag({ dw: 90 }, 3);
+      expect(widths("a", "b", "c")).toEqual([490, 310, 400]);
+    });
+
+    it("starts from the layout as it is when a window closes before the edge moves", () => {
+      start(split("HSPLIT", holder, "b", "c"));
+      sim.grab("a", GrabOp.RESIZING_E);
+      sim.tree.removeNode(sim.nodes.c);
+      sim.render();
+      sim.drag({});
+      expect(widths("a", "b")).toEqual([600, 600]);
+      sim.drag({ dw: 90 }, 3);
+      expect(widths("a", "b")).toEqual([690, 510]);
+    });
+
     it("a held key resizes a step a press", () => {
       start(split("HSPLIT", holder, "b", "c"));
       const seen = [1, 2, 3].map(() => {

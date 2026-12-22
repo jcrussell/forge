@@ -51,9 +51,9 @@ floating.
 Mutter runs one pointer grab at a time and `resize()` one keyboard resize, so
 everything Forge keeps about a grab is one record, `WindowManager.grab` (`Grab`):
 its state, the grabbed window and node, the op, the begin frame and pointer, the
-resize snapshots (`initRect`, the resize pairs' `pairInitRects`, the enclosing
-stacked/tabbed containers' `ancestorRects`), `laidOut`, the drop `preview` and its
-`target`. Nodes carry none of it.
+resize snapshots (`initRect`, the grabbed window's frame; `pairInitRects`, the
+slots a resize starts from), `laidOut`, the drop `preview` and its `target`.
+Nodes carry none of it.
 
 | State | Entered by | While in it |
 |---|---|---|
