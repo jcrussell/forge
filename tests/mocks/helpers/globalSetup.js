@@ -7,6 +7,7 @@
 
 import { vi } from "vitest";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import { _parentActor } from "../gnome/St.js";
 import { Workspace, Rectangle } from "../gnome/Meta.js";
 import { addSignalSupport, JS_EMITTER } from "./signalMixin.js";
 
@@ -171,24 +172,22 @@ export function createMockWorkspaceManager(options = {}) {
 export function createMockWindowGroup() {
   const children = [];
   // Clutter's add/remove_child reparent the actor, so St.Widget.get_parent()
-  // reports the container. Production code relies on that to detach an actor it
-  // only holds a reference to — Node._destroyDecoration removes its St.BoxLayout
-  // via decoration.get_parent().remove_child(), so a mock that never set the
-  // back-reference silently skipped every such removal (forge-21xq).
+  // reports the container. A mock that never set the back-reference
+  // silently skips a removal through get_parent().remove_child() (forge-21xq).
   const group = {
     _children: children,
     get_children: vi.fn(() => [...children]),
     contains: vi.fn((child) => children.includes(child)),
     add_child: vi.fn((child) => {
       if (children.includes(child)) return;
+      _parentActor(child, group);
       children.push(child);
-      if (child) child._parent = group;
     }),
     insert_child_below: vi.fn((child, sibling) => {
       if (children.includes(child)) return;
+      _parentActor(child, group);
       const index = children.indexOf(sibling);
       children.splice(index === -1 ? children.length : index, 0, child);
-      if (child) child._parent = group;
     }),
     remove_child: vi.fn((child) => {
       const index = children.indexOf(child);
