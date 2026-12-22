@@ -37,7 +37,7 @@ describe("Bug forge-gdsz: flatten does not leave live windows with a destroyed t
     const { monitor } = getWorkspaceAndMonitor(ctx);
     monitor.layout = LAYOUT_TYPES.HSPLIT;
 
-    // Build the single-child-nesting that cleanTree flattens:
+    // Build the single-child-nesting that the flatten (Tree._collapse) flattens:
     //   monitor -> outerCON -> tabbedCON[W1, W2]
     const outerCon = createContainerNode(monitor, LAYOUT_TYPES.HSPLIT, {
       x: 0,
@@ -66,8 +66,8 @@ describe("Bug forge-gdsz: flatten does not leave live windows with a destroyed t
     const t1 = w1.tab;
     const t2 = w2.tab;
 
-    // Flatten: outerCON has a single CON child, so cleanTree collapses it.
-    ctx.tree.cleanTree();
+    // Flatten: outerCON has a single CON child, so the flatten collapses it.
+    ctx.tree.flattenChains(outerCon);
 
     // Both windows survive, reparented up to outerCon.
     expect(outerCon.childNodes).toContain(w1);

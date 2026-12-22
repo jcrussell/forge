@@ -38,7 +38,7 @@ describe("Bug #5: flatten of a nested STACKED con keeps surviving windows' tabs 
     const { monitor } = getWorkspaceAndMonitor(ctx);
     monitor.layout = LAYOUT_TYPES.HSPLIT;
 
-    // Build the single-child-nesting that cleanTree flattens:
+    // Build the single-child-nesting that the flatten (Tree._collapse) flattens:
     //   monitor -> outerCON -> stackedCON[W1, W2]
     const outerCon = createContainerNode(monitor, LAYOUT_TYPES.HSPLIT, {
       x: 0,
@@ -67,11 +67,11 @@ describe("Bug #5: flatten of a nested STACKED con keeps surviving windows' tabs 
     const t1 = w1.tab;
     const t2 = w2.tab;
 
-    // Flatten: outerCON has a single CON child, so cleanTree collapses it. With
+    // Flatten: outerCON has a single CON child, so the flatten collapses it. With
     // Bug #3 fixed, removeChild(stackedCON) destroys the decoration's children —
     // so the flatten MUST have nulled w1/w2's tabs first (Bug #5) or the next
     // render throws on a dead actor.
-    ctx.tree.cleanTree();
+    ctx.tree.flattenChains(outerCon);
 
     // Both windows survive, reparented up to outerCon.
     expect(outerCon.childNodes).toContain(w1);

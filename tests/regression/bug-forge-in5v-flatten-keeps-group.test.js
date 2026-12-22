@@ -55,7 +55,6 @@ describe("Bug forge-in5v: flatten keeps a stacked/tabbed group around a lone spl
     split.appendChild(tileWin(8103));
 
     ctx.tree.removeNode(w1);
-    ctx.tree.cleanTree();
 
     expect(group.layout).toBe(LAYOUT_TYPES[layout]);
     expect(group.childNodes).toEqual([split]);
@@ -85,7 +84,6 @@ describe("Bug forge-in5v: flatten keeps a stacked/tabbed group around a lone spl
       inner.appendChild(w3);
 
       ctx.tree.removeNode(w1);
-      ctx.tree.cleanTree();
 
       expect(outer.layout).toBe(LAYOUT_TYPES[layout]);
       expect(outer.childNodes).toEqual([w2, w3]);

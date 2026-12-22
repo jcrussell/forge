@@ -6,7 +6,7 @@ import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/i
  * forge-90vk: a window that moves to another workspace alone leaves its
  * container through Tree.rehome, not Tree.detach. A container left holding
  * only a container stayed a container chain until render's cleanTree
- * flattened it. rehome now flattens it as detach does.
+ * flattened it (it no longer does). rehome now flattens it as detach does.
  */
 describe("forge-90vk: a window rehomed out of a split leaves no container chain", () => {
   let ctx;

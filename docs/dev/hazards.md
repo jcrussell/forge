@@ -273,7 +273,14 @@ original node outside the tree.
   forgetting the node's tabs, and a move, a drop or monocle is detach then
   `Tree.attach(node, container, anchor, position)`, with the anchor read after the
   detach. A monitor or workspace never moves: `detach` refuses one with a logged
-  error. `split()` moves the node itself into the new container.
+  error. `split()` moves the node itself into the new container. A detach must
+  land: a drop checks its target is a tile before it takes the dragged window out
+  (`moveWindowToPointer`), as `split()` refuses a floating window and the target
+  can float during the drag. A container chain is flattened where it is made, never
+  by the render: by `detach` after a node leaves, and by `Tree.flattenChains` after
+  a layout change that can make one (the stacked and tabbed toggles and a center
+  drop that turn the split in a group of one into a group, a group mode turned off
+  or on) and in `Tree.rehome` (forge-90vk).
 - **Guardrail (blocking):** `no-restricted-syntax` in `eslint.config.js` fails on
   `removeChild`, `appendChild` or `insertBefore`, on a write to a node's
   `parentNode` / `childNodes` (or a `childNodes` slot, length or mutating method),
@@ -291,13 +298,9 @@ original node outside the tree.
   known failure is tolerated only by its bead's entry, which must still be hit.
 - **Guardrail (runtime):** `verifyIntegrity` reports `empty-con`, `con-chain` and
   `monitor-children`.
-- **Gap:** render still runs `cleanTree`, whose flatten catches a container chain
-  made outside `detach`. The ones known flatten where they are made, through
-  `Tree.flattenChains` (forge-90vk): the stacked and tabbed toggles and a center
-  drop that turn the split in a group of one into a group, a group mode turned
-  off or on, and re-homing a window onto another workspace's node (`Tree.rehome`,
-  which moves whole subtrees without a detach and settles the shares where they
-  land). The
+- **Gap:** `Tree.rehome` (re-homing onto another workspace's node) moves whole
+  subtrees without a detach; it settles the shares where they land and flattens
+  a chain it leaves, but nothing else of detach's rule. The
   lint sees an alias made by `=` only: one passed as an argument, destructured or
   picked by a ternary passes it.
 
