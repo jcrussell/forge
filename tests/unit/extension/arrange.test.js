@@ -177,12 +177,7 @@ describe("dropZone", () => {
 // id, and must still fail on one of them: the fix deletes its entry, so a fix
 // that forgets to, or a check that stops finding the bug, fails here. A
 // failure `when` does not pick out fails as any other.
-const sizesBelowOnePixelEach = (c) => c.total < c.shares.length;
 const TOLERATED = {
-  // Fewer pixels than children, minimums that do not fit
-  "P2 none negative": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
-  "P3 inside the container": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
-  "P3 do not overlap": { bead: "forge-bvob", when: sizesBelowOnePixelEach },
   // A gap too big for the slot is dropped, not shrunk to fit
   "P4 a bigger gap never gives a bigger frame": {
     bead: "forge-u8r1",
@@ -557,6 +552,15 @@ describe("sizes", () => {
     expect(sizes(1000, [0, 0, 0, 0, 0, 0], [100, 100, 100, 100, 100, 100])).toEqual([
       167, 167, 167, 167, 166, 166,
     ]);
+  });
+
+  // forge-bvob: fewer pixels than children, minimums that do not fit. The 1px
+  // floor of each child overshot the total and the remainder fold put the
+  // overshoot on one child: [1, 1, 1, -4, 1, 1, 1].
+  it("gives no child a negative size when there is less than a pixel each", () => {
+    expect(
+      sizes(2, [0.36, 0, 0.42, 0.72, 0.88, 0.03, 0], [720, 372, 110, 0, 500, 1054, 0])
+    ).toEqual([1, 1, 0, 0, 0, 0, 0]);
   });
 });
 
