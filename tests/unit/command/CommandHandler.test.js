@@ -100,6 +100,7 @@ describe("CommandHandler", () => {
     return {
       getTiledChildren: vi.fn(() => [nodeWindow]),
       resetShares: vi.fn(),
+      flattenChains: vi.fn(),
       move: vi.fn(() => true),
       focus: vi.fn(() => nodeWindow),
       focusSibling: vi.fn(() => nodeWindow),
