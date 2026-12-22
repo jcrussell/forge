@@ -122,6 +122,20 @@ float decision is never re-evaluated.
   render. A focus restacks the focused window's groups (`updateGroupFocus`);
   both ask `Tree.shownOnTop`.
 
+### The four rects of a window
+
+| Rect | What it is | Written by |
+|---|---|---|
+| `node.rect` | its slot: its share of the parent, gap included. A monitor's is its work area less the margins and the gap; a stacked or tabbed group's children share the one beside the title bars | `_layOut`, and the few operations that place a window before the next layout |
+| `node.renderRect` | the slot less the gap: where the layout wants the frame. Windows only; what `apply` hands to `move()` | `_layOut` |
+| `requestedRect` (window record) | what `move()` last sent Mutter: the rect it was given, after `Arrange.placement` | `move()` |
+| `get_frame_rect()` | where the window is: what Mutter, or on Wayland the app, last committed. Never below the window's minimum size | Mutter |
+
+They differ while a request is on its way (Wayland), when a window's minimum is
+larger than its slot, and when a float or a keyboard resize is moved by itself.
+A resize or a drop that compares with the layout reads `rect`; one that asks where
+a window is or is going uses `_targetRect` or `_tileRect`.
+
 ### `move()` — the universal placement chokepoint (`window.js`)
 
 Every tiled window is positioned here. It early-returns on a missing/grabbed/
