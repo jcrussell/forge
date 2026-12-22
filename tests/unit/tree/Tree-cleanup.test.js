@@ -445,7 +445,7 @@ describe("Tree Cleanup and Container Management", () => {
     });
   });
 
-  describe("cleanTree - Nested Container Flattening", () => {
+  describe("flattenChains - Nested Container Flattening (forge-90vk)", () => {
     it("should flatten nested single-child containers", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
@@ -459,7 +459,7 @@ describe("Tree Cleanup and Container Management", () => {
       const window = createMockWindow();
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container2);
 
       // The nested CON[CON[WINDOW]] should become CON[WINDOW]
       // container1 should contain the window directly
@@ -479,7 +479,7 @@ describe("Tree Cleanup and Container Management", () => {
       const window = createMockWindow();
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container2);
 
       // After flattening, the remaining container should have VSPLIT layout
       if (
@@ -501,7 +501,7 @@ describe("Tree Cleanup and Container Management", () => {
       const window = createMockWindow();
       ctx.tree.createNode(container3.nodeValue, NODE_TYPES.WINDOW, window);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container3);
 
       // Should flatten to a simpler structure
       const allCons = ctx.tree.getNodeByType(NODE_TYPES.CON);
@@ -524,7 +524,7 @@ describe("Tree Cleanup and Container Management", () => {
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window1);
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window2);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container2);
 
       // The windows should still be grouped together (either in container1 or container2)
       // After flattening, the parent will contain the windows directly or still have container2
@@ -536,15 +536,23 @@ describe("Tree Cleanup and Container Management", () => {
   });
 
   describe("cleanTree - mutation return value + render re-apply (forge-tdap)", () => {
-    it("returns true when it flattens a nested single-child container", () => {
+    it("returns true when it removes an empty container", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+
+      ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+
+      expect(ctx.tree.cleanTree()).toBe(true);
+    });
+
+    it("leaves a container chain to the operation that made it (forge-90vk)", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
       const container1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
       const container2 = ctx.tree.createNode(container1.nodeValue, NODE_TYPES.CON, new Bin());
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
 
-      // Flatten-only mutation (no orphan/invalid removal) must still report it changed.
-      expect(ctx.tree.cleanTree()).toBe(true);
+      expect(ctx.tree.cleanTree()).toBe(false);
+      expect(container1.childNodes).toEqual([container2]);
     });
 
     it("returns false when the tree needs no cleanup", () => {
@@ -570,7 +578,6 @@ describe("Tree Cleanup and Container Management", () => {
       ctx.tree.render();
 
       // Initial pass + one re-layout because cleanTree() reported a mutation
-      // (the flatten-only case previously skipped this, leaving stale renderRects).
       expect(applySpy).toHaveBeenCalledTimes(2);
     });
 

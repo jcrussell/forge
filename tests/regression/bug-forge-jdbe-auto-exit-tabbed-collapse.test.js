@@ -30,7 +30,7 @@ describe("Bug forge-jdbe: auto-exit-tabbed fires on nested-split collapse", () =
   it("exits TABBED when a single-window sub-CON collapses out of a tabbed parent", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
     // TABBED T holding [ splitCON[winC], winB ] — the Bug #57 nested-split-in-tabbed
-    // shape (cleanTree does not flatten a single-WINDOW sub-CON).
+    // shape (the flatten, Tree._collapse, keeps a single-WINDOW sub-CON).
     const tabbed = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
     tabbed.layout = LAYOUT_TYPES.TABBED;
     tabbed.rect = { x: 0, y: 0, width: 1920, height: 1080 };

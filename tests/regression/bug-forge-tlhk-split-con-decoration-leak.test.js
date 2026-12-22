@@ -12,7 +12,7 @@ import { Bin } from "../mocks/gnome/St.js";
 /**
  * Bug forge-tlhk: every CON creates its decoration St.BoxLayout in
  * global.window_group, but removeChild only destroys it for a stacked/tabbed CON.
- * cleanTree's flatten and toggleWorkspaceMonocle's prune drop split CONs from the
+ * The flatten after a close and toggleWorkspaceMonocle's prune drop split CONs from the
  * tree for good with a raw removeChild, so their decorations stayed in
  * window_group until reload/disable.
  *
@@ -48,7 +48,7 @@ describe("Bug forge-tlhk: removed split containers release their decorations", (
     return node;
   }
 
-  it("cleanTree flatten destroys the flattened container's decoration", () => {
+  it("a close's flatten destroys the flattened container's decoration", () => {
     ctx = createTreeFixture({ fullExtWm: true });
     const { monitor } = getWorkspaceAndMonitor(ctx);
 
@@ -65,7 +65,6 @@ describe("Bug forge-tlhk: removed split containers release their decorations", (
     expect(global.window_group.contains(bDecoration)).toBe(true);
 
     ctx.tree.removeNode(w1);
-    ctx.tree.cleanTree();
 
     expect(a.childNodes.every((c) => c.isWindow())).toBe(true);
     expect(b.decoration).toBeNull();
