@@ -101,8 +101,9 @@ float decision is never re-evaluated.
   parent, applying gaps/margins; it touches no actor. `_applyStrip` then draws the
   title bars of each container the walk placed: it creates the containers' tabs
   and the strip, sizes it and attaches the tabs. A throw on one strip's size,
-  position or tab is caught and that strip rebuilt; a throw elsewhere in the
-  title bars leaves the render, before `apply`.
+  position or tab is caught and that strip rebuilt; any other throw in a
+  group's title bars is logged and skips the rest of that group's. Neither
+  stops the windows being placed.
   Sibling sizes come from their shares
   (`computeSizes`), which `Tree.settle` keeps to the share rule
   ([architecture.md](architecture.md#the-tiling-tree)). The tree gathers what
