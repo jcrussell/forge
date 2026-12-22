@@ -162,7 +162,7 @@ describe("Resize: one result however the window is held", () => {
     });
   });
 
-  describe.each(HOLDERS.slice(1))("%s, an app that does not fill its slot", (_name, holder) => {
+  describe.each(HOLDERS)("%s, an app that does not fill its slot", (_name, holder) => {
     it.each([
       ["larger than its slot", { min: { width: 500 } }],
       ["smaller than its slot", { short: 5 }],
@@ -177,6 +177,13 @@ describe("Resize: one result however the window is held", () => {
       grown.forEach((px, i) => expect(Math.abs(px - 15 * (i + 1))).toBeLessThanOrEqual(1));
     });
 
+    it("a held key keeps its step while the app has yet to draw the last one", () => {
+      start(split("HSPLIT", withA(holder, {}), "b", "c"));
+      sim.meta("a").move_resize_frame = () => {};
+      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15, 4);
+      expect(widths("a", "b", "c")).toEqual([460, 340, 400]);
+    });
+
     it("a held key keeps its step for an app that gets no gaps", () => {
       const waydroid = { wmClass: "waydroid.app" };
       start(split("HSPLIT", withA(holder, waydroid), "b", "c"), { gap: 10 });
@@ -185,6 +192,18 @@ describe("Resize: one result however the window is held", () => {
       expect(widths("a")).toEqual([before + 15]);
       sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15, 1);
       expect(widths("a")).toEqual([before + 30]);
+    });
+
+    it.each([
+      ["larger", { min: { width: 500 } }],
+      ["smaller", { short: 5 }],
+    ])("a pointer resize moves only the dragged edge when the app draws %s", (_fit, options) => {
+      start(split("HSPLIT", withA(holder, options), "b", "c"));
+      sim.grab("a", GrabOp.RESIZING_E);
+      sim.drag({});
+      expect(widths("a", "b", "c")).toEqual([400, 400, 400]);
+      sim.drag({ dw: 90 }, 3);
+      expect(widths("a", "b", "c")).toEqual([490, 310, 400]);
     });
   });
 
