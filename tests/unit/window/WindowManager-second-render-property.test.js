@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { LAYOUT_TYPES, NODE_TYPES, ORIENTATION_TYPES } from "../../../lib/extension/tree.js";
+import { NODE_TYPES, ORIENTATION_TYPES } from "../../../lib/extension/tree.js";
 import { PIN } from "../../../lib/extension/pin.js";
 import { windowState } from "../../../lib/extension/utils.js";
 import { KEY_END } from "../../../lib/extension/grab.js";
@@ -113,23 +113,6 @@ const KNOWN = [
       // Its app makes the dialog wide enough to cover the tile
       const { x, y, height } = dialog.get_frame_rect();
       dialog.move_resize_frame(false, x, y, 1200, height);
-    },
-  },
-  {
-    // shownOnTop and _raiseShownMember take any stacking order as reachable, but
-    // a hidden member stays above its parent, shown by the group or raised again
-    // over what it shows, and one the user pinned above every unpinned window
-    name: "a group raises its shown window under a member Mutter keeps above it (forge-305e)",
-    covers: ({ metaWindow, method, before }) =>
-      method === "raise" && before.raisedInVain.has(metaWindow),
-    options: {},
-    meet: ({ open, wm, tree, focus }) => {
-      const parent = open();
-      const dialog = open({ transient_for: parent, window_type: WindowType.DIALOG });
-      focus(dialog);
-      wm.command({ name: "FloatToggle" });
-      tree.findNode(dialog).parentNode.layout = LAYOUT_TYPES.TABBED;
-      focus(parent);
     },
   },
 ];
@@ -266,28 +249,6 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
     }
   };
 
-  /**
-   * What _raiseShownMember raises for a group in vain: the windows from the
-   * lowest it shows up, where Mutter keeps a hidden member above one of them.
-   */
-  const raisedInVain = () => {
-    const groups = [LAYOUT_TYPES.STACKED, LAYOUT_TYPES.TABBED].flatMap((layout) =>
-      tree.getNodeByLayout(layout)
-    );
-    return groups.flatMap((group) => {
-      const shown = tree.shownWindows(group).map((w) => w.nodeValue);
-      const tiles = tree.visibleTiles(group).map((w) => w.nodeValue);
-      const hidden = tiles.filter((w) => !shown.includes(w));
-      if (hidden.length === 0) return [];
-      const stack = display.sort_windows_by_stacking(shown[0].get_workspace().list_windows());
-      const raised = stack
-        .slice(stack.findIndex((w) => shown.includes(w)))
-        .filter((w) => !hidden.includes(w));
-      const inVain = hidden.some((h) => raised.some((w) => mutter.keepsAbove(h, w)));
-      return inVain ? raised : [];
-    });
-  };
-
   /** What KNOWN asks about the state a render starts from. */
   const standing = () => {
     const all = windows();
@@ -298,7 +259,6 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
       maximized: metaWindowsWhere((w) => w.nodeValue.get_maximize_flags() !== 0),
       focusMaximized: display.get_focus_window()?.get_maximize_flags() > 0,
       lowered: metaWindowsWhere((w) => w.isFloat() && fullscreen.includes(monitorOf(w))),
-      raisedInVain: new Set(raisedInVain()),
     };
   };
 

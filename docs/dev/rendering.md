@@ -116,9 +116,11 @@ float decision is never re-evaluated.
   another member of a stacked/tabbed group above the one it shows (a new window
   maps on top, a rule reload re-tiles a raised float), it raises the shown
   member (`_raiseShownMember`) and then, in their order, the windows that were
-  above it except the group's hidden members and the windows whose root
-  ancestor is not raised, so only the shown member moves relative to the
-  others. It never lowers a window, and waits while a tile drag freezes the
+  above it except the group's hidden members, their root ancestors (raising one
+  raises its dialogs) and the windows whose root ancestor is not raised, so only
+  the shown member moves relative to the others. A hidden member Mutter keeps
+  above the shown one, its dialog or an Always on Top window, stays there: no
+  raise can change that. It never lowers a window, and waits while a tile drag freezes the
   render. A focus restacks the focused window's groups (`updateGroupFocus`);
   both ask `Tree.shownOnTop`.
 

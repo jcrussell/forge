@@ -247,6 +247,11 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     return this.above || false;
   }
 
+  // MetaStackLayer: META_LAYER_TOP for an Always on Top window that is not maximized
+  get_layer() {
+    return this.is_above() && !this.is_maximized() ? 4 : 2;
+  }
+
   // meta_window_set_above: no change, no notify::above
   make_above() {
     if (this.above) return;
