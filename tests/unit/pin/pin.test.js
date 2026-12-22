@@ -1,27 +1,24 @@
 import { describe, it, expect } from "vitest";
 import { PIN, PIN_TABLE, nextPin, holdsPin, userPinned } from "../../../lib/extension/pin.js";
 
-const { NONE, FORGE, DEMOTED, TRANSIENT } = PIN;
-const STATES = [NONE, FORGE, DEMOTED, TRANSIENT];
+const { NONE, FORGE, DEMOTED } = PIN;
+const STATES = [NONE, FORGE, DEMOTED];
 
 // Every (state, event) pair, written out: the next state, or "-" where the
 // event does not apply and leaves the state and the window alone. A change to
 // the pin's behaviour changes a cell here.
 // prettier-ignore
 const EXPECTED = {
-  //                     NONE       FORGE    DEMOTED  TRANSIENT
-  float:              [FORGE,     FORGE,   FORGE,   FORGE],
-  "float-fullscreen": [DEMOTED,   DEMOTED, DEMOTED, DEMOTED],
-  tile:               ["-",       NONE,    NONE,    "-"],
-  "fullscreen-up":    ["-",       DEMOTED, DEMOTED, "-"],
-  "fullscreen-gone":  ["-",       "-",     FORGE,   "-"],
-  "focus-pin":        [TRANSIENT, FORGE,   "-",     TRANSIENT],
-  "focus-pin-timeout":["-",       "-",     "-",     NONE],
-  "setting-off":      ["-",       NONE,    NONE,    "-"],
-  "tiling-off":       ["-",       NONE,    NONE,    "-"],
-  untrack:            ["-",       NONE,    NONE,    "-"],
-  unmanaged:          ["-",       "-",     "-",     NONE],
-  disable:            ["-",       NONE,    NONE,    NONE],
+  //                     NONE       FORGE    DEMOTED
+  float:              [FORGE,     FORGE,   FORGE],
+  "float-fullscreen": [DEMOTED,   DEMOTED, DEMOTED],
+  tile:               ["-",       NONE,    NONE],
+  "fullscreen-up":    ["-",       DEMOTED, DEMOTED],
+  "fullscreen-gone":  ["-",       "-",     FORGE],
+  "setting-off":      ["-",       NONE,    NONE],
+  "tiling-off":       ["-",       NONE,    NONE],
+  untrack:            ["-",       NONE,    NONE],
+  disable:            ["-",       NONE,    NONE],
 };
 
 describe("pin.js: the pin state machine", () => {
@@ -40,8 +37,8 @@ describe("pin.js: the pin state machine", () => {
     expect(() => nextPin(NONE, "nope")).toThrow(/unknown pin event/);
   });
 
-  it("holds the window above in FORGE and TRANSIENT only", () => {
-    expect(STATES.filter(holdsPin)).toEqual([FORGE, TRANSIENT]);
+  it("holds the window above in FORGE only", () => {
+    expect(STATES.filter(holdsPin)).toEqual([FORGE]);
   });
 
   it("reads an above window as the user's pin unless Forge holds one", () => {

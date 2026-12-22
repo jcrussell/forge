@@ -22,8 +22,6 @@ KNOWN_BUGS = {
     ),
     "test_directional_focus_passes_a_dialog": ("forge-0qso", EVERYWHERE),
     "test_edge_of_a_window_wider_than_its_slot_does_not_jump": ("forge-fote", BEFORE_50),
-    "test_focus_there_and_back_ends_on_top": ("forge-ua53", WAYLAND),
-    "test_focus_there_and_back_in_a_burst_ends_on_top": ("forge-ua53", WAYLAND),
     "test_group_resize_starts_from_the_layout_at_the_first_motion": ("forge-tdly", EVERYWHERE),
     "test_held_key_grows_a_window_wider_than_its_slot": ("forge-qfyb", BEFORE_50),
     "test_hidden_tab_that_goes_fullscreen_stays_visible": ("forge-gs9w", EVERYWHERE),

@@ -134,11 +134,10 @@ schedules again if a throwing callback skips the reset (#531, forge-7c7o).
 
 - **Guardrail (in-code):** `Timers` (`lib/shared/timers.js`) holds every timeout
   and idle of its owner by key: `WindowManager.timers` (shared with the tree,
-  focus and workspace managers; a Meta.Window key is that window's stacking pin),
-  `ConfigSync._timers` and the prefs `EntryRow._timers`. A key is released when
-  its callback returns or throws, and the owner's teardown calls `clearAll()`
-  (`_removeSignals`, `destroy`, `vfunc_unroot`). The prefs process uses it too:
-  it needs only GLib.
+  focus and workspace managers), `ConfigSync._timers` and the prefs
+  `EntryRow._timers`. A key is released when its callback returns or throws, and
+  the owner's teardown calls `clearAll()` (`_removeSignals`, `destroy`,
+  `vfunc_unroot`). The prefs process uses it too: it needs only GLib.
 - **Guardrail (blocking):** `local/no-untracked-timeout` bans `GLib.timeout_add` /
   `idle_add` / `Source.remove` / `source_remove` and `setTimeout` / `setInterval`
   everywhere under `lib/`, prefs included, except `timers.js`.
@@ -164,8 +163,7 @@ carries a stale value into the next track.
   after it releases the windows, the focus time, which orders focus across a
   re-enable, and `maximizedOnSingle`, since `disable()` leaves Forge's maximize
   in place.
-- **Gap:** `windowSignals` and `firstRender` are still loose. The Wayland focus pin's timer is not window
-  state: it is `WindowManager.timers`' key for that window.
+- **Gap:** `windowSignals` and `firstRender` are still loose.
 
 ### 8. Always-on-top pin flags out of step
 Forge's always-on-top pin was three flags set and cleared on separate paths

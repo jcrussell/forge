@@ -559,7 +559,7 @@ describe("Utility Functions", () => {
     it("leaves the window alone for an event its state is not listed under", () => {
       const win = createMockWindow();
       win.make_above(); // the user's pin
-      for (const event of ["tile", "setting-off", "disable", "focus-pin-timeout"]) {
+      for (const event of ["tile", "setting-off", "disable"]) {
         setPin(win, event);
         expect(win.is_above()).toBe(true);
       }
