@@ -209,6 +209,48 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     expect(dialog.get_frame_rect().x).toBe(10);
   });
 
+  // forge-phg2: a window is new to the placement only at its first dialog
+  // pass. Only a placed float with a parent cleared the mark, so a window that
+  // first tiled, or first had no parent, was centred as new later.
+  /** A window created while Forge runs, tracked once it has drawn */
+  function created(id, props) {
+    const metaWindow = createMockWindow({
+      id,
+      workspace: ctx.workspaces[0],
+      rect: { x: 0, y: 32, width: 400, height: 300 },
+      ...props,
+    });
+    ctx.windowManager._bindSignals();
+    ctx.display.emit("window-created", ctx.display, metaWindow);
+    metaWindow.get_compositor_private().emit("first-frame");
+    return metaWindow;
+  }
+
+  it("does not centre a transient that tiled at first when it floats later", () => {
+    const exempt = vi.spyOn(ctx.windowManager, "isFloatingExempt").mockReturnValue(false);
+    const dialog = created(3013, { transient_for: parent });
+    place();
+    expect(ctx.windowManager.findNodeWindow(dialog).isTile()).toBe(true);
+
+    // Floated over its parent alone, where the overlap rule leaves it
+    exempt.mockRestore();
+    dialog.move_resize_frame(true, 0, 32, 400, 300);
+    place();
+
+    expect(ctx.windowManager.findNodeWindow(dialog).isFloat()).toBe(true);
+    expect(dialog.get_frame_rect().x).toBe(0);
+  });
+
+  it("does not centre a float that gains a parent after its first placement", () => {
+    const dialog = created(3014, { window_type: WindowType.DIALOG });
+    place();
+
+    vi.spyOn(dialog, "get_transient_for").mockReturnValue(parent);
+    place();
+
+    expect(dialog.get_frame_rect().x).toBe(0);
+  });
+
   it("waits for the first frame, where Mutter has placed the dialog", () => {
     const dialog = dialogOf(parent, 3010, { x: 0, y: 32, width: 400, height: 300 });
     windowState(dialog).newDialog = true;
