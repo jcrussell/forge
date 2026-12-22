@@ -23,13 +23,7 @@ describe("WindowManager - singleton signal teardown", () => {
   beforeEach(() => {
     ctx = createWindowManagerFixture();
     ctx.display.get_tab_list = vi.fn(() => []);
-    sources = [
-      ctx.display,
-      global.window_manager,
-      ctx.workspaceManager,
-      ctx.settings,
-      ctx.overview,
-    ];
+    sources = [ctx.display, ctx.workspaceManager, ctx.settings, ctx.overview];
   });
 
   afterEach(() => {

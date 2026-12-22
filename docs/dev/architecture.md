@@ -130,7 +130,7 @@ GNOME Shell reloads extensions in-process, so a leaked handler outlives `disable
 and crashes later.
 
 - `WindowManager._bindSignals()` / `_removeSignals()` own the display,
-  window-manager, workspace-manager, settings and overview handlers, tracked with
+  workspace-manager, settings and overview handlers, tracked with
   `connectObject(..., this)`, and the per-window handlers, whose ids live on the
   window (`windowSignals`) and its actor (`actorSignals`). The per-window
   disconnect tolerates already-finalized windows (Bug #328).
