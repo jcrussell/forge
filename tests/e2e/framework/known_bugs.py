@@ -22,7 +22,6 @@ KNOWN_BUGS = {
     "test_directional_focus_passes_a_dialog": ("forge-0qso", EVERYWHERE),
     "test_hidden_tab_that_goes_fullscreen_stays_visible": ("forge-gs9w", EVERYWHERE),
     "test_move_right_crosses_past_a_minimized_window": ("forge-m74h", EVERYWHERE),
-    "test_resize_of_a_tile_with_an_open_dialog": ("forge-dqo3", EVERYWHERE),
     "test_swap_of_a_fullscreen_window[Left-a]": ("forge-1w5j", WAYLAND_BEFORE_49),
     "test_window_that_opens_during_a_resize_keeps_its_share": ("forge-ygfi", EVERYWHERE),
 }
