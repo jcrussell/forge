@@ -156,6 +156,22 @@ describe("Resize: one result however the window is held", () => {
       expect(widths("a", "b", "c")).toEqual([620, 230, 350]);
     });
 
+    // The stretched slot is not the tile's share: written beside the others' shares
+    // it scaled them all, and moved both edges by up to 23 px at the first event
+    it("a slot stretched by a known minimum moves no other tile", () => {
+      const third = { share: 1 / 3 };
+      const wide = { ...third, min: { width: 500 }, hinted: true };
+      const con =
+        typeof holder === "string" ? win("a", wide) : { ...withA(holder, wide), ...third };
+      start(split("HSPLIT", con, win("b", third), win("c", third)));
+      expect(widths("a", "b", "c")).toEqual([500, 350, 350]);
+      sim.grab("a", GrabOp.RESIZING_E);
+      for (const dw of [1, 2, 20]) {
+        sim.drag({ dw });
+        expect(widths("a", "b", "c")).toEqual([500 + dw, 350 - dw, 350]);
+      }
+    });
+
     it("steps over a float and a minimized window", () => {
       const over = [win("f", { float: true }), win("m", { minimized: true })];
       start(split("HSPLIT", holder, ...over, "b", "c"));
@@ -272,5 +288,17 @@ describe("Resize: one result however the window is held", () => {
     sim.grab("a", GrabOp.RESIZING_E);
     sim.drag({ dw: 90 }, 3);
     expect(widths("a", "b", "c")).toEqual([490, 310, 400]);
+  });
+
+  it("a held key on a middle tile leaves the tiles beyond the edge alone", () => {
+    sim = createResizeSim(split("HSPLIT", "a", "b", "c", "d"), { gap: 16 });
+    const first = sim.slots("width", "a", "d");
+    for (let hold = 0; hold < 4; hold++) {
+      sim.keys("b", GrabOp.KEYBOARD_RESIZING_E, 5, 20);
+      sim.wm.grab.keyTimeout();
+      sim.keys("b", GrabOp.KEYBOARD_RESIZING_E, -5, 20);
+      sim.wm.grab.keyTimeout();
+    }
+    expect(sim.slots("width", "a", "d")).toEqual(first);
   });
 });
