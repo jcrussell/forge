@@ -63,4 +63,24 @@ describe("forge-e3k1: cross-monitor move does not reparent before the window mov
     expect(monB.contains(node)).toBe(true);
     expect(monA.contains(node)).toBe(false);
   });
+
+  it("gives a placed tile the rect it moves to once the move went through", () => {
+    const node = tiledWindowOnMonB("w-moving");
+    const laidOut = { x: 1920, y: 0, width: 1920, height: 1080 };
+    const target = { x: 0, y: 0, width: 1920, height: 1080 };
+    node.rect = laidOut;
+    ctx.extWm.rectForMonitor.mockReturnValue(target);
+
+    ctx.extWm.move.mockImplementationOnce(() => {
+      throw new Error("finalized window");
+    });
+    expect(() => ctx.tree.move(node, MotionDirection.LEFT)).toThrow();
+    expect(node.rect).toEqual(laidOut);
+
+    ctx.tree.move(node, MotionDirection.LEFT);
+    // A split before the next layout gives the new container this rect
+    ctx.tree.split(node, "HORIZONTAL", true);
+    expect(monA.contains(node)).toBe(true);
+    expect(node.parentNode.rect).toEqual(target);
+  });
 });
