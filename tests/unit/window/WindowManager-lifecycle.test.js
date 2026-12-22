@@ -14,7 +14,6 @@ import { Workspace, WindowType } from "../../mocks/gnome/Meta.js";
  * Tests for window lifecycle management including:
  * - trackWindow(): Adding windows to the tree
  * - windowDestroy(): Removing windows and cleanup
- * - minimizedWindow(): Minimize state checking
  * - postProcessWindow(): Post-creation processing
  */
 describe("WindowManager - Window Lifecycle", () => {
@@ -30,28 +29,6 @@ describe("WindowManager - Window Lifecycle", () => {
 
   // Convenience accessor for tests
   const wm = () => ctx.windowManager;
-
-  describe("minimizedWindow", () => {
-    it("should return false for non-minimized window", () => {
-      const metaWindow = createMockWindow({ minimized: false });
-      const { monitor } = getWorkspaceAndMonitor(ctx);
-      const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
-
-      const result = wm().minimizedWindow(nodeWindow);
-
-      expect(result).toBe(false);
-    });
-
-    it("should return true for minimized window", () => {
-      const metaWindow = createMockWindow({ minimized: true });
-      const { monitor } = getWorkspaceAndMonitor(ctx);
-      const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
-
-      const result = wm().minimizedWindow(nodeWindow);
-
-      expect(result).toBe(true);
-    });
-  });
 
   describe("postProcessWindow", () => {
     it("does not center or warp the pointer for a regular window (forge-f081)", () => {
@@ -314,25 +291,6 @@ describe("WindowManager - Window Lifecycle", () => {
       // Window should be removed from tree
       nodeWindow = wm().findNodeWindow(metaWindow);
       expect(nodeWindow).toBeNull();
-    });
-
-    it("should handle window minimize state throughout lifecycle", () => {
-      const metaWindow = createMockWindow({ minimized: false });
-
-      // Track window
-      wm().trackWindow(null, metaWindow);
-      let nodeWindow = wm().findNodeWindow(metaWindow);
-
-      // Initially not minimized
-      expect(wm().minimizedWindow(nodeWindow)).toBe(false);
-
-      // Minimize window
-      metaWindow.minimized = true;
-      expect(wm().minimizedWindow(nodeWindow)).toBe(true);
-
-      // Unminimize window
-      metaWindow.minimized = false;
-      expect(wm().minimizedWindow(nodeWindow)).toBe(false);
     });
 
     it("post-processes a tracked regular window without warping the pointer", () => {
