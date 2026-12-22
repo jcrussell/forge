@@ -4,6 +4,7 @@ import { NODE_TYPES } from "../../lib/extension/tree.js";
 import { WindowType } from "../mocks/gnome/Meta.js";
 import {
   createMockWindow,
+  captureTimeouts,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
@@ -130,11 +131,10 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
     // The metaWindow "focus" signal queues a "raise-float" event; GLib timeouts
     // don't run under test, so capture and invoke the callback directly.
     function fireFocusAndGetRaiseFloat(metaWindow) {
-      const captured = [];
-      vi.spyOn(wm(), "queueEvent").mockImplementation((eventObj) => captured.push(eventObj));
+      const captured = captureTimeouts(wm());
       ctx.display.get_focus_window.mockReturnValue(metaWindow);
       metaWindow.emit("focus", metaWindow);
-      return captured.find((e) => e.name === "raise-float");
+      return captured.get("raise-float");
     }
 
     it("raises a focused floating window instead of pinning it always-on-top", () => {
@@ -153,7 +153,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
 
       const evt = fireFocusAndGetRaiseFloat(popup);
       expect(evt).toBeDefined();
-      evt.callback();
+      evt();
 
       // Focused popup is raised above the tiled grid, never globally pinned.
       expect(raiseSpy).toHaveBeenCalled();

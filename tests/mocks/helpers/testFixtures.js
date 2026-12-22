@@ -365,3 +365,15 @@ export default {
   createTreeFixture,
   createWorkspaceManagerFixture,
 };
+
+/**
+ * Hold what the window manager schedules on `wm.timers.timeout` from now on:
+ * returns a Map of key to callback, for a test to run by hand.
+ */
+export function captureTimeouts(wm) {
+  const captured = new Map();
+  vi.spyOn(wm.timers, "timeout").mockImplementation((key, _delayMs, callback) => {
+    captured.set(key, callback);
+  });
+  return captured;
+}

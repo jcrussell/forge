@@ -15,24 +15,30 @@ import {
 describe("Move's deferred finish leaves a later focus change alone", () => {
   let ctx, wm, pending;
   const realTimeoutAdd = GLib.timeout_add;
+  const realRemove = GLib.Source.remove;
 
   beforeEach(() => {
-    pending = [];
-    GLib.timeout_add = (_priority, _interval, cb) => pending.push(cb);
+    let id = 0;
+    pending = new Map();
+    GLib.timeout_add = (_priority, _interval, cb) => {
+      pending.set(++id, cb);
+      return id;
+    };
+    GLib.Source.remove = (source) => pending.delete(source);
     ctx = createWindowManagerFixture();
     wm = ctx.windowManager;
   });
 
   afterEach(() => {
     GLib.timeout_add = realTimeoutAdd;
+    GLib.Source.remove = realRemove;
     vi.restoreAllMocks();
     ctx.cleanup();
   });
 
   const flush = () => {
-    while (pending.length) {
-      const cb = pending.shift();
-      if (cb() === true) pending.push(cb);
+    while (pending.size) {
+      for (const [id, cb] of [...pending]) if (cb() !== true) pending.delete(id);
     }
   };
 

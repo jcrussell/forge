@@ -4,6 +4,7 @@ import GLib from "gi://GLib";
 import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createMockWindow,
+  captureTimeouts,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
@@ -38,8 +39,7 @@ describe("Bug forge-09kp: a queued focus-update keeps the drag freeze", () => {
     };
     ctx = createWindowManagerFixture();
     wm = ctx.windowManager;
-    queued = [];
-    vi.spyOn(wm, "queueEvent").mockImplementation((e) => queued.push(e));
+    queued = captureTimeouts(wm);
   });
 
   afterEach(() => {
@@ -57,13 +57,13 @@ describe("Bug forge-09kp: a queued focus-update keeps the drag freeze", () => {
     [a, b, c].forEach((w) => wm.trackWindow(null, w));
     flush();
     if (layout) getWorkspaceAndMonitor(ctx, 0, 0).monitor.layout = layout;
-    queued.length = 0;
+    queued.clear();
     ctx.display.get_focus_window.mockReturnValue(a);
     a.emit("focus", a);
     flush();
-    const focusUpdate = queued.find((e) => e.name === "focus-update");
+    const focusUpdate = queued.get("focus-update");
     expect(focusUpdate).toBeDefined();
-    queued.length = 0;
+    queued.clear();
     return { a, focusUpdate };
   }
 
@@ -74,9 +74,9 @@ describe("Bug forge-09kp: a queued focus-update keeps the drag freeze", () => {
       expect(wm.tree.dragged).toBe(wm.tree.findNode(a));
       const moveSpy = vi.spyOn(wm, "move");
 
-      focusUpdate.callback();
+      focusUpdate();
       expect(wm.renderFrozen).toBe(true);
-      expect(queued.map((e) => e.name)).not.toContain("render-focus-stack");
+      expect([...queued.keys()]).not.toContain("render-focus-stack");
 
       wm.renderTree("notify-above");
       flush();
