@@ -37,7 +37,8 @@ milliseconds, where a window here costs a second.
 
 - Add a step to an existing workflow before adding a test, and use its windows.
 - A CI job has about 15 minutes. If a lane goes over, move what a unit test can check, then
-  combine, and only then cut.
+  combine, and only then cut. Whoever cuts a check updates
+  [What the suite leaves out](#what-the-suite-leaves-out).
 
 ## Lanes: atomic and workflow
 
@@ -90,6 +91,38 @@ atomic-only, so the atomic lane must keep running by default.
   position-sorted rects, not class-based `WindowHelper` asserts.
 - Keep each workflow self-contained (end in a clean tiled state); use `restore_settings`
   for any GSetting change.
+
+## What the suite leaves out
+
+The suite fits a CI job because it does not check everything it could in a real shell. What
+that costs was measured on 2026-12-23, on the `lib/` of 2853b11b (GNOME 48, 51 and 48 on X11;
+the ranges are over the three):
+
+| | Cases | Minutes | Statements run | Branches run | Random breaks caught |
+| --- | --- | --- | --- | --- | --- |
+| The suite before this one | 185 | 8.3–9.4 | 73–74 % | 61–62 % | not measured |
+| Everything written for the real shell | 614 | 36–40 | 84–85 % | 76–77 % | 28 of 40 |
+| **This suite** | 307 | 13–15 | 80–81 % | 70–71 % | 23 of 40 |
+| This suite and the unit tests | | | 97 % | | 35 of 40 |
+
+The minutes are those of the tests alone, with coverage on and three lanes at a time on one
+machine. The breaks are random changes to statements that a test runs, and a suite catches
+one if it then fails. The unit tests catch the five that this suite misses and the 614 cases
+catch, so no break is lost. The five left are missed by the 614 cases as well.
+
+Of the 614 cases, about 250 went to unit tests, which run on mocks: a wrong idea of Mutter
+in a mock now shows only where a test here uses the same mechanism. These were cut, and
+nothing checks them:
+
+- One of tabbed and stacked, where a test ran for both: the tests alternate between the two.
+  Most of the code is shared, their title bars are not.
+- The pointer that follows the focus, with animations off.
+- Scale 100 % in `test_monitors_scale.py` (every other test runs at 100 %).
+- A tabbed group in a stacked one, where a stacked one in a tabbed one is left.
+
+`make e2e-coverage` prints what a run reaches, per file, and the functions no test enters.
+Compare before and after when you move or cut tests. A line that runs is not yet checked:
+break the behavior and see something fail before you delete its test.
 
 ## Pointer grabs: real and simulated
 

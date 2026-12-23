@@ -6,6 +6,7 @@ and other testing utilities.
 """
 
 import os
+import re
 import subprocess
 import sys
 import time
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Generator, Optional
 
 import pytest
+from framework import coverage
 from framework.constants import (
     APP_PALETTE,
     DEFAULT_TEST_APP,
@@ -97,6 +99,15 @@ def _recording_overlay(request, shell_proxy):
     except Exception:
         pass  # never fail a test over the diagnostic overlay
     yield
+
+
+@pytest.fixture(autouse=True)
+def _save_coverage(request, shell_proxy):
+    """Save what has run so far, on `make e2e-coverage` (framework/coverage.py)."""
+    yield
+    if os.environ.get("FORGE_E2E_COVERAGE") == "1":
+        name = re.sub(r"\W+", "_", request.node.nodeid.rsplit("/", 1)[-1])[:150]
+        coverage.save(shell_proxy, E2E_RESULTS_DIR / "coverage" / f"{name}.json")
 
 
 @pytest.fixture(autouse=True)
