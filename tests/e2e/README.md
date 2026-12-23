@@ -9,7 +9,8 @@ Tests read state and invoke Forge actions through D-Bus `Shell.Eval`
 for.
 
 The lanes and their GNOME versions are in [`gnome-versions.json`](gnome-versions.json);
-CI runs every `supported_fedora` entry.
+CI runs the whole suite on every `supported_fedora` entry on Wayland, on the `x11_fedora`
+ones on X11 too, and the two-monitor tests on the `two_monitors_fedora` ones.
 
 ```bash
 make e2e-test                    # default lane (GNOME 48 / Fedora 42)

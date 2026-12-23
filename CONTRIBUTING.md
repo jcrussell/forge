@@ -89,7 +89,7 @@ wrong way is reimplemented.
 
 - The new tests fail without your change and pass with it. Use a unit test that drives
   real `lib/` code ([tests/README.md](tests/README.md)), or an e2e test when the bug
-  only shows in a real shell.
+  only shows in a real shell ([what belongs there](tests/e2e/README.md#what-belongs-here)).
 - `make check` passes. The pre-commit hook formats and lints staged files and runs
   related tests; the pre-push hook runs `make check` on the working tree, so commit
   or stash unfinished work first. CI also enforces the coverage floor, builds the zip and runs

@@ -9,5 +9,7 @@
     "45": 51
   },
   "supported_fedora": [39, 40, 41, 42, 43, 44, 45],
+  "x11_fedora": [42],
+  "two_monitors_fedora": [39, 42, 45],
   "default_fedora": 42
 }
