@@ -156,7 +156,7 @@ DRAG_WEIGHT = 6
 
 # Drag-PATH class (forge-v9o7): same drop surface as DRAG, but walks the REAL grab loop through
 # 2-3 intermediate window centers (vias) before the TGT zone, exercising the preview-hint
-# lifecycle + live-preview branch _handleMoving runs that single-point fuzz_drag bypasses.
+# lifecycle + live-preview branch Grab.motion runs that single-point fuzz_drag bypasses.
 DRAG_PATH_WEIGHT = 4
 
 # Re-home class (forge-v9o7, partial-multimon): move the focused window to the current monitor

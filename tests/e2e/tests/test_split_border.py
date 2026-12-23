@@ -2,7 +2,7 @@
 focused tiled window in a split.
 
 The bug was a pure St rendering issue: showWindowBorders() correctly created a
-visible, correctly-classed, correctly-positioned splitBorder St.Bin, but St does
+visible, correctly-classed, correctly-positioned split hint St.Bin, but St does
 not paint an asymmetric (single-side) border when a border-radius is set, so the
 one-edge directional hint never appeared. The fix drops border-radius on the
 .window-split-{horizontal,vertical} classes.
@@ -16,7 +16,7 @@ below is the strongest deterministic signal available.
 import json
 
 # Force a synchronous border-layout pass, then report the focused window's
-# splitBorder actor + its St theme node's computed per-side border widths.
+# split hint actor + its St theme node's computed per-side border widths.
 PROBE_JS = r"""
 (() => {
   const ext = Main.extensionManager.lookup('forge@jcrussell.github.io').stateObj;
@@ -28,7 +28,8 @@ PROBE_JS = r"""
   const actor = mw.get_compositor_private();
   const node = wm.findNodeWindow(mw);
   const parent = node && node.parentNode;
-  const sb = actor && actor.splitBorder;
+  const { internals } = globalThis._forgeTestBridge;
+  const sb = actor && internals.bordersOf(wm, actor).split;
   const cls = (a) => a ? (a.get_style_class_name ? a.get_style_class_name() : a.style_class) : null;
   let borderW = null;
   try {

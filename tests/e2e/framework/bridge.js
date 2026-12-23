@@ -28,18 +28,106 @@
 
   const FORGE_UUID = "forge@jcrussell.github.io";
 
-  // One-shot GLib sources Forge keeps on its WindowManager; each id is zeroed when its
-  // callback runs, so a non-zero id is work Forge still has to do. pendingState() treats any
-  // of them as busy; fuzzResourceCounts() also counts the recurring focus-on-hover poll.
-  const PENDING_TIMER_IDS = [
-    "_renderTreeSrcId",
-    "_reloadTreeSrcId",
-    "_wsWindowAddSrcId",
-    "_windowHomeReconcileSrcId",
-    "_queueSourceId",
-    "_manualResizeEndId",
-    "_workspaceChangingTimeoutId",
-  ];
+  // The recurring focus-on-hover poll: the one timer that is not work Forge still has to do.
+  const POINTER_FOCUS_POLL = "pointer-focus";
+
+  // --- Forge's internals ------------------------------------------------------------------------
+  // The one place the suite reads them, so the same tests run against releases that keep them
+  // elsewhere: up to v2026.12, GLib source ids and the grab on the WindowManager, actors on tree
+  // nodes and window actors, and flags on Meta.Window. Tests reach it as
+  // globalThis._forgeTestBridge.internals. A test asserts what a user can see; what it has to
+  // ask of Forge itself goes through here.
+  const OLD_TIMER_IDS = {
+    _renderTreeSrcId: "render",
+    _reloadTreeSrcId: "reload",
+    _wsWindowAddSrcId: "window-added",
+    _windowHomeReconcileSrcId: "window-home-reconcile",
+    _queueSourceId: "event-queue",
+    _manualResizeEndId: "manual-resize-end",
+    _workspaceChangingTimeoutId: "workspace-changing",
+    _pointerFocusTimeoutId: POINTER_FOCUS_POLL,
+  };
+  const internals = {
+    /** The names of the timeouts and idles the WindowManager has scheduled. */
+    timerKeys(wm) {
+      if (wm.timers) return wm.timers.keys().map((key) => (typeof key === "string" ? key : "pin"));
+      const pins = global
+        .get_window_actors()
+        .filter((actor) => actor.meta_window?._forgeStackTimeoutId)
+        .map(() => "pin");
+      const ids = Object.keys(OLD_TIMER_IDS).filter((id) => wm[id]);
+      return [...ids.map((id) => OLD_TIMER_IDS[id]), ...pins];
+    },
+
+    /** What Forge has noted on a window: {awaitingFirstFrame, requestedRect}. */
+    record(metaWindow) {
+      return (
+        metaWindow._forge ?? {
+          awaitingFirstFrame: metaWindow.forgeAwaitingFirstFrame,
+          requestedRect: metaWindow._forgeRequestedRect,
+        }
+      );
+    },
+
+    /** The grab in progress: {node, window, target, preview, state, holds(node), motion()}. */
+    grab(wm) {
+      if (wm.grab) return wm.grab;
+      const held = () =>
+        reduceTree(
+          wm.tree,
+          (acc, n) => ({ acc: acc ?? (n.previewHint || n.grabMode ? n : null) }),
+          null
+        );
+      return {
+        get node() {
+          return wm._draggedNodeWindow ?? held();
+        },
+        get window() {
+          return this.node?.nodeValue ?? null;
+        },
+        get target() {
+          return wm.nodeWinAtPointer ?? null;
+        },
+        set target(node) {
+          wm.nodeWinAtPointer = node;
+        },
+        get preview() {
+          return held()?.previewHint ?? null;
+        },
+        get state() {
+          return this.node?.grabMode ?? null;
+        },
+        holds(node) {
+          return !!node && (node === wm._draggedNodeWindow || !!node.grabMode);
+        },
+        motion() {
+          wm._handleMoving(this.node);
+        },
+      };
+    },
+
+    /** The index of the workspace a WORKSPACE node stands for. */
+    workspaceIndex(node) {
+      const { nodeValue } = node;
+      return typeof nodeValue === "string" ? Number(nodeValue.slice(2)) : nodeValue.index();
+    },
+
+    /** The title bar strip of a stacked or tabbed container, or null. */
+    stripOf(tree, con) {
+      return (tree.titleBars ? tree.titleBars.stripOf(con) : con.decoration) ?? null;
+    },
+
+    /** The tab of a child of such a container, or null. */
+    tabOf(tree, node) {
+      return (tree.titleBars ? tree.titleBars.tabOf(node) : node.tab) ?? null;
+    },
+
+    /** The focus and split borders of a window actor: {focus, split}. */
+    bordersOf(wm, actor) {
+      if (wm.decorationManager.bordersOf) return wm.decorationManager.bordersOf(actor);
+      return { focus: actor.border ?? null, split: actor.splitBorder ?? null };
+    },
+  };
 
   // Resolve GI namespaces ONCE at install time and capture them in the method closures.
   // imports.gi.* works in the Eval scope; capturing here avoids re-importing per call and
@@ -82,30 +170,24 @@
   }
 
   // --- Forge's outstanding work (pendingWork, layoutState) -------------------------------------
-  //   queue          = wm.eventQueue.length (queueEvent callbacks not yet run)
-  //   timers         = PENDING_TIMER_IDS still scheduled (idle renders, reloads, 200ms
-  //                    window-add/window-create waits, the 300ms workspace-change guard, ...)
+  //   timers         = names of the timers still scheduled (idle renders, reloads, 200ms
+  //                    window-add/window-create waits, the 220ms focus and Move
+  //                    finishes, the 300ms workspace-change guard, ...)
   //   awaitingFrames = windows Forge tracks but whose first frame hasn't arrived yet
-  //   stackPins      = windows whose 50ms stacking pin (tree.js) has yet to lift
   //   busy           = any of the above
-  const NO_PENDING_WORK = { busy: false, queue: 0, timers: [], awaitingFrames: 0, stackPins: 0 };
+  const NO_PENDING_WORK = { busy: false, timers: [], awaitingFrames: 0 };
 
   function pendingState(wm) {
-    const queue =
-      wm.eventQueue && typeof wm.eventQueue.length === "number" ? wm.eventQueue.length : 0;
-    const timers = PENDING_TIMER_IDS.filter((id) => wm[id]);
+    const timers = internals.timerKeys(wm).filter((key) => key !== POINTER_FOCUS_POLL);
     const metaWindows = global
       .get_window_actors()
       .map((a) => a.meta_window)
       .filter(Boolean);
-    const awaitingFrames = metaWindows.filter((w) => w.forgeAwaitingFirstFrame).length;
-    const stackPins = metaWindows.filter((w) => w._forgeStackTimeoutId).length;
+    const awaitingFrames = metaWindows.filter((w) => internals.record(w).awaitingFirstFrame).length;
     return {
-      busy: queue > 0 || timers.length > 0 || awaitingFrames > 0 || stackPins > 0,
-      queue,
+      busy: timers.length > 0 || awaitingFrames > 0,
       timers,
       awaitingFrames,
-      stackPins,
     };
   }
 
@@ -139,6 +221,41 @@
     return acc;
   }
 
+  // A title bar strip of Forge's (title-bars.js): the only actor it parents into window_group
+  // with exactly this style class (a background tab's border has another beside it).
+  function isStrip(actor) {
+    return actor instanceof St.BoxLayout && actor.get_style_class_name() === "window-tabbed-bg";
+  }
+
+  /**
+   * Up to v2026.12 a grab acts on the focused window, and focus() lands on a later main-loop
+   * turn: there, answer `metaWindow` as the focus until the returned function is called.
+   */
+  function holdFocusFor(wm, metaWindow) {
+    if (wm.grab) return () => {};
+    const { display } = global;
+    const original = display.get_focus_window;
+    display.get_focus_window = () => metaWindow;
+    return () => (display.get_focus_window = original);
+  }
+
+  function bordersOwnedBy(actor) {
+    const wm = forgeExt()?.extWm;
+    return wm ? internals.bordersOf(wm, actor) : null;
+  }
+
+  // Each strip a node of the tree owns, with that node.
+  function stripOwners(tree) {
+    return reduceTree(
+      tree,
+      (acc, n) => {
+        const strip = internals.stripOf(tree, n);
+        return { acc: strip ? acc.set(strip, n) : acc };
+      },
+      new Map()
+    );
+  }
+
   // Nested-object build. project(node, mappedChildren) -> object. Children are mapped first
   // (depth-first). maxDepth null = unbounded (get_forge_tree); a number caps depth, returning
   // null past it (get_tree_structure uses 10) — the null lands in the parent's children array,
@@ -159,6 +276,7 @@
   }
 
   globalThis._forgeTestBridge = {
+    internals,
     // expose primitives for reuse / debugging
     root,
     rect,
@@ -553,21 +671,22 @@
     //
     // (a) fuzzRenderNow() forces tree.render() SYNCHRONOUSLY. command()/renderTree() only QUEUE
     //     a GLib.idle_add render (window.js:1432-1457) and return before it fires, so a naive
-    //     read races the pre-cleanup tree (stale empty/single-child CONs, unflattened nodes).
-    //     render() is fully synchronous and single-threaded (tree.js:1838), and it runs
-    //     cleanTree() itself — so after this call the tree is in its settled, post-cleanup shape.
+    //     read sees window rects from before the last action. render() is synchronous and
+    //     repairs no structure: the oracle reads the tree as the operations left it.
     //
     // (b) fuzzCheckInvariants() walks once and returns {valid, violations:[{rule,detail,path}]}.
     //     ONLY rules that are TRUE invariants of a correct tree are checked — three plausible
     //     rules were deliberately REJECTED after reading the code, do NOT re-add them:
-    //       * "child percents sum to 1.0" — FALSE. computeSizes (tree.js:2357) sizes each child
-    //         independently and never normalizes siblings to 1.0; floated children keep stale
-    //         nonzero percents. Correct trees routinely sum to neither 1.0 nor all-0.0.
-    //       * "no CON with 0 TILED children" — FALSE. cleanTree removes CONs with
-    //         childNodes.length===0 (tree.js:1879), NOT getTiledChildren()===0. A CON whose
+    //       * "child percents sum to 1.0" everywhere — FALSE. The share rule (Tree._sharesValid)
+    //         holds only in a split where windows tile: a stacked/tabbed group's children and
+    //         every window where nothing tiles keep their shares for later, and the children
+    //         may all have none (an even split). Where it holds it is checked, as share-sum,
+    //         through Tree.verifyIntegrity below.
+    //       * "no CON with 0 TILED children" — FALSE. A CON goes once it has no
+    //         children at all (Tree.detach), NOT once getTiledChildren() is empty. A CON whose
     //         windows are all floated/minimized legitimately has 0 tiled children and survives.
-    //       * "no single-WINDOW-child CON" — FALSE. cleanTree only flattens a CON whose lone
-    //         child is itself a CON (tree.js:1905). Closing HSPLIT[CON[W1,W2],W3]->W2 leaves a
+    //       * "no single-WINDOW-child CON" — FALSE. The flatten (Tree._collapse) only
+    //         flattens a CON whose lone child is itself a CON. Closing HSPLIT[CON[W1,W2],W3]->W2 leaves a
     //         valid CON[W1]. Only the single-CON-child case is the invariant.
     fuzzRenderNow() {
       try {
@@ -695,9 +814,8 @@
 
           const children = n.childNodes || [];
           if (n.nodeType === "CON") {
-            if (children.length === 0)
-              add("empty-con", "CON with 0 children survived render", item.path);
-            // Mirrors cleanTree's flatten (tree.js): a stacked/tabbed group whose only child
+            if (children.length === 0) add("empty-con", "CON with 0 children", item.path);
+            // Mirrors the flatten (Tree._isConChain): a stacked/tabbed group whose only child
             // is a split is kept on purpose (forge-in5v), e.g. after closing W1 in
             // STACKED[W1, HSPLIT[W2, W3]].
             else if (
@@ -833,6 +951,22 @@
             });
           }
         }
+        // The tree's own invariants (Tree.verifyIntegrity, which dev builds run on every
+        // render) that the walk above does not check itself: the share rule (share-sum), a
+        // node reached twice, one WORKSPACE node per workspace in order (workspace-sync) and
+        // one MONITOR node per monitor on each (monitor-children). con-chain is the walk's
+        // con-single-con-child.
+        const WALKED = {
+          cycle: 1,
+          "depth-exceeded": 1,
+          "parent-ref": 1,
+          "empty-con": 1,
+          "con-chain": 1,
+          "window-not-leaf": 1,
+        };
+        for (const v of r.verifyIntegrity()) {
+          if (!WALKED[v.rule]) add(v.rule, v.node, "verifyIntegrity");
+        }
         return JSON.stringify({
           valid: violations.length === 0,
           violations,
@@ -904,11 +1038,11 @@
     },
 
     // Simulate a drag-and-drop tile: drag the SRC window and drop it onto a ZONE of the TGT
-    // window, exercising Forge's drop/reparent logic (moveWindowToPointer -> calculateDropRegions
-    // /detectDropZone/_executeDropOperation) — the only path real keybindings can't reach
+    // window, exercising Forge's drop/reparent logic (moveWindowToPointer -> Arrange.dropRegions
+    // /dropZone/_executeDropOperation) — the only path real keybindings can't reach
     // (forge-cnrc). opts: {src, tgt, zone}. Approach (robust + headless-deterministic): a real
-    // pointer drag is flaky headless, so instead we (1) focus SRC (the grab handlers act on the
-    // focused window), (2) _handleGrabOpBegin -> GRAB_TILE, (3) MONKEYPATCH wm.getPointer to
+    // pointer drag is flaky headless, so instead we (1) focus SRC, as the click
+    // that starts a drag does, (2) _handleGrabOpBegin -> a tile drag (wm.grab), (3) MONKEYPATCH wm.getPointer to
     // return a point inside the chosen drop ZONE of TGT (all drop math routes through getPointer
     // via getDragPointer), (4) call moveWindowToPointer directly (bypasses the held-modifier
     // allowDragDropTile gate — we want the reparent logic, not the gate), (5) restore + end grab.
@@ -917,7 +1051,7 @@
       const wm = forgeExt() && forgeExt().extWm;
       if (!wm) return JSON.stringify({ ok: false, reason: "no-wm" });
       const origGetPointer = wm.getPointer;
-      let origFocus = null;
+      let releaseFocus = () => {};
       try {
         const wins = global.workspace_manager.get_active_workspace().list_windows();
         if (wins.length < 2) return JSON.stringify({ ok: false, reason: "need-2-windows" });
@@ -959,57 +1093,50 @@
 
         const display = global.display;
         const grabOp = Meta.GrabOp.MOVING_UNCONSTRAINED;
-        // Override focus to SRC for the whole grab (synchronous; src.focus() is async, so the
-        // grab handlers — which act on focusMetaWindow — could otherwise grab the wrong window).
-        // Mirrors invokeForgeAction's get_focus_window shim. Restored below / in catch.
-        origFocus = display.get_focus_window;
-        display.get_focus_window = function () {
-          return src;
-        };
         // A real drag starts with a click that focuses SRC; without it the drop records SRC
         // as its group's shown window while Mutter's focus stays elsewhere (forge-mfev).
         try {
           src.focus(global.get_current_time());
         } catch (e) {}
-        wm._handleGrabOpBegin(display, src, grabOp); // SRC -> GRAB_TILE, _draggedNodeWindow = src
-        // Route the drop-ZONE math (calculateDropRegions/detectDropZone via getDragPointer) to the
+        releaseFocus = holdFocusFor(wm, src);
+        wm._handleGrabOpBegin(display, src, grabOp); // wm.grab holds SRC in a tile drag
+        // Route the drop-ZONE math (Arrange.dropRegions/dropZone via getDragPointer) to the
         // chosen point inside TGT.
         wm.getPointer = function () {
           return [px, py, 0];
         };
-        const dragged = wm._draggedNodeWindow || wm.findNodeWindow(src);
+        const dragged = internals.grab(wm).node || wm.findNodeWindow(src);
         // Drop target is deterministically TGT's node — we do NOT use _findNodeWindowAtPointer,
         // whose sortedWindows/isWindowAlive/getNodeByValue chain is built for a live pointer drag
-        // and resolves null in this synthetic path. moveWindowToPointer just needs nodeWinAtPointer
-        // + a GRAB_TILE dragged node + the (overridden) drag pointer for zone detection.
-        wm.nodeWinAtPointer = wm.findNodeWindow(tgt);
-        // Capture BEFORE _handleGrabOpEnd, which nulls nodeWinAtPointer (window.js:2997).
-        const dropped = !!(dragged && wm.nodeWinAtPointer);
+        // and resolves null in this synthetic path. moveWindowToPointer just needs the grab's
+        // target + a dragged tile + the (overridden) drag pointer for zone detection.
+        internals.grab(wm).target = wm.findNodeWindow(tgt);
+        // Capture BEFORE _handleGrabOpEnd, whose release forgets the target.
+        const dropped = !!(dragged && internals.grab(wm).target);
         if (dropped) wm.moveWindowToPointer(dragged);
         const dbg = { zone, draggedMode: dragged ? dragged.mode : null, tgtNode: dropped };
         wm.getPointer = origGetPointer;
         wm._handleGrabOpEnd(display, src, grabOp);
-        display.get_focus_window = origFocus;
         return JSON.stringify({ ok: true, zone, dropped, dbg });
       } catch (e) {
         wm.getPointer = origGetPointer;
-        if (origFocus) global.display.get_focus_window = origFocus;
         try {
           wm._handleGrabOpEnd(global.display, null, Meta.GrabOp.MOVING_UNCONSTRAINED);
         } catch (e2) {}
         return JSON.stringify({ ok: false, error: e.message });
+      } finally {
+        releaseFocus();
       }
     },
 
     // Like fuzzDrag, but drives the REAL grab LOOP across multiple waypoints instead of just
     // the two endpoints (forge-v9o7). fuzzDrag jumps straight to the drop math; this one walks
-    // src-center -> via-centers -> a zone of TGT, invoking _handleMoving at each point so the
+    // src-center -> via-centers -> a zone of TGT, invoking the grab's motion at each point so the
     // preview-hint St.Bin lifecycle, the debounce path, and the live-preview branch
     // (moveWindowToPointer(...,true)) all run across positions. opts: {src, tgt, zone, vias:[hint,...]}.
     //
     // Monkeypatches, all restored in finally (mirrors fuzzDrag's gate-bypass philosophy):
-    //  - get_focus_window -> SRC (grab handlers act on focusMetaWindow; src.focus() is async).
-    //  - getPointer -> the current waypoint (patched AFTER begin so _grabStartPointer keeps the
+    //  - getPointer -> the current waypoint (patched AFTER begin so grab.startPointer keeps the
     //    real pointer and getDragPointer returns each waypoint).
     //  - findNodeWindowAtPointer -> deterministic hit-test of the current waypoint against live
     //    windows (the real sortedWindows chain resolves null in this synthetic path; see fuzzDrag).
@@ -1022,8 +1149,8 @@
       const origGetPointer = wm.getPointer;
       const origFindAtPointer = wm.findNodeWindowAtPointer;
       const origAllow = wm.allowDragDropTile;
-      let origFocus = null;
       let ended = false;
+      let releaseFocus = () => {};
       try {
         const wins = global.workspace_manager.get_active_workspace().list_windows();
         if (wins.length < 2) return JSON.stringify({ ok: false, reason: "need-2-windows" });
@@ -1076,19 +1203,16 @@
 
         const display = global.display;
         const grabOp = Meta.GrabOp.MOVING_UNCONSTRAINED;
-        origFocus = display.get_focus_window;
-        display.get_focus_window = function () {
-          return src;
-        };
         // A real drag starts with a click that focuses SRC; without it the drop records SRC
         // as its group's shown window while Mutter's focus stays elsewhere (forge-mfev).
         try {
           src.focus(global.get_current_time());
         } catch (e) {}
-        wm._handleGrabOpBegin(display, src, grabOp); // SRC -> GRAB_TILE; _grabStartPointer = real pointer
-        const dragged = wm._draggedNodeWindow || wm.findNodeWindow(src);
+        releaseFocus = holdFocusFor(wm, src);
+        wm._handleGrabOpBegin(display, src, grabOp); // a tile drag of SRC; startPointer = real pointer
+        const dragged = internals.grab(wm).node || wm.findNodeWindow(src);
 
-        // Patch AFTER begin so _grabStartPointer kept the real pointer.
+        // Patch AFTER begin so grab.startPointer kept the real pointer.
         let cur = [0, 0, 0];
         wm.getPointer = function () {
           return cur;
@@ -1112,12 +1236,13 @@
         const trail = [];
         for (const wp of waypoints) {
           cur = [wp[0], wp[1], 0];
-          wm._handleMoving(dragged); // creates/uses previewHint + live-preview moveWindowToPointer
+          // The drag's motion: creates/uses the preview + live-preview moveWindowToPointer
+          if (internals.grab(wm).holds(dragged)) internals.grab(wm).motion("e2e-fuzz-dragpath");
           trail.push({
             x: wp[0],
             y: wp[1],
-            atPointer: !!wm.nodeWinAtPointer,
-            hint: !!(dragged && dragged.previewHint),
+            atPointer: !!internals.grab(wm).target,
+            hint: !!internals.grab(wm).preview,
           });
           try {
             wm.tree.render("e2e-fuzz-dragpath"); // synchronous render between moves (cf. fuzzRenderNow)
@@ -1125,8 +1250,8 @@
         }
 
         // Real drop happens HERE: _handleGrabOpEnd sees allowDragDropTile()===true and a moved
-        // window, and calls moveWindowToPointer(focusNodeWindow) using the nodeWinAtPointer the
-        // last move resolved, then _grabCleanup destroys the preview hint. Mutter moves a dragged
+        // window, and calls moveWindowToPointer(focusNodeWindow) using the target the last move
+        // resolved, then the grab's release destroys the preview. Mutter moves a dragged
         // window with the pointer and a drag Escape cancels ends where it began, so move SRC off
         // its begin frame first (centred on the drop point, or 1 px beside its start).
         const [ex, ey] = waypoints[waypoints.length - 1];
@@ -1144,14 +1269,14 @@
         wm.getPointer = origGetPointer;
         wm.findNodeWindowAtPointer = origFindAtPointer;
         wm.allowDragDropTile = origAllow;
-        if (origFocus) global.display.get_focus_window = origFocus;
         if (!ended) {
           // Half-open grab (we threw before the normal end): defensively release it so no window
-          // is stranded in GRAB_TILE and no preview hint leaks. Mirror fuzzDrag's catch path.
+          // is stranded in a drag and no preview leaks. Mirror fuzzDrag's catch path.
           try {
             wm._handleGrabOpEnd(global.display, null, Meta.GrabOp.MOVING_UNCONSTRAINED);
           } catch (e2) {}
         }
+        releaseFocus();
       }
     },
 
@@ -1279,7 +1404,7 @@
         windows.every((w, i) => {
           const node = wm?.findNodeWindow(w);
           const target = node?.isTile() ? node.renderRect : null;
-          const requested = w._forgeRequestedRect;
+          const requested = internals.record(w).requestedRect;
           return (
             !!target && sameRect(rects[i], target) && (!requested || sameRect(requested, target))
           );
@@ -1481,29 +1606,57 @@
     // Total window count across ALL workspaces (forge-4b6: the fuzz session
     // spawns on whichever workspace its switch_ws step left active, so an
     // active-workspace-only sweep misses leftovers on other workspaces).
-    getTotalWindowCount() {
+    getTotalWindowCount(but = []) {
       const wm = global.workspace_manager;
       let count = 0;
       for (let i = 0; i < wm.get_n_workspaces(); i++) {
-        count += wm.get_workspace_by_index(i).list_windows().length;
+        const windows = wm.get_workspace_by_index(i).list_windows();
+        count += windows.filter((w) => !but.includes(w.get_title())).length;
       }
       return String(count);
+    },
+
+    // Undo what a test did to these windows as far as Mutter and Forge's rules know it, and
+    // stack them in this order. Forge's tree is the caller's (ShellProxy.start_over).
+    resetWindows(titles) {
+      const { extWm } = forgeExt();
+      const workspace = global.workspace_manager.get_workspace_by_index(0);
+      const primary = global.display.get_primary_monitor();
+      const all = global.display.list_all_windows();
+      for (const title of titles) {
+        const w = all.find((win) => win.get_title() === title);
+        if (!w) return `no window ${title}`;
+        extWm.removeWindowOverrides(w);
+        if (w.is_fullscreen()) w.unmake_fullscreen();
+        if (w.set_unmaximize_flags) w.unmaximize();
+        else w.unmaximize(Meta.MaximizeFlags.BOTH);
+        if (w.minimized) w.unminimize();
+        if (w.is_above()) w.unmake_above();
+        if (w.is_on_all_workspaces()) w.unstick();
+        if (w.get_workspace() !== workspace) w.change_workspace(workspace);
+        if (w.get_monitor() !== primary) w.move_to_monitor(primary);
+        w.raise();
+      }
+      return "ok";
     },
 
     // Close the first window found on ANY workspace (forge-4b6). delete()
     // works without activating the window's workspace, so no focus games.
     // Returns the remaining total count.
-    closeOneWindowAnyWorkspace() {
+    closeOneWindowAnyWorkspace(but = []) {
       const wm = global.workspace_manager;
       for (let i = 0; i < wm.get_n_workspaces(); i++) {
-        const windows = wm.get_workspace_by_index(i).list_windows();
+        const windows = wm
+          .get_workspace_by_index(i)
+          .list_windows()
+          .filter((w) => !but.includes(w.get_title()));
         if (windows.length > 0) {
           // Close dialogs before their parents: a window with a modal child open
           // ignores delete().
           const target = windows.find((w) => w.get_transient_for()) || windows[0];
           // forge-191a: valid server timestamp (not CurrentTime/0); see closeAllWindows.
           target.delete(global.display.get_current_time_roundtrip());
-          return this.getTotalWindowCount();
+          return this.getTotalWindowCount(but);
         }
       }
       return "0";
@@ -1540,24 +1693,23 @@
       return "ok";
     },
 
-    // Tab bars on screen that belong to no live stacked/tabbed container: visible
-    // "forge-deco" actors whose container has left the tree, has another bar, switched to
-    // a split or holds no tiled window.
+    // Tab bars on screen that belong to no live stacked/tabbed container: visible title
+    // bar strips that no container of the tree owns, or whose container switched to a split
+    // or holds no tiled window.
     strayTabBars() {
       const tree = root();
       if (!tree) return JSON.stringify([]);
-      const cons = tree.getNodeByType("CON");
+      const owners = stripOwners(tree);
       const strayReason = (bar) => {
-        const con = bar.parentNode;
-        if (!cons.includes(con)) return "container gone";
-        if (con.decoration !== bar) return "orphan";
+        const con = owners.get(bar);
+        if (!con) return "no container";
         if (!con.isStackedOrTabbed()) return "not tabbed or stacked";
         if (!con.childNodes.some((n) => n.isWindow() && n.isTile())) return "no tabs";
         return "";
       };
       const stray = global.window_group
         .get_children()
-        .filter((c) => c.type === "forge-deco" && c.visible && c.width > 0 && c.height > 0)
+        .filter((c) => isStrip(c) && c.visible && c.width > 0 && c.height > 0)
         .map((c) => ({ rect: rect(c), tabs: c.get_n_children(), reason: strayReason(c) }))
         .filter((bar) => bar.reason);
       return JSON.stringify(stray);
@@ -1690,8 +1842,8 @@
     // These were three separate globalThis injections (devices, overlay) parallel to this
     // bridge. They now ride the SAME inject-once bridge install. Both are LAZY and idempotent:
     // creation happens on first use (NOT at install), so the universally-run install can't be
-    // broken by a not-yet-ready Clutter seat, and the dbus-only lanes never create them. The
-    // thin Python callers (simulate_*, _render_overlay) invoke these.
+    // broken by a not-yet-ready Clutter seat. The thin Python callers (simulate_*,
+    // _render_overlay, and clean_workspace for the devices) invoke these.
 
     // Create + cache the Clutter virtual keyboard/pointer in globalThis (once). The per-press
     // notify_* sequences are still built in Python (they vary per call); this only owns device
@@ -1720,28 +1872,64 @@
       }
     },
 
-    // reduceTree — forge-63y (gh-529): drag-preview hint leak detector. The hint is an
-    // anonymous St.Bin cached on the WINDOW node (window.js previewHint, no type marker on
-    // the actor), created during a drag and released in _grabCleanup/_handleGrabOpEnd. Any
-    // node still holding one outside an active grab is a leak; `visible` is the stuck-red-
-    // overlay shape the reporter saw.
+    // Run Forge commands `gapMs` apart, each timed from the one before, as a held or quickly
+    // repeated shortcut does; commandsDone() says when all have run. Timed in the shell, because
+    // separate Evals can arrive further apart than the gaps under test.
+    runCommands(actions, gapMs) {
+      const wm = forgeExt()?.extWm;
+      if (!wm) return "no-wm";
+      const left = [...actions];
+      globalThis._forgeTestCommands = left;
+      const next = () => {
+        wm.command(left[0]);
+        left.shift();
+        if (left.length) GLib.timeout_add(GLib.PRIORITY_DEFAULT, gapMs, next);
+        return GLib.SOURCE_REMOVE;
+      };
+      next();
+      return "ok";
+    },
+
+    commandsDone() {
+      return globalThis._forgeTestCommands.length === 0;
+    },
+
+    // Mutter's window grab in progress as {grab: {title, op} | null}. Taken from Mutter's own signals,
+    // which the first call starts to follow, not from Forge's record of the grab.
+    windowGrab() {
+      if (!globalThis._forgeTestGrab) {
+        const seen = (globalThis._forgeTestGrab = { grab: null });
+        const sides = ["N", "S", "E", "W", "NE", "NW", "SE", "SW"];
+        const names = ["MOVING", ...sides.map((side) => `RESIZING_${side}`)];
+        global.display.connect("grab-op-begin", (_display, window, op) => {
+          const plain = op & ~0x400; // META_GRAB_OP_WINDOW_FLAG_UNCONSTRAINED, not in GJS
+          const name = names.find((n) => Meta.GrabOp[n] === plain) ?? String(op);
+          seen.grab = { title: window?.get_title() ?? null, op: name };
+        });
+        global.display.connect("grab-op-end", () => {
+          seen.grab = null;
+        });
+      }
+      return JSON.stringify({ grab: globalThis._forgeTestGrab.grab });
+    },
+
+    // forge-63y (gh-529): drag-preview leak detector. The preview is an anonymous St.Bin the
+    // window manager's grab holds (grab.js preview, no type marker on the actor), created
+    // during a drag and destroyed by the grab's release. One still held outside an active
+    // grab is a leak; `visible` is the stuck-red-overlay shape the reporter saw.
     getPreviewHintState() {
       try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const state = reduceTree(
-          r,
-          (acc, n) => {
-            if (n.previewHint) {
-              acc.count += 1;
-              if (n.previewHint.visible) acc.visible += 1;
-              const win = n.nodeValue;
-              acc.nodes.push(`${win?.get_title?.()} mode=${n.mode} grabMode=${n.grabMode}`);
-            }
-            return { acc };
-          },
-          { count: 0, visible: 0, nodes: [] }
-        );
+        const wm = forgeExt()?.extWm;
+        if (!wm || !wm.tree) return JSON.stringify({ error: "Tree not available" });
+        const preview = internals.grab(wm).preview;
+        const state = { count: 0, visible: 0, nodes: [] };
+        if (preview) {
+          state.count = 1;
+          if (preview.visible) state.visible = 1;
+          state.nodes.push(
+            `${internals.grab(wm).window?.get_title?.()} state=${internals.grab(wm).state}`
+          );
+        }
         return JSON.stringify(state);
       } catch (e) {
         return JSON.stringify({ error: String(e) });
@@ -1757,7 +1945,7 @@
     //
     // This is a PURELY STRUCTURAL tree fact, unperturbed by Wayland stacking. (A check via
     // Mutter's sort_windows_by_stacking was prototyped and FALSE-POSITIVED on clean runs —
-    // focus-raise races the settle and transient make_above pins leave another window on top.)
+    // focus-raise races the settle.)
     //
     // CONSERVATIVE: a transient/ambiguous state is NON-violating — null focus (between windows),
     // a window mid-close, a focused window not yet in the tree (fresh spawn / dialog), a
@@ -1836,7 +2024,7 @@
         const violations = [];
         for (const w of global.workspace_manager.get_active_workspace().list_windows()) {
           const node = wm.findNodeWindow(w);
-          if (!node || !node.isTile() || node.grabMode) continue;
+          if (!node || !node.isTile() || internals.grab(wm).holds(node)) continue;
           const slot = node.renderRect;
           if (!slot || slot.width <= 0 || slot.height <= 0) continue;
           if (w.minimized || w.is_fullscreen() || !w.resizeable) continue;
@@ -1887,12 +2075,11 @@
 
     // Orphaned Forge actors in global.window_group (forge-o4hk). Forge parents two kinds of
     // actor straight into window_group, so a teardown that misses one leaves it there for good:
-    //  - container decorations (St.BoxLayout, type "forge-deco", tree.js _createDecoration):
-    //    each must point (parentNode) at a CON reachable from the tree root whose .decoration
-    //    is this actor.
-    //  - focus/split borders (St.Bin, window-*-border style classes, window.js trackWindow and
-    //    decoration.js): each must be the .border or .splitBorder of a live window actor whose
-    //    Meta.Window the tree still tracks.
+    //  - title bar strips (St.BoxLayout): each must be the strip of a
+    //    stacked or tabbed container reachable from the tree root, and hold only the tabs of
+    //    that container's children, each once.
+    //  - focus/split borders (St.Bin, window-*-border style classes): each must
+    //    be a border (bordersOf) of a live window actor whose Meta.Window the tree still tracks.
     // Structural facts about live actors, not GC timing. With Forge disabled there is no tree,
     // so every such actor is an orphan (the ext_cycle step's post-disable check).
     // Returns {violations:[{rule,detail,path}], decorations, borders} (the counts are of actors
@@ -1913,27 +2100,40 @@
         );
         const owners = new Map();
         for (const actor of global.get_window_actors()) {
-          if (actor.border) owners.set(actor.border, actor);
-          if (actor.splitBorder) owners.set(actor.splitBorder, actor);
+          const borders = bordersOwnedBy(actor);
+          if (borders?.focus) owners.set(borders.focus, actor);
+          if (borders?.split) owners.set(borders.split, actor);
         }
+        const strips = r ? stripOwners(r) : new Map();
         const BORDER_CLASS = /\bwindow-(tiled|stacked|tabbed|floated|split)-border\b/;
         const violations = [];
         let decorations = 0;
         let borders = 0;
         for (const a of global.window_group.get_children()) {
-          if (a.type === "forge-deco") {
+          if (isStrip(a)) {
             decorations++;
-            const p = a.parentNode;
-            if (!p || !nodes.has(p) || p.decoration !== a)
+            const con = strips.get(a);
+            // Up to v2026.12 a split keeps the hidden strip of the group it was
+            const spare = !r.titleBars && con && !con.isStackedOrTabbed() && !a.visible;
+            if (spare) continue;
+            if (!con || !con.isStackedOrTabbed())
               violations.push({
                 rule: "orphan-decoration",
-                detail: !p
-                  ? "decoration with no parentNode"
-                  : !nodes.has(p)
-                  ? `decoration of a ${p.nodeType} ${p.layout} node no longer in the tree`
-                  : "decoration is not its node's .decoration",
+                detail: !con
+                  ? "strip of no node in the tree"
+                  : `strip of a ${con.nodeType} ${con.layout} node`,
                 path: "window_group",
               });
+            else {
+              const own = con.childNodes.map((n) => internals.tabOf(r, n)).filter(Boolean);
+              const stray = a.get_children().filter((tab) => !own.includes(tab)).length;
+              if (r.titleBars && (stray || new Set(own).size !== own.length))
+                violations.push({
+                  rule: "orphan-decoration",
+                  detail: `${stray} tab(s) on a strip belong to no child of its container`,
+                  path: "window_group",
+                });
+            }
             continue;
           }
           const cls = a.get_style_class_name ? a.get_style_class_name() : null;
@@ -1981,29 +2181,26 @@
     // snapshot the engine logs at session end:
     //  - timers: count of LIVE tracked GLib source ids (the set _removeSignals clears). Transient
     //    by nature (come and go), reported for visibility, NOT a non-growth target.
-    //  - decorations/tabs/previewHints: per-node actors counted by walking the tree (Node.tab /
-    //    Node.decoration / Node.previewHint, tree.js:85-86). Scale with tabbed/stacked containers
-    //    and windows, so reported but NOT a steady-state non-growth target.
+    //  - decorations/tabs: per-node actors counted by walking the tree (titleBars.tabOf /
+    //    stripOf). Scale with tabbed/stacked containers and windows, so reported but
+    //    NOT a steady-state non-growth target. previewHints: the grab's drop preview (0 or 1).
     // Orphaned actors are a session-failing oracle instead: fuzzOrphanActors.
     fuzzResourceCounts() {
       try {
         const ext = forgeExt();
         const wm = ext && ext.extWm;
         if (!wm) return JSON.stringify({ error: "no-wm" });
-        const timerIds = [...PENDING_TIMER_IDS, "_pointerFocusTimeoutId"];
-        let timers = 0;
-        for (const id of timerIds) if (wm[id]) timers += 1;
+        const timers = internals.timerKeys(wm).length;
         let decorations = 0;
         let tabs = 0;
-        let previewHints = 0;
+        const previewHints = internals.grab(wm).preview ? 1 : 0;
         const r = root();
         if (r) {
           reduceTree(
             r,
             (acc, n) => {
-              if (n.decoration) decorations += 1;
-              if (n.tab) tabs += 1;
-              if (n.previewHint) previewHints += 1;
+              if (internals.stripOf(r, n)) decorations += 1;
+              if (internals.tabOf(r, n)) tabs += 1;
               return { acc };
             },
             null

@@ -10,7 +10,9 @@ Oracle bundle, run after every step (post a forced synchronous render):
   2. structure+geometry — bridge.fuzz_check_invariants (the SOUND rule set).
   2d. orphans  — bridge.fuzzOrphanActors: no Forge decoration/border left in window_group
                  without a node/window the tree still holds.
-  3. log scan  — new JS ERROR / finalized-object lines on the live gnome-shell log.
+  3. log scan  — new JS ERROR / finalized-object lines on the live gnome-shell log, and the
+                 errors Forge logs with logError (printed as "<domain>-CRITICAL **: <time>:
+                 Forge: ...").
 
 A re-readable structure/geometry violation is re-checked once after an extra settle before
 it is declared real, to absorb the rare transient (e.g. a chaos step read a hair early).
@@ -90,6 +92,9 @@ LOG_ERROR_MARKERS = (
 # Counted for the run summary whether or not it is a finding (Mutter's carry no GJS stack).
 CRITICAL_RE = re.compile(r"([\w-]+-CRITICAL) \*\*: [\d:.]+: (.*)")
 
+# The start of the message of each error Forge logs with logError, whatever its stack.
+FORGE_LOG_PREFIX = "Forge: "
+
 # A GJS stack frame referencing the Forge extension. A *-CRITICAL whose trailing stack has no
 # such frame is GNOME-shell-core noise (not a Forge bug) — see LogScanner.new_errors.
 FORGE_FRAME_MARKER = FORGE_UUID
@@ -144,6 +149,11 @@ class LogScanner:
             critical = CRITICAL_RE.search(line)
             if critical:
                 self.criticals["%s: %s" % critical.groups()] += 1
+                # Forge's own logError, which the shell prints as "GNOME Shell-CRITICAL" with
+                # the stack of whatever called the code (often no Forge frame at all)
+                if critical.group(2).startswith(FORGE_LOG_PREFIX):
+                    hits.append(line.strip())
+                    continue
             if not any(m in line for m in self.markers):
                 continue
             # Inspect the stack block (if any) immediately after this critical.
@@ -250,7 +260,7 @@ class FuzzEngine:
     def _settle(self):
         """Drain async finalizers, then force a synchronous render.
 
-        The Move/SnapLayoutMove (~220ms event-queue) and resize (grab-signal) finalizers
+        The Move/SnapLayoutMove (~220ms timer) and resize (grab-signal) finalizers
         can still be mid-flight, leaving the tree half-updated when the oracle reads (M3).
         Wait for Forge to settle (bounded), THEN force the synchronous render. Defensive:
         any wrapper error / non-dict result falls back to the old behavior so a missing or
@@ -410,9 +420,9 @@ class FuzzEngine:
                 "%s [%s]%s" % (v.get("detail", ""), v.get("path", ""), extra),
             )
 
-        # 2b. grab-preview-hint leak (forge-leqs/62ja, forge-v9o7): outside an active grab NO tree
-        # node may still hold a previewHint. fuzzDragPath drives the real grab loop, so a leak here
-        # is a stuck overlay / GRAB_TILE teardown miss. Re-readable: a transient mid-settle hint is
+        # 2b. grab-preview-hint leak (forge-leqs/62ja, forge-v9o7): outside an active grab the
+        # window manager's grab may not hold a drop preview. fuzzDragPath drives the real grab
+        # loop, so a leak here is a stuck overlay / drag teardown miss. Re-readable: a transient mid-settle hint is
         # absorbed by check_with_retry's settle+recheck. Defensive: any non-dict / error -> skip.
         try:
             ph = self.shell.get_preview_hint_state()
@@ -421,7 +431,7 @@ class FuzzEngine:
         if isinstance(ph, dict) and isinstance(ph.get("count"), int) and ph["count"] > 0:
             return (
                 "grab-preview-leak",
-                "%d node(s) hold a previewHint outside a grab (visible=%s): %s"
+                "%d drop preview(s) held outside a grab (visible=%s): %s"
                 % (ph["count"], ph.get("visible"), "; ".join(ph.get("nodes") or [])),
             )
 

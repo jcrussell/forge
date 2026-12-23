@@ -6,8 +6,12 @@ These tests show it reads real frames: a settled layout passes, and a slot the
 frame is not at is reported.
 """
 
+import pytest
 from framework import wait_for
 from framework.constants import FORGE_UUID
+
+# Checks the test tools, not Forge: runs with the fuzzer
+pytestmark = pytest.mark.fuzz
 
 
 def _probe_when_idle(read):

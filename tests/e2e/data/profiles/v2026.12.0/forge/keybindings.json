@@ -1,0 +1,12 @@
+{
+  "$schema": "file:///home/gnomeshell/.local/share/gnome-shell/extensions/forge@jcrussell.github.io/config/keybindings.schema.json",
+  "$comment": "Docs: https://github.com/jcrussell/forge/blob/main/docs/user/keybindings.md",
+  "version": 2,
+  "mod-mask-mouse-tile": "Ctrl",
+  "bindings": {
+    "window-focus-left": [
+      "<Super>F9"
+    ],
+    "window-focus-right": []
+  }
+}

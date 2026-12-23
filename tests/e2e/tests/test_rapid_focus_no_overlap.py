@@ -1,21 +1,19 @@
 """forge-ph7f: a fast focus-navigation burst must not un-tile windows.
 
-On Wayland, Tree.focus() briefly pins the focused window make_above() and used a
-single shared 50ms timer to unpin it. Focusing faster than 50ms cancelled the
-previous window's pending unpin, stranding earlier windows always-on-top, which
-isFloatingExempt then float-ejected so they overlapped. The fix keys the unpin
-timer per-window and flags Forge's transient pin so isFloatingExempt skips it.
+Focus on Wayland used to pin each window always-on-top for 50ms. A burst faster
+than that stranded pins, and Forge floats a window the user pins, so the windows
+left the grid and overlapped.
 
-This drives a rapid focus burst through extWm.command and asserts that, once the
-50ms timers have settled, no window is left always-on-top and the windows are
-still tiled (no overlap).
+This drives a rapid focus burst through extWm.command and asserts that, once Forge
+has settled, no window is left always-on-top and the windows are still tiled (no
+overlap).
 """
 
 import json
 import time
 
-# Fire a rapid alternating focus burst (faster than the 50ms unpin), then report
-# how many windows are left always-on-top immediately after.
+# Fire a rapid alternating focus burst, then report how many windows are
+# always-on-top immediately after.
 BURST_JS = r"""
 (() => {
   const ext = Main.extensionManager.lookup('forge@jcrussell.github.io').stateObj;
@@ -32,7 +30,7 @@ BURST_JS = r"""
 })()
 """
 
-# After the timers settle: no window should remain above, and we report rects.
+# Once Forge has settled, no window should remain above, and we report rects.
 SETTLE_JS = r"""
 (() => {
   const ext = Main.extensionManager.lookup('forge@jcrussell.github.io').stateObj;
@@ -61,14 +59,14 @@ def test_rapid_focus_keeps_windows_tiled(shell_proxy, three_windows):
     assert isinstance(burst, dict) and "err" not in burst, f"burst failed: {burst!r}"
     print("\nburst:", json.dumps(burst))
 
-    # Let the per-window 50ms unpin timers fire.
+    # Longer than the 220ms after which Forge finishes a focus change.
     time.sleep(0.4)
 
     settled = shell_proxy.eval(SETTLE_JS)
     assert isinstance(settled, dict) and "err" not in settled, f"settle failed: {settled!r}"
     print("settled:", json.dumps(settled))
 
-    # The bug left earlier windows stranded always-on-top after the burst.
+    # The bug left windows stranded always-on-top after the burst.
     assert settled["settledAbove"] == 0, f"windows stuck above: {settled['settledAbove']}"
 
     # Stranded-above windows were float-ejected and overlapped. Tiled windows

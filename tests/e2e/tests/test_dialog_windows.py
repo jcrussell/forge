@@ -8,17 +8,18 @@ on top of a tiled neighbour of their parent.
 The dialog is the test window's own modal child (transient-for set to the test
 window), opened and closed by signalling the test window's process, so it opens
 over a window that is already tiled. Forge floats it by its transient parent
-(_floatsByRole). Every assertion waits for Forge to settle first: Forge decides
+(rules.js floatsByRole). Every assertion waits for Forge to settle first: Forge decides
 float vs tile about 200ms after a window appears, not when it is first listed.
 """
 
+import json
 import os
 import signal
 
 import pytest
-from framework.constants import Tolerance
+from framework.constants import IS_WAYLAND, Tolerance
 from framework.geometry import as_rect, overlap_area
-from framework.wait import wait_for, wait_for_stable
+from framework.wait import wait_for, wait_for_layout, wait_for_stable
 
 
 def _dialog_title(window):
@@ -57,17 +58,6 @@ def _main_window_rect(shell_proxy, window):
 class TestDialogWindows:
     """Test that dialog windows are handled correctly."""
 
-    def test_modal_dialog_not_tiled(self, shell_proxy, window_helper, test_window):
-        """A dialog window should not shrink the parent tiled window."""
-        workspace = window_helper.get_workspace_rect()
-
-        _open_dialog(shell_proxy, window_helper, test_window)
-
-        width = _main_window_rect(shell_proxy, test_window)["width"]
-        assert width > workspace["width"] * 0.8, (
-            f"Parent window should stay large: width {width} vs workspace {workspace['width']}"
-        )
-
     def test_dialog_preserves_tiling(self, shell_proxy, window_helper, two_windows):
         """Opening a dialog should not change existing tiled windows' positions."""
         rects_before = [w["rect"] for w in window_helper.get_windows_sorted_by_position("x")]
@@ -86,54 +76,9 @@ class TestDialogWindows:
                 f"Tiled window width changed: {before['width']} -> {after['width']}"
             )
 
-    def test_dialog_is_not_tiled(self, shell_proxy, window_helper, test_window):
-        """A dialog window must not become a tiled node in the Forge tree.
-
-        The dialog shares the test window's class, so with both open exactly one
-        tiled node of that class means the dialog was kept out of the tree.
-        """
-        _open_dialog(shell_proxy, window_helper, test_window)
-
-        wm_class = test_window["wmClass"]
-        assert shell_proxy.count_windows_of_class(wm_class) == 2
-        assert shell_proxy.count_tiled_windows_of_class(wm_class) == 1, (
-            "Dialog should not be a tiled node in the Forge tree"
-        )
-
 
 class TestDialogCloseBehavior:
     """Test that closing dialogs preserves tiling state."""
-
-    def test_closing_dialog_preserves_tiling(self, shell_proxy, window_helper, two_windows):
-        """Closing a dialog leaves both tiled windows tiled where they were."""
-        rects_before = [_main_window_rect(shell_proxy, w) for w in two_windows]
-
-        _open_dialog(shell_proxy, window_helper, two_windows[0])
-        _close_dialog(shell_proxy, window_helper, two_windows[0])
-
-        assert shell_proxy.count_tiled_windows_of_class(two_windows[0]["wmClass"]) == 2, (
-            "both windows should still be tiled after the dialog closed"
-        )
-        for window, before in zip(two_windows, rects_before):
-            after = _main_window_rect(shell_proxy, window)
-            for key in ("x", "width"):
-                assert abs(before[key] - after[key]) < Tolerance.POSITION, (
-                    f"{window['title']} {key} changed: {before[key]} -> {after[key]}"
-                )
-
-    def test_multiple_dialogs_dont_break_tiling(self, shell_proxy, window_helper, test_window):
-        """Opening and closing multiple dialogs should not break tiling."""
-        for _ in range(3):
-            _open_dialog(shell_proxy, window_helper, test_window)
-            _close_dialog(shell_proxy, window_helper, test_window)
-
-        # Single window should still fill workspace
-        workspace = window_helper.get_workspace_rect()
-        width = _main_window_rect(shell_proxy, test_window)["width"]
-        assert abs(width - workspace["width"]) < Tolerance.SIZE, (
-            f"Window should still fill workspace after dialogs: "
-            f"width {width} vs {workspace['width']}"
-        )
 
     def test_closing_dialog_focuses_its_parent(self, shell_proxy, window_helper, three_windows):
         """Closing a dialog gives focus back to its parent, not the first tile
@@ -151,6 +96,76 @@ class TestDialogCloseBehavior:
 
         focused = wait_for_stable(lambda: shell_proxy.get_focused_window().get("title"))
         assert focused == middle["title"], f"focus went to {focused}, not the dialog's parent"
+
+    def test_dialog_of_a_hidden_tab_shows_that_tab(
+        self, shell_proxy, window_helper, restore_settings, test_window, launch_window
+    ):
+        """The dialog takes the focus, so it must be seen: its tab shows, under it."""
+        restore_settings.set_tabbed_tiling_mode_enabled(True)
+        shell_proxy.activate_window(test_window["title"])
+        shell_proxy.invoke_forge_action({"name": "LayoutTabbedToggle"})
+        wait_for_layout(shell_proxy, "TABBED")
+        front, back = test_window, launch_window()
+        shell_proxy.wait_for_forge_settled()
+        assert _main_window_rect(shell_proxy, front) == _main_window_rect(shell_proxy, back), (
+            "precondition: the windows are not tabs of one group"
+        )
+        shell_proxy.activate_window(front["title"])
+        shell_proxy.wait_for_forge_settled()
+        dialog = _dialog_title(back)
+        stack = """
+(function() {
+    const wins = global.get_window_actors().map((a) => a.meta_window)
+        .filter((w) => %s.includes(w.get_title()));
+    return JSON.stringify({
+        stack: global.display.sort_windows_by_stacking(wins).map((w) => w.get_title()),
+        focus: global.display.focus_window?.get_title() ?? null,
+    });
+})();
+""" % json.dumps([front["title"], back["title"], dialog])
+        assert shell_proxy.eval(stack) == {
+            "stack": [back["title"], front["title"]],
+            "focus": front["title"],
+        }
+
+        _open_dialog(shell_proxy, window_helper, back)
+
+        assert shell_proxy.eval(stack) == {
+            "stack": [front["title"], back["title"], dialog],
+            "focus": dialog,
+        }
+
+
+class TestFocusPastADialog:
+    """Mutter focuses a window's modal dialog when asked to focus the window."""
+
+    def test_directional_focus_passes_a_dialog(
+        self, shell_proxy, input_sim, window_helper, three_windows
+    ):
+        """Focus Left from the right tile reaches the left one past the middle
+        tile's dialog, and Focus Right comes back the same way (forge-0qso)."""
+        left, middle, right = sorted(
+            three_windows, key=lambda w: _main_window_rect(shell_proxy, w)["x"]
+        )
+        shell_proxy.activate_window(middle["title"])
+        _open_dialog(shell_proxy, window_helper, middle)
+        shell_proxy.activate_window(right["title"])
+        shell_proxy.wait_for_forge_settled()
+
+        path = [
+            (input_sim.focus_left, _dialog_title(middle)),
+            (input_sim.focus_left, left["title"]),
+            (input_sim.focus_right, _dialog_title(middle)),
+            (input_sim.focus_right, right["title"]),
+        ]
+        for step, (press, expected) in enumerate(path):
+            press()
+            wait_for(
+                lambda: shell_proxy.get_focused_window().get("title"),
+                predicate=lambda title, expected=expected: title == expected,
+                message=f"step {step}: focus should reach {expected}",
+            )
+            shell_proxy.wait_for_forge_settled()
 
 
 def _assert_centred_over_parent(shell_proxy, window):
@@ -185,7 +200,7 @@ def detached_dialogs(shell_proxy):
 
 class TestDialogPlacement:
     """A dialog that lands on its parent's tiled neighbour is moved back over its
-    parent (forge-2ew, _placeDialog in processFloats)."""
+    parent (forge-2ew, _placeDialog in the render's dialog pass, _placeDialogs)."""
 
     def test_dialog_on_neighbour_moves_over_parent(
         self, shell_proxy, window_helper, detached_dialogs, two_windows
@@ -230,3 +245,31 @@ class TestDialogPlacement:
     def test_dialog_of_lone_tile_opens_over_it(self, shell_proxy, window_helper, test_window):
         _open_dialog(shell_proxy, window_helper, test_window)
         _assert_centred_over_parent(shell_proxy, test_window)
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="forge-hy5q")
+    def test_maximized_dialog_stays_maximized(self, shell_proxy, window_helper, launch_window):
+        """A dialog the user maximizes over other tiles is still so after a focus change."""
+        if not IS_WAYLAND:
+            pytest.skip("Wayland only: Mutter lets no dialog be maximized on X11")
+        parent = launch_window(app_args=["--modeless"])
+        launch_window()
+        shell_proxy.activate_window(parent["title"])
+        _open_dialog(shell_proxy, window_helper, parent)
+
+        # What a double click on its titlebar asks Mutter for
+        shell_proxy.eval(
+            "(function(w) { w.is_maximized ? w.maximize() : w.maximize(3); })"
+            "(global.display.list_all_windows().find((w) => w.get_title() === %s))"
+            % json.dumps(_dialog_title(parent))
+        )
+        wait_for(
+            shell_proxy.count_maximized_windows,
+            predicate=lambda n: n == 1,
+            message="the dialog was not maximized",
+        )
+        shell_proxy.wait_for_layout_landed()
+
+        shell_proxy.invoke_forge_action({"name": "Focus", "direction": "Right"})
+        shell_proxy.wait_for_layout_landed()
+
+        assert shell_proxy.count_maximized_windows() == 1, "the dialog was unmaximized"

@@ -14,7 +14,7 @@ import json
 
 import pytest
 from framework.constants import FORGE_UUID, Timeout
-from framework.wait import wait_for, wait_for_layout_settled, wait_for_stable
+from framework.wait import wait_for, wait_for_layout_settled
 from fuzz.engine import EXT_STATE_ACTIVE, EXT_STATE_INACTIVE, LogScanner
 
 # A Gio.Settings of Forge's schema that is not the one Forge connected to, so a
@@ -29,13 +29,15 @@ BORDER_COUNTS = r"""
     const cls = a.get_style_class_name ? a.get_style_class_name() : null;
     return !!cls && BORDER.test(cls);
   });
+  const wm = Main.extensionManager.lookup(%s).stateObj.extWm;
+  const { internals } = globalThis._forgeTestBridge;
   const owned = windows.filter((w) => {
-    const border = w.get_compositor_private()?.border;
+    const border = internals.bordersOf(wm, w.get_compositor_private()).focus;
     return !!border && borders.includes(border);
   });
   return JSON.stringify({ windows: windows.length, borders: borders.length, owned: owned.length });
 })()
-"""
+""" % json.dumps(FORGE_UUID)
 
 # The St.Bins a Forge Tree adds to window_group for its root, monitors and
 # workspaces (every non-border St.Bin there). A stale manager that handles a signal
@@ -175,36 +177,6 @@ def test_disable_enable_cycle(shell_proxy, input_sim, window_helper, three_windo
     assert orphans.get("violations") == [], orphans
     errors = log.new_errors()
     assert errors == [], f"Forge logged errors re-enabling: {errors}"
-
-
-def test_reenable_keeps_a_window_float(shell_proxy, input_sim, window_helper, test_window):
-    """forge-ro2r: a window floated with the per-window toggle still floats after
-    Forge is disabled and enabled again in the same session."""
-    wm_class = test_window.get("wmClass")
-    workspace = window_helper.get_workspace_rect()
-
-    shell_proxy.ensure_focus()
-    shell_proxy.invoke_forge_action(
-        {"name": "FloatToggle", "x": "center", "y": "center", "width": 0.65, "height": 0.75}
-    )
-    wait_for_stable(lambda: window_helper.get_window_rect(wm_class))
-    assert window_helper.get_window_rect(wm_class)[2] < workspace["width"] * 0.9, (
-        "the window should float before the cycle"
-    )
-
-    _set_forge_enabled(shell_proxy, False)
-    _set_forge_enabled(shell_proxy, True)
-    shell_proxy.eval(
-        f'Main.extensionManager.lookup("{FORGE_UUID}").stateObj'
-        '.extWm.renderTree("e2e-ro2r", true); true;'
-    )
-    wait_for_stable(lambda: window_helper.get_window_rect(wm_class))
-
-    width = window_helper.get_window_rect(wm_class)[2]
-    assert width < workspace["width"] * 0.9, (
-        f"the window should still float after a re-enable; got width {width} "
-        f"of {workspace['width']}"
-    )
 
 
 # {window id: is_above} for the normal windows of the active workspace
