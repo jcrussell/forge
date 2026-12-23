@@ -12,6 +12,10 @@ Drive the real code in `lib/`, built through the fixtures in
 that reimplements the logic, or asserts on a mock it configured itself, stays green
 when the code breaks. Check that yours fails without your change.
 
+For a layout, use `LayoutScreen` (`tests/mocks/helpers/layoutScreen.js`): it opens, moves and
+closes windows through Forge's own handlers and commands, and compares every frame with a
+layout written as text (`H[A V[B C]:2]`). See `tests/unit/layouts/`.
+
 Extend a mock only as far as a test needs it, and make it behave like the real API:
 a mock that is more forgiving than Mutter hides bugs.
 
