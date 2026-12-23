@@ -61,6 +61,7 @@ vi.mock("../../../lib/shared/migrate.js", () => ({
 }));
 
 import ForgeExtension from "../../../extension.js";
+import { migrateConfig } from "../../../lib/shared/migrate.js";
 
 const RECONCILE_SIGNALS = ["changed::tiling-mode-enabled", "changed::disable-edge-tiling"];
 
@@ -96,6 +97,17 @@ describe("ForgeExtension signal lifecycle", () => {
     ext.disable();
     for (const signal of RECONCILE_SIGNALS) expect(settings.getHandlerCount(signal)).toBe(0);
     expect(Main.sessionMode.getHandlerCount("updated")).toBe(0);
+  });
+
+  it("says which old config files the migration left behind", () => {
+    migrateConfig.mockReturnValueOnce(["/old/settings.json.migrated", "/old/rules.json.migrated"]);
+    Main.notify.mockClear();
+    ext.enable();
+    ext.disable();
+    expect(Main.notify).toHaveBeenCalledOnce();
+    const [title, body] = Main.notify.mock.calls[0];
+    expect(title).toContain("~/.config/forge");
+    expect(body).toContain("/old/settings.json.migrated\n/old/rules.json.migrated");
   });
 
   it("ignores a session update after disable()", () => {

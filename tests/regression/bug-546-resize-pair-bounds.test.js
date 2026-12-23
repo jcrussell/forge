@@ -77,6 +77,21 @@ describe("Bug #546/#550: resize pair bounds and nested containers", () => {
     expect(b.percent * 1200).toBeCloseTo(700);
     expect(c.percent * 1200).toBeCloseTo(500);
   });
+
+  it("shrinks the container only until the resized window has its minimum", () => {
+    const { monitor } = getWorkspaceAndMonitor(ctx);
+    monitor.layout = LAYOUT_TYPES.HSPLIT;
+    const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, null);
+    con.layout = LAYOUT_TYPES.HSPLIT;
+    const b = tile(con, { min_width: 300, min_height: 0 });
+    const c = tile(con);
+    con.rect = { x: 500, y: 0, width: 1000, height: 1000 };
+    b.rect = { x: 500, y: 0, width: 500, height: 1000 };
+    c.rect = { x: 1000, y: 0, width: 500, height: 1000 };
+
+    // C keeps its 500, so the container stops at 800, not at the 300 it needs
+    expect(wm()._pathMinSize(b, con, "width", ORIENTATION_TYPES.HORIZONTAL)).toBe(800);
+  });
 });
 
 describe("Keyboard resize lays the window out with its neighbour", () => {
