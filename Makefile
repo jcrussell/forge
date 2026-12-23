@@ -317,8 +317,7 @@ ifdef GNOME_VERSION
 endif
 
 # Default Fedora version for E2E tests (Fedora 42 = GNOME 48)
-# Fedora 43+ compiles gnome-shell without X11 support, so those lanes run headless
-# Wayland; 42 keeps the default lane on X11. F43/F44 are still full CI lanes.
+# It is the newest whose shell also has an X11 session (SESSION=x11).
 FEDORA_VERSION ?= 42
 E2E_IMAGE = forge-e2e-fedora$(FEDORA_VERSION)
 E2E_RESULTS_DIR = e2e-results
@@ -373,6 +372,7 @@ e2e-build: build
 
 # Run E2E tests for a specific GNOME/Fedora version
 # Usage: make e2e-test GNOME_VERSION=47  (or FEDORA_VERSION=41)
+# SESSION=x11 runs GNOME 45-48 on X11 instead of headless Wayland.
 #
 # This target runs the container in DETACHED mode with systemd as PID 1,
 # then uses docker exec to run tests. This is required because:
@@ -389,7 +389,7 @@ e2e-test: e2e-build
 	echo "Waiting for container to initialize..." && \
 	sleep 3 && \
 	echo "Starting GNOME Shell session..." && \
-	docker exec $(if $(MULTIMONITOR),-e FORGE_E2E_VIRTUAL_MONITORS=2,) $(RECORD_ENV) $$POD /usr/local/bin/start-user-session.sh $(DISPLAY_NUM) && \
+	docker exec $(if $(MULTIMONITOR),-e FORGE_E2E_VIRTUAL_MONITORS=2,) $(if $(SESSION),-e FORGE_E2E_SESSION=$(SESSION),) $(RECORD_ENV) $$POD /usr/local/bin/start-user-session.sh $(DISPLAY_NUM) && \
 	docker exec $$POD chown -R gnomeshell:gnomeshell /app/e2e-results && \
 	echo "Running E2E tests..." && \
 	docker exec --user gnomeshell -e DISPLAY=:$(DISPLAY_NUM) $(RECORD_ENV) $(MARKER_ENV) $(FUZZ_ENV) $$POD set-env.sh /app/scripts/run-tests.sh
@@ -417,10 +417,8 @@ e2e-test-multimonitor:
 	@$(MAKE) e2e-test MULTIMONITOR=1
 
 # Run E2E tests with screencast recording (forge-qgg). Wayland-only, so this
-# defaults to the GNOME 50 lane (F44; the default F42 lane is X11), whose default
-# capture route finalizes a file. Another Wayland lane takes GNOME_VERSION on the
-# command line only (one from the environment could pick an X11 lane that records
-# nothing), e.g. `make e2e-test-record GNOME_VERSION=49 FORGE_E2E_RECORD_ROUTE=B`.
+# defaults to the GNOME 50 lane (F44), whose default capture route finalizes a
+# file. Another version takes GNOME_VERSION on the command line only, e.g. `make e2e-test-record GNOME_VERSION=49 FORGE_E2E_RECORD_ROUTE=B`.
 # Produces e2e-results/recording.webm. Recursive sub-make so GNOME_VERSION ->
 # FEDORA_VERSION -> E2E_IMAGE all resolve, and RECORD=1 reaches e2e-build
 # (build-arg) plus both docker exec calls.

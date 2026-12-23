@@ -2,12 +2,10 @@
 # Start the GNOME Shell session for E2E testing
 # This script must be run as root
 #
-# Supports two modes:
-#   X11 mode (GNOME 45-48): Xvfb + gnome-shell --x11
-#   Wayland headless mode (GNOME 49+): gnome-shell --headless --wayland --virtual-monitor
-#
-# Mode is auto-detected based on whether gnome-shell supports --x11.
-# Fedora 43+ compiles gnome-shell without X11 support, requiring headless Wayland.
+# FORGE_E2E_SESSION selects the session:
+#   wayland (default): gnome-shell --headless --wayland --virtual-monitor
+#   x11: Xvfb + gnome-shell --x11, up to GNOME 48 (Fedora 43 on compiles
+#     gnome-shell without X11)
 set -e
 
 DISPLAY_NUM="${1:-99}"
@@ -33,11 +31,14 @@ if ! command -v dbus-daemon &>/dev/null; then
     exit 1
 fi
 
-# Detect session type: X11 or Wayland headless
-if gnome-shell --help 2>&1 | grep -q -- '--x11'; then
-    SESSION_TYPE="x11"
-else
-    SESSION_TYPE="wayland"
+SESSION_TYPE="${FORGE_E2E_SESSION:-wayland}"
+if [ "$SESSION_TYPE" != "x11" ] && [ "$SESSION_TYPE" != "wayland" ]; then
+    echo "ERROR: FORGE_E2E_SESSION must be x11 or wayland, not '$SESSION_TYPE'"
+    exit 1
+fi
+if [ "$SESSION_TYPE" = "x11" ] && ! gnome-shell --help 2>&1 | grep -q -- '--x11'; then
+    echo "ERROR: this gnome-shell has no X11 session"
+    exit 1
 fi
 echo "Session type: $SESSION_TYPE"
 

@@ -6,9 +6,9 @@
 # uploaded results. Failures are not shrunk here (one recurring finding would replay
 # for hours); shrink the ones worth filing locally from their seed.
 #
-# One-monitor lanes run on the oldest, the default (X11) and the newest supported
+# One-monitor lanes run on the oldest (on X11), the default and the newest supported
 # Fedora; the e2e-testing matrix covers the versions between. The two-monitor
-# lane needs headless Wayland (F43+): X11/Xvfb cannot fake a second output.
+# lane needs headless Wayland: X11/Xvfb cannot fake a second output.
 
 name: fuzz-weekly
 
@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { fedora: 39, monitors: 1 }
+          - { fedora: 39, monitors: 1, session: x11 }
           - { fedora: 42, monitors: 1 }
           - { fedora: 45, monitors: 1 }
           - { fedora: 43, monitors: 2 }
@@ -57,6 +57,7 @@ jobs:
           # A new block of seeds every run; the log names each session's seed.
           make e2e-fuzz FEDORA_VERSION=${{ matrix.fedora }} \
             ${{ matrix.monitors == 2 && 'MULTIMONITOR=1' || '' }} \
+            ${{ matrix.session && format('SESSION={0}', matrix.session) || '' }} \
             FORGE_FUZZ_SEED="${SEED_INPUT:-$((GITHUB_RUN_NUMBER * 1000))}" \
             FORGE_FUZZ_SESSIONS=20 \
             FORGE_FUZZ_STEPS=60 \
@@ -69,6 +70,6 @@ jobs:
         uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: fuzz-results-fedora${{ matrix.fedora }}-monitors${{ matrix.monitors }}
+          name: fuzz-results-fedora${{ matrix.fedora }}-monitors${{ matrix.monitors }}${{ matrix.session && format('-{0}', matrix.session) || '' }}
           path: e2e-results/
           retention-days: 30
