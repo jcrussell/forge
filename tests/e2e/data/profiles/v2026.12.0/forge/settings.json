@@ -1,0 +1,24 @@
+{
+  "$schema": "file:///home/gnomeshell/.local/share/gnome-shell/extensions/forge@jcrussell.github.io/config/settings.schema.json",
+  "$comment": "Docs: https://github.com/jcrussell/forge/blob/main/docs/user/config.md",
+  "version": 2,
+  "behavior": {
+    "auto-split-enabled": true
+  },
+  "appearance": {
+    "focus-border-radius": 8,
+    "split-border-toggle": false,
+    "window-gap-size-increment": 3,
+    "window-margin-top": 30,
+    "tabbed-tab-margin": 4,
+    "stacked-tab-bar-height": 50
+  },
+  "workspaces": {
+    "workspace-skip-tile": "1"
+  },
+  "development": {},
+  "other": {
+    "resize-amount": 25,
+    "launch-app-command": "true"
+  }
+}

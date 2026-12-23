@@ -19,16 +19,25 @@ from framework.constants import (
     APP_PALETTE,
     DEFAULT_TEST_APP,
     FORGE_UUID,
+    IS_WAYLAND,
     TEST_APP_PATH,
     Timeout,
     Timing,
 )
 from framework.gsettings import ForgeSettings
 from framework.input_simulator import InputSimulator
+from framework.known_bugs import known_bug
 from framework.screenshot import ScreenshotCapture
 from framework.shell_proxy import ShellProxy
 from framework.wait import WaitTimeoutError, wait_for, wait_for_window_count
 from framework.window_helper import WindowHelper, drain_all_windows
+
+# GTK asks a desktop portal at startup, which the container does not have: on GNOME 51
+# it waits for one and the first windows open half a minute late.
+os.environ.setdefault("GDK_DEBUG", "no-portals")
+# The first draw with a GL renderer takes a tenth of a second per window, a second for the
+# first one. Forge does not care how an app draws.
+os.environ.setdefault("GSK_RENDERER", "cairo")
 
 # Test configuration
 # Honour FORGE_E2E_RESULTS_DIR so the docker runner can pin diagnostics to the
@@ -65,6 +74,14 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def _known_bug(request, shell_proxy):
+    """Expect the failure of a test that shows a bug Forge has (framework/known_bugs.py)."""
+    bead = known_bug(request.node, shell_proxy.get_shell_major_version())
+    if bead:
+        request.node.add_marker(pytest.mark.xfail(strict=True, reason=bead))
+
+
+@pytest.fixture(autouse=True)
 def _recording_overlay(request, shell_proxy):
     """Burn the current test name into the screencast overlay (forge-eyu).
 
@@ -95,12 +112,21 @@ def _check_shell_alive(shell_proxy):
         pytest.exit("gnome-shell is unreachable — aborting test session", returncode=1)
 
 
+# What a test tells clean_workspace: whether it failed, and what the next one can use
+_FAILED = pytest.StashKey[bool]()
+_WINDOWS_TO_KEEP = pytest.StashKey[int]()
+
+
 def pytest_runtest_makereport(item, call):
-    """Capture screenshot on test failure (but not on skips or expected failures)."""
+    """Note a failure for clean_workspace, and capture a screenshot of it (but not of a
+    skip or an expected failure)."""
+    if call.excinfo is not None:
+        item.stash[_FAILED] = True
     if (
         call.when == "call"
         and call.excinfo is not None
         and not call.excinfo.errisinstance((pytest.skip.Exception, pytest.xfail.Exception))
+        and not item.get_closest_marker("xfail")
     ):
         try:
             screenshot = ScreenshotCapture(str(SCREENSHOT_DIR))
@@ -251,8 +277,7 @@ def input_sim(display, shell_proxy, dispatch_mode) -> InputSimulator:
     where xdotool cannot trigger compositor keybindings. Uses xdotool in
     X11 mode where it's proven stable.
     """
-    is_wayland = os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY")
-    if is_wayland:
+    if IS_WAYLAND:
         return InputSimulator(display=display, shell_proxy=shell_proxy, dispatch_mode=dispatch_mode)
     return InputSimulator(display=display, idle_proxy=shell_proxy, dispatch_mode=dispatch_mode)
 
@@ -299,10 +324,31 @@ def forge_settings(shell_proxy) -> Generator[ForgeSettings, None, None]:
     settings.disconnect()
 
 
+# The fixtures that start a test from so many plain tiles in a row
+PLAIN_TILES = {"test_window": 1, "two_windows": 2, "three_windows": 3}
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_teardown(item, nextitem):
+    """Tell clean_workspace how many of the windows open now the next test can start with."""
+    fixtures = getattr(nextitem, "fixturenames", ())
+    item.stash[_WINDOWS_TO_KEEP] = max((PLAIN_TILES.get(name, 0) for name in fixtures), default=0)
+
+
+# Windows left open for the next test: plain ones, in the order they were opened.
+_kept_windows: list = []
+
+
 @pytest.fixture
-def clean_workspace(shell_proxy, input_sim) -> Generator[None, None, None]:
-    """Ensure a clean workspace for testing: no windows, workspace 0 active."""
-    _close_all_windows(shell_proxy)
+def clean_workspace(request, shell_proxy, input_sim) -> Generator[None, None, None]:
+    """Ensure a clean workspace for testing: no windows, workspace 0 active.
+
+    Opening a window and waiting for Forge to place it is most of the time of a test. So a
+    test that starts from plain tiles (PLAIN_TILES) takes over those of the test before it:
+    they are put back to normal, and Forge is turned off and on, which builds its tree anew
+    from the windows it finds. A test that fails leaves none."""
+    if not _kept_windows:
+        _close_all_windows(shell_proxy)
     # The session has two fixed workspaces; a test that leaves the second one
     # active would hand the next test a workspace with nothing to its right.
     if shell_proxy.get_active_workspace_index() != 0:
@@ -312,17 +358,31 @@ def clean_workspace(shell_proxy, input_sim) -> Generator[None, None, None]:
             predicate=lambda i: i == 0,
             message="could not return to workspace 0",
         )
-    shell_proxy.wait_for_forge_settled()
-    yield
-    try:
+    # Before the test's windows open: a Wayland app that was running when the seat got
+    # its first pointer can miss the first clicks.
+    shell_proxy.ensure_virtual_devices()
+    if _kept_windows and not shell_proxy.start_over([w["title"] for w in _kept_windows]):
+        _kept_windows.clear()
         _close_all_windows(shell_proxy)
+    shell_proxy.wait_for_forge_settled()
+    _plain_windows.clear()
+    yield
+    keep = 0 if request.node.stash.get(_FAILED, False) else request.node.stash[_WINDOWS_TO_KEEP]
+    kept = _plain_windows[:keep]
+    try:
+        _close_all_windows(shell_proxy, but=tuple(w["title"] for w in kept))
+        _kept_windows[:] = kept
     finally:
         _park_pointer(input_sim)
 
 
+# The plain windows the running test has, in order: kept ones it took over, and its own.
+_plain_windows: list = []
+
+
 def _park_pointer(input_sim) -> None:
-    # Warp the pointer to a neutral spot between tests. An xdotool drag
-    # (test_drag_drop_tiling) leaves the pointer stranded at the drop location;
+    # Warp the pointer to a neutral spot between tests. A drag or a click
+    # (framework/pointer_grab.py) leaves the pointer where it ended;
     # the NEXT test's first focused-window op (swap/move/close-refocus) then
     # intermittently lands focus on the wrong window or on none (forge-4b6: the
     # op's geometry succeeds, only focus is wrong; a pointer MOVE clears it, a
@@ -348,9 +408,8 @@ def _park_pointer(input_sim) -> None:
     #     Xwayland is involved) — the prior comment's mechanism was wrong; the
     #     death is silent in gnome-shell.log (one repro logged a Wayland
     #     "Connection reset by peer"). Exact cause unpinned — forge-4b6 follow-up.
-    # (Same is_wayland test the input_sim fixture uses.) Best-effort: never fail.
-    is_wayland = os.environ.get("WAYLAND_DISPLAY") and not os.environ.get("DISPLAY")
-    target = (960, 540) if is_wayland else (40, 40)
+    # Best-effort: never fail.
+    target = (960, 540) if IS_WAYLAND else (40, 40)
     try:
         input_sim.move_mouse(*target)
     except Exception as e:
@@ -366,8 +425,8 @@ def _reap_exited_procs() -> None:
     _launched_procs[:] = [p for p in _launched_procs if p.poll() is None]
 
 
-def _close_all_windows(shell_proxy: ShellProxy) -> None:
-    """Close all windows on EVERY workspace one-by-one via D-Bus.
+def _close_all_windows(shell_proxy: ShellProxy, but: tuple = ()) -> None:
+    """Close all windows on EVERY workspace one-by-one via D-Bus, but those titled `but`.
 
     Thin wrapper over the shared drain (framework.window_helper.drain_all_windows,
     also used by the fuzz engine's _reset_workspace) — see its docstring for the
@@ -383,7 +442,7 @@ def _close_all_windows(shell_proxy: ShellProxy) -> None:
     errors at teardown: Forge may be what made the window ignore close. The
     windows listed before the kill go to teardown-kills.log.
     """
-    remaining = drain_all_windows(shell_proxy)
+    remaining = drain_all_windows(shell_proxy, but)
     if remaining != 0:
         try:
             windows = shell_proxy.get_windows()
@@ -405,7 +464,7 @@ def _close_all_windows(shell_proxy: ShellProxy) -> None:
                 shell_proxy.get_total_window_count,
                 predicate=lambda n: n == 0,
                 timeout=Timeout.DEFAULT,
-                interval=Timing.POLL_INTERVAL_WINDOW,
+                interval=Timing.POLL_INTERVAL,
             )
         except WaitTimeoutError:
             raise RuntimeError(f"windows left after closing all ({remaining}): {windows!r}")
@@ -425,9 +484,27 @@ def _log_teardown_kill(remaining: int, windows) -> None:
 @pytest.fixture
 def test_window(shell_proxy, clean_workspace) -> Generator[dict, None, None]:
     """Launch a single test window."""
-    window = _launch_window(DEFAULT_TEST_APP, shell_proxy)
-    shell_proxy.wait_for_layout_landed()
-    yield window
+    yield _plain_tiles(shell_proxy, 1)[0]
+
+
+def _wait_focused(shell_proxy: ShellProxy, window: dict) -> None:
+    wait_for(
+        lambda: (shell_proxy.get_focused_window() or {}).get("title") == window["title"],
+        message=f"{window['title']} did not get the focus",
+    )
+
+
+def _plain_tiles(shell_proxy: ShellProxy, n: int) -> tuple:
+    """n plain tiles side by side: those the test before left, and new ones for the rest."""
+    windows, _kept_windows[:] = list(_kept_windows), []
+    _plain_windows.extend(windows)
+    if len(windows) < n:
+        windows += _launch_windows(shell_proxy, n - len(windows))
+    # Where they are now, not where they opened
+    rects = {w["title"]: w["rect"] for w in shell_proxy.get_windows()}
+    for window in windows:
+        window["rect"] = rects[window["title"]]
+    return tuple(windows)
 
 
 def _launch_windows(shell_proxy: ShellProxy, n: int) -> tuple:
@@ -438,27 +515,29 @@ def _launch_windows(shell_proxy: ShellProxy, n: int) -> tuple:
     launch only proves its own window appeared, so finish by checking the exact
     count: none of the earlier windows may have gone since.
     """
+    before = len(shell_proxy.get_windows())
     windows = []
     for _ in range(n):
         windows.append(_launch_window(DEFAULT_TEST_APP, shell_proxy))
-        # Where the next window goes depends on Forge having placed this one;
-        # the frames only need to have landed once, at the end.
-        shell_proxy.wait_for_forge_settled()
+        # The next window goes beside the one with the focus; the frames only need to
+        # have landed once, at the end.
+        _wait_focused(shell_proxy, windows[-1])
     shell_proxy.wait_for_layout_landed()
-    wait_for_window_count(shell_proxy, n, timeout=Timeout.DEFAULT)
+    wait_for_window_count(shell_proxy, before + n, timeout=Timeout.DEFAULT)
+    _plain_windows.extend(windows)
     return tuple(windows)
 
 
 @pytest.fixture
 def two_windows(shell_proxy, clean_workspace) -> Generator[tuple, None, None]:
     """Launch two test windows."""
-    yield _launch_windows(shell_proxy, 2)
+    yield _plain_tiles(shell_proxy, 2)
 
 
 @pytest.fixture
 def three_windows(shell_proxy, clean_workspace) -> Generator[tuple, None, None]:
     """Launch three test windows."""
-    yield _launch_windows(shell_proxy, 3)
+    yield _plain_tiles(shell_proxy, 3)
 
 
 @pytest.fixture
@@ -473,15 +552,17 @@ def launch_window(shell_proxy, clean_workspace):
 
     Unlike the two/three/four_windows fixtures (which launch up-front), this lets
     a test open windows AFTER changing state — needed for settings like
-    auto-split that only act on newly-tracked windows. clean_workspace handles
+    auto-split that only act on newly-tracked windows. launch_window.many(n) opens
+    n in a row, faster than n calls. clean_workspace handles
     teardown, so launched windows are closed with the rest.
     """
 
-    def _launch(app: str = DEFAULT_TEST_APP) -> dict:
-        window = _launch_window(app, shell_proxy)
+    def _launch(app: str = DEFAULT_TEST_APP, app_args: Optional[list] = None) -> dict:
+        window = _launch_window(app, shell_proxy, app_args)
         shell_proxy.wait_for_layout_landed()
         return window
 
+    _launch.many = lambda n: list(_launch_windows(shell_proxy, n))
     return _launch
 
 
@@ -489,10 +570,7 @@ def launch_window(shell_proxy, clean_workspace):
 def restore_settings(forge_settings, shell_proxy) -> Generator:
     """Yield forge_settings and restore all changes after test."""
     yield forge_settings
-    # Writes go through the extension, so Forge has seen each restored value;
-    # wait for the work its handlers queued.
     forge_settings.restore_all()
-    shell_proxy.wait_for_forge_settled()
 
 
 def _launch_window(app: str, shell_proxy: ShellProxy, app_args: Optional[list] = None) -> dict:
@@ -543,7 +621,7 @@ def _launch_window(app: str, shell_proxy: ShellProxy, app_args: Optional[list] =
             find_window,
             predicate=ready,
             timeout=Timing.WINDOW_LAUNCH,
-            interval=Timing.POLL_INTERVAL_WINDOW,
+            interval=Timing.POLL_INTERVAL,
             message=f"Window '{title}' did not appear",
         )
     except WaitTimeoutError:

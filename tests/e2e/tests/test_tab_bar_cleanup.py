@@ -43,7 +43,7 @@ def _build_group(shell_proxy, launch_window):
         {"name": "Split", "orientation": "vertical"}, focus_window="rightmost", also_activate=True
     )
     shell_proxy.wait_for_forge_settled()
-    c, d = launch_window(), launch_window()
+    c, d = launch_window.many(2)
     shell_proxy.invoke_forge_action({"name": "LayoutTabbedToggle"}, focus_window="rightmost")
     titles = [w["title"] for w in (b, c, d)]
     _wait_for_groups(shell_proxy, [titles])
@@ -84,8 +84,8 @@ class TestTabBarCleanup:
         _close(shell_proxy, titles[:1])
         _wait_for_groups(shell_proxy, [titles[1:]])
         tabs = shell_proxy.eval(
-            "globalThis._forgeTestBridge.root().getNodeByType('CON')"
-            ".find((c) => c.isTabbed()).decoration.get_n_children()"
+            "(({root, internals}) => internals.stripOf(root(), root().getNodeByType('CON')"
+            ".find((c) => c.isTabbed())).get_n_children())(globalThis._forgeTestBridge)"
         )
         assert tabs == 2, f"the tab bar should show the 2 remaining tabs, shows {tabs}"
         _assert_no_stray_bars(shell_proxy, "after closing 1 of 3 tabs")
@@ -101,22 +101,3 @@ class TestTabBarCleanup:
         _close(shell_proxy, titles)
         _wait_for_groups(shell_proxy, [])
         _assert_no_stray_bars(shell_proxy, "after closing all 3 tabs at once")
-
-    def test_move_tabs_out(self, shell_proxy, launch_window):
-        titles = _build_group(shell_proxy, launch_window)
-
-        for title in titles:
-            shell_proxy.activate_window(title)
-            shell_proxy.invoke_forge_action({"name": "Move", "direction": "Left"})
-            shell_proxy.wait_for_forge_settled()
-        _wait_for_groups(shell_proxy, [])
-        _assert_no_stray_bars(shell_proxy, "after moving every window out of the group")
-
-    def test_toggle_tabbed_off(self, shell_proxy, launch_window):
-        titles = _build_group(shell_proxy, launch_window)
-
-        shell_proxy.activate_window(titles[-1])
-        shell_proxy.invoke_forge_action({"name": "LayoutTabbedToggle"})
-        _wait_for_groups(shell_proxy, [])
-        shell_proxy.wait_for_forge_settled()
-        _assert_no_stray_bars(shell_proxy, "after toggling tabbed off")

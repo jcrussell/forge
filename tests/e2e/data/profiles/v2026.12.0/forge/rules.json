@@ -1,0 +1,24 @@
+{
+    "$comment": "Docs: https://github.com/jcrussell/forge/blob/main/docs/user/rules.md",
+    "overrides": [
+        {
+            "wmTitle": "Splash of colour",
+            "mode": "float"
+        },
+        {
+            "wmClass": "forge-test-window-b",
+            "mode": "float"
+        },
+        {
+            "wmClass": "forge-test-window",
+            "wmId": 1162246424,
+            "mode": "float"
+        }
+    ],
+    "disabledDefaults": [
+        {
+            "wmClass": "zoom",
+            "mode": "float"
+        }
+    ]
+}

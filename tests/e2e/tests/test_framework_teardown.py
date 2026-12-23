@@ -10,6 +10,9 @@ import signal
 import conftest
 import pytest
 
+# Checks the test tools, not Forge: runs with the fuzzer
+pytestmark = pytest.mark.fuzz
+
 
 def test_teardown_kills_stuck_window(shell_proxy, launch_window):
     window = launch_window()

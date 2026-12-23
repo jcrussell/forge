@@ -19,7 +19,7 @@ gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402  (must follow gi.require_version)
 
 from .constants import Timeout  # noqa: E402
-from .wait import WaitTimeoutError  # noqa: E402
+from .wait import WaitTimeoutError, wait_for  # noqa: E402
 
 # wait_for_forge_settled polls a cheap bridge read; a short interval keeps each
 # settle close to Forge's own timers instead of adding a poll period on top.
@@ -261,8 +261,8 @@ class ShellProxy:
         Float state is the tree node's `mode` (WINDOW_MODES.FLOAT), NOT tree
         membership: the `float` setter (tree.js `set float`) only flips `mode` and
         never detaches the node, so floating windows keep their tree node. We find
-        the node via the shared walk and test `mode === 'FLOAT'` (GRAB_TILE/DEFAULT
-        therefore read as not-floating), mirroring count_tiled_windows_of_class.
+        the node via the shared walk and test `mode === 'FLOAT'` (DEFAULT
+        therefore reads as not-floating), mirroring count_tiled_windows_of_class.
 
         First-match only: with multiple same-class windows this reports the first in
         walk order (see count_windows_of_class for a count-all variant).
@@ -328,8 +328,8 @@ class ShellProxy:
     def get_preview_hint_state(self) -> dict:
         """Return drag-preview hint leak state: {"count": n, "visible": n}.
 
-        forge-63y (gh-529): any tree node still holding a previewHint outside an
-        active grab is a leak; a non-zero "visible" is the stuck-red-overlay
+        forge-63y (gh-529): a drop preview the window manager's grab still holds
+        outside an active grab is a leak; a non-zero "visible" is the stuck-red-overlay
         shape. Returns {"error": ...} if the tree is unavailable.
         """
         self._ensure_bridge()
@@ -463,28 +463,30 @@ class ShellProxy:
         except (ValueError, TypeError):
             return 0
 
-    def get_total_window_count(self) -> int:
+    def get_total_window_count(self, but: tuple = ()) -> int:
         """
-        Total window count across ALL workspaces (forge-4b6: teardown must see
+        Total window count, less those titled `but`, across ALL workspaces (forge-4b6: teardown must see
         windows the fuzz session left on non-active workspaces).
         """
         self._ensure_bridge()
-        result = self.eval("globalThis._forgeTestBridge.getTotalWindowCount()")
+        result = self.eval(f"globalThis._forgeTestBridge.getTotalWindowCount({json.dumps(but)})")
         try:
             return int(result)
         except (ValueError, TypeError):
             return 0
 
-    def close_one_window_any_workspace(self) -> int:
+    def close_one_window_any_workspace(self, but: tuple = ()) -> int:
         """
-        Close the first window found on any workspace via D-Bus (no workspace
+        Close the first window not titled `but` on any workspace via D-Bus (no workspace
         activation needed; delete() works on non-active workspaces).
 
         Returns:
             Total number of remaining windows across all workspaces.
         """
         self._ensure_bridge()
-        result = self.eval("globalThis._forgeTestBridge.closeOneWindowAnyWorkspace()")
+        result = self.eval(
+            f"globalThis._forgeTestBridge.closeOneWindowAnyWorkspace({json.dumps(but)})"
+        )
         try:
             return int(result)
         except (ValueError, TypeError):
@@ -780,10 +782,10 @@ class ShellProxy:
 
     # === Fuzzer support (forge-cnrc) ===
     def fuzz_render_now(self) -> str:
-        """Force a synchronous tree.render() so reads see the settled, post-cleanTree tree.
+        """Force a synchronous tree.render() so reads see the settled layout.
 
         command()/renderTree() only queue an idle render and return before it fires;
-        without this the oracle races the pre-cleanup tree. See bridge.fuzzRenderNow.
+        without this the oracle reads the rects from before it. See bridge.fuzzRenderNow.
         """
         self._ensure_bridge()
         return self.eval("globalThis._forgeTestBridge.fuzzRenderNow()")
@@ -814,10 +816,34 @@ class ShellProxy:
         opts = json.dumps({"gap": int(gap), "tol": int(tol), "render": bool(render)})
         return self.eval("globalThis._forgeTestBridge.fuzzCheckInvariants(%s)" % opts)
 
+    def run_commands(self, actions: list, gap_ms: int) -> None:
+        """Run Forge commands on the focused window `gap_ms` apart, as quickly repeated
+        shortcuts do, and wait until the last has run (bridge.runCommands)."""
+        self._ensure_bridge()
+        result = self.eval(
+            "globalThis._forgeTestBridge.runCommands(%s, %d)" % (json.dumps(actions), gap_ms)
+        )
+        if result != "ok":
+            raise ShellProxyError(f"run_commands: {result}")
+        wait_for(
+            lambda: self.eval("globalThis._forgeTestBridge.commandsDone()"),
+            message="the commands did not all run",
+        )
+
+    def on_window(self, window: dict, js: str) -> None:
+        """Run `js` in the shell with `win` as the Meta.Window of `window` (by title)."""
+        result = self.eval(
+            "(() => { const win = global.display.list_all_windows()"
+            ".find((w) => w.get_title() === %s); %s; return 'ok'; })()"
+            % (json.dumps(window["title"]), js)
+        )
+        if result != "ok":
+            raise ShellProxyError(f"on_window({window['title']!r}): {result}")
+
     def pending_work(self) -> dict:
         """What Forge still has to do on a later main-loop turn.
 
-        Returns {'busy', 'queue', 'timers', 'awaitingFrames', 'stackPins'}; see
+        Returns {'busy', 'timers', 'awaitingFrames'}; see
         bridge.pendingWork.
         The bridge never throws and always returns a dict.
         """
@@ -825,11 +851,11 @@ class ShellProxy:
         return self.eval("globalThis._forgeTestBridge.pendingWork()")
 
     def wait_for_forge_settled(self, timeout: float = Timeout.DEFAULT) -> dict:
-        """Wait until Forge has no queued events, scheduled renders or timers, no
-        window waiting for its first frame and no stacking pin, on two polls in a row.
+        """Wait until Forge has no scheduled renders or timers and no window waiting
+        for its first frame, on two polls in a row.
 
         Forge applies most changes later than the call that causes them (a 200ms
-        window-create wait, the 220ms event queue, idle renders), so an assertion
+        window-create wait, the 220ms focus finish, idle renders), so an assertion
         made right after an action can read the state from before Forge acted.
         This only covers Forge: a move it has sent can still be landing, so
         geometry checks also wait for the frame rect to settle.
@@ -909,10 +935,10 @@ class ShellProxy:
     def fuzz_orphan_actors(self) -> dict:
         """Return orphaned Forge actors in window_group: {'violations', 'decorations', 'borders'}.
 
-        Each violation is {rule: 'orphan-decoration', detail, path}: a container decoration
-        whose CON left the tree, or a border no tracked window owns. With Forge disabled every
-        Forge actor still in window_group is one. Never throws; a non-dict result degrades to
-        no violations. See bridge.fuzzOrphanActors.
+        Each violation is {rule: 'orphan-decoration', detail, path}: a title bar strip
+        no group of the tree owns, a strip with another group's tab, or a border no tracked
+        window owns. With Forge disabled every Forge actor still in window_group is one.
+        Never throws; a non-dict result degrades to no violations. See bridge.fuzzOrphanActors.
         """
         self._ensure_bridge()
         result = self.eval("globalThis._forgeTestBridge.fuzzOrphanActors()")
@@ -932,6 +958,37 @@ class ShellProxy:
         self._ensure_bridge()
         js_bool = "true" if enabled else "false"
         return self.eval(f"globalThis._forgeTestBridge.fuzzExtSetEnabled({js_bool})")
+
+    def start_over(self, titles: list) -> bool:
+        """Put the open windows `titles` back to plain tiles side by side in that order, the
+        last one focused, as if they had just opened: undo what Mutter knows of them, and
+        turn Forge off and on, which builds its tree from the windows it finds. Returns
+        whether they are."""
+        self._ensure_bridge()
+        if self.eval(f"globalThis._forgeTestBridge.resetWindows({json.dumps(titles)})") != "ok":
+            return False
+        for enabled, state in ((False, 2), (True, 1)):
+            self.fuzz_ext_set_enabled(enabled)
+            deadline = time.time() + Timeout.DEFAULT
+            while self.fuzz_ext_state() != state:
+                if time.time() > deadline:
+                    return False
+                time.sleep(SETTLE_POLL_INTERVAL)
+        # The order of focus that opening them one after the other leaves
+        try:
+            for title in titles:
+                self.activate_window(title)
+            self.wait_for_layout_landed()
+        except (ShellProxyError, WaitTimeoutError):  # one was on its way out
+            return False
+        rects = {w["title"]: w["rect"] for w in self.get_windows()}
+        if sorted(rects) != sorted(titles) or self.get_focused_window()["title"] != titles[-1]:
+            return False
+        row = [rects[title] for title in titles]
+        return all(
+            a["y"] == b["y"] and a["height"] == b["height"] and a["x"] + a["width"] <= b["x"]
+            for a, b in zip(row, row[1:])
+        )
 
     def fuzz_ext_state(self):
         """Forge's ExtensionState number (1 active, 2 inactive), or None if not loaded."""
@@ -1081,7 +1138,7 @@ class ShellProxy:
     # Virtual devices are created once and cached in globalThis._forgeTest*
     # to avoid resource exhaustion from creating devices per key press.
 
-    def _ensure_virtual_devices(self) -> None:
+    def ensure_virtual_devices(self) -> None:
         """Ensure the cached Clutter virtual devices exist (forge-9q3).
 
         Device creation lives in the bridge (ensureVirtualDevices); this just guarantees the
@@ -1101,7 +1158,7 @@ class ShellProxy:
             key_spec: Key specification in xdotool format (e.g., 'super+h',
                       'ctrl+shift+a', 'Page_Up').
         """
-        self._ensure_virtual_devices()
+        self.ensure_virtual_devices()
 
         parts = key_spec.split("+")
         key = parts[-1]
@@ -1145,9 +1202,27 @@ class ShellProxy:
 })();""").substitute(all_lines=all_lines)
         self.eval(js)
 
+    def simulate_key(self, key: str, pressed: bool) -> None:
+        """Press or release one key and leave it so ('super', 'Escape', ...)."""
+        self.ensure_virtual_devices()
+        js = Template("""(function() {
+    const Clutter = imports.gi.Clutter;
+    const GLib = imports.gi.GLib;
+    globalThis._forgeTestVKbd.notify_keyval(
+        GLib.get_monotonic_time(), Clutter.KEY_${key}, Clutter.KeyState.${state});
+    return 'ok';
+})();""").substitute(key=self._to_clutter_keyname(key), state="PRESSED" if pressed else "RELEASED")
+        self.eval(js)
+
+    def get_window_grab(self) -> Optional[dict]:
+        """Mutter's window grab in progress as {'title', 'op'}, or None. `op` is the
+        Meta.GrabOp name without its flags, such as 'MOVING' (bridge.windowGrab)."""
+        self._ensure_bridge()
+        return self.eval("globalThis._forgeTestBridge.windowGrab()")["grab"]
+
     def simulate_mouse_move(self, x: int, y: int) -> None:
         """Move the virtual mouse pointer to absolute coordinates."""
-        self._ensure_virtual_devices()
+        self.ensure_virtual_devices()
         js = Template("""(function() {
     const GLib = imports.gi.GLib;
     globalThis._forgeTestVMouse.notify_absolute_motion(GLib.get_monotonic_time(), ${x}, ${y});
@@ -1163,23 +1238,21 @@ class ShellProxy:
             button: Mouse button (1=left, 2=middle, 3=right).
             pressed: True to press, False to release.
         """
-        self._ensure_virtual_devices()
-        # Map logical button numbers to evdev button codes
-        btn_code = {1: 0x110, 2: 0x112, 3: 0x111}.get(button, 0x110)
+        self.ensure_virtual_devices()
+        # notify_button takes Clutter's numbers, which are the X11 ones, on both backends
         state = "PRESSED" if pressed else "RELEASED"
         js = Template("""(function() {
     const Clutter = imports.gi.Clutter;
     const GLib = imports.gi.GLib;
     globalThis._forgeTestVMouse.notify_button(
-        GLib.get_monotonic_time(), ${btn_code}, Clutter.ButtonState.${state});
+        GLib.get_monotonic_time(), ${button}, Clutter.ButtonState.${state});
     return 'ok';
-})();""").substitute(btn_code=btn_code, state=state)
+})();""").substitute(button=button, state=state)
         self.eval(js)
 
     def simulate_click(self, x: int, y: int, button: int = 1) -> None:
         """Click at specific coordinates."""
-        self._ensure_virtual_devices()
-        btn_code = {1: 0x110, 2: 0x112, 3: 0x111}.get(button, 0x110)
+        self.ensure_virtual_devices()
         js = Template("""(function() {
     const Clutter = imports.gi.Clutter;
     const GLib = imports.gi.GLib;
@@ -1187,10 +1260,10 @@ class ShellProxy:
     let t = GLib.get_monotonic_time();
     const dt = 10000;
     vm.notify_absolute_motion(t, ${x}, ${y}); t += dt;
-    vm.notify_button(t, ${btn_code}, Clutter.ButtonState.PRESSED); t += dt;
-    vm.notify_button(t, ${btn_code}, Clutter.ButtonState.RELEASED);
+    vm.notify_button(t, ${button}, Clutter.ButtonState.PRESSED); t += dt;
+    vm.notify_button(t, ${button}, Clutter.ButtonState.RELEASED);
     return 'ok';
-})();""").substitute(x=x, y=y, btn_code=btn_code)
+})();""").substitute(x=x, y=y, button=button)
         self.eval(js)
 
     # --- Screencast overlay (forge-eyu) -----------------------------------

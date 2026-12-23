@@ -17,7 +17,7 @@ from framework.wait import wait_for_layout, wait_for_window_count
 from framework.workflow import step
 
 # Inspect the live tree for a multi-child STACKED container and report the state of
-# its title-bar decoration (the column of header tabs processStacked builds).
+# its title-bar decoration (the column of header tabs TitleBars.place builds).
 _STACKED_DECORATION_PROBE = r"""
 (() => {
   // Clutter is not injected into the Shell.Eval scope (Main/global are), so import
@@ -28,13 +28,14 @@ _STACKED_DECORATION_PROBE = r"""
   const Clutter = imports.gi.Clutter;
   const ext = Main.extensionManager.lookup('forge@jcrussell.github.io').stateObj;
   const wm = ext && ext.extWm;
+  const { internals } = globalThis._forgeTestBridge;
   if (!wm) return JSON.stringify({err: 'no-wm'});
   let con = null;
   try {
     con = wm.tree.getNodeByLayout('STACKED').find((c) => c.childNodes.length >= 2);
   } catch (e) { return JSON.stringify({err: 'search:' + e}); }
   if (!con) return JSON.stringify({err: 'no-stacked-con'});
-  const d = con.decoration;
+  const d = internals.stripOf(wm.tree, con);
   return JSON.stringify({
     childCount: con.childNodes.length,
     hasDecoration: !!d,
@@ -182,7 +183,7 @@ class TestWorkflowStacked:
             )
 
         with step(shell_proxy, "the STACKED container renders its vertical title-bar column"):
-            # processStacked must build a visible decoration holding one header tab per
+            # TitleBars.place must build a visible decoration holding one header tab per
             # child, laid out vertically (the feature that makes stacked usable, not just
             # overlapping label-less windows). forge.
             probe = shell_proxy.eval(_STACKED_DECORATION_PROBE)

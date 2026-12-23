@@ -5,7 +5,11 @@ Centralizes timing values, tolerances, and configuration to avoid
 magic numbers scattered throughout the codebase.
 """
 
+import os
 from pathlib import Path
+
+# run-tests.sh unsets DISPLAY in a Wayland session
+IS_WAYLAND = bool(os.environ.get("WAYLAND_DISPLAY")) and not os.environ.get("DISPLAY")
 
 
 class Timing:
@@ -31,8 +35,7 @@ class Timing:
     WORKSPACE_SWITCH = 0.5  # Time for workspace switch animation
 
     # Polling
-    POLL_INTERVAL = 0.1  # Default polling interval
-    POLL_INTERVAL_WINDOW = 0.2  # Polling interval for window operations
+    POLL_INTERVAL = 0.02  # A read of the shell takes under a millisecond
 
     # Shell startup
     SHELL_READY_TIMEOUT = 60  # Max time to wait for GNOME Shell

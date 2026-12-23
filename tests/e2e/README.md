@@ -26,12 +26,26 @@ defaults to GNOME 50, the only lane where the default capture route finalizes a
 file; on GNOME 49 use the ScreenCast fallback route:
 `make e2e-test-record GNOME_VERSION=49 FORGE_E2E_RECORD_ROUTE=B`.
 
+## What belongs here
+
+Only what depends on the shell: Mutter's signals and their order, frames that land later or
+not at all, real grabs, focus and stacking, GTK clients, stylesheets, sessions. What Forge
+decides by itself (which slot, which share, which window is next, what a command does) is a
+unit test: `tests/unit/layouts/` drives whole layouts through the real commands in
+milliseconds, where a window here costs a second.
+
+- Add a step to an existing workflow before adding a test, and use its windows.
+- A CI job has about 15 minutes. If a lane goes over, move what a unit test can check, then
+  combine, and only then cut.
+
 ## Lanes: atomic and workflow
 
 The suite has two coexisting lanes:
 
-- **Atomic tests** (`test_<feature>.py`) — one operation per test, fresh windows per
-  test. The pinpoint regression net; a failure names the exact behavior.
+- **Atomic tests** (`test_<feature>.py`) — one behavior per test. The pinpoint
+  regression net; a failure names the exact behavior. A test that asks for plain windows
+  gets those the last one left, moved back to a plain row (`clean_workspace`), and new ones
+  after a failure.
 - **Workflow tests** (`test_workflow_<area>.py`, marked `@pytest.mark.workflow`) — one
   small window set driven through many sequenced operations (tile → relayout → resize →
   close → reopen → …). They amortize the per-window launch and settle cost across many
@@ -75,6 +89,37 @@ atomic-only, so the atomic lane must keep running by default.
   position-sorted rects, not class-based `WindowHelper` asserts.
 - Keep each workflow self-contained (end in a clean tiled state); use `restore_settings`
   for any GSetting change.
+
+## Pointer grabs: real and simulated
+
+A test can drive a drag or an edge resize in two ways. They cover different things:
+
+- **Real grabs** (`framework/pointer_grab.py`, marker `pointer`) hold Super and press a
+  button with Clutter's virtual devices, on X11 and Wayland alike, and Mutter does the
+  rest: which window it grabs and focuses, `grab-op-begin`, moving the window, the app's
+  resizes and their timing, Escape, `grab-op-end`. Use them for how a drag or a resize
+  behaves. Each takes about a second.
+
+  ```python
+  with pointer_grab(shell_proxy, window, "right") as pointer:  # or "left", "move"
+      pointer.move_by(90)
+  shell_proxy.wait_for_layout_landed()
+  ```
+
+  Not covered: a drag that starts on the app's own titlebar or edge, touch, the top and
+  bottom edges, and the fuzzer.
+- **Simulated grabs** (`bridge.fuzzDrag`, `fuzzDragPath`) call Forge's grab handlers
+  directly with a patched pointer and focus. One step is one `Eval`, so a fuzz session can
+  replay it. They cover Forge's drop and preview logic in long random sequences, not
+  whether Mutter's signals ever lead there. `test_drag_smoke.py` checks that they still
+  drop.
+
+## Tests of open bugs
+
+A test that shows a bug nobody has fixed yet has a line in
+[`framework/known_bugs.py`](framework/known_bugs.py): its bead, and the sessions that have
+the bug. It then runs as a strict expected failure, so the fix has to remove the line. Keep
+such a test to the bug alone: as a step of a workflow it would hide the steps after it.
 
 ## Fuzzing
 
@@ -149,7 +194,9 @@ minimal repro.
    races the pre-`cleanTree` tree; draining + the forced render is the positive settle.
 3. **Oracle** (`bridge.fuzzCheckInvariants` + log scan) — liveness probe, then the
    **sound** rule set, then a scan of the live `/tmp/gnome-shell.log` for new
-   `JS ERROR` / finalized-object lines. A re-readable structure/geometry hit is re-checked
+   `JS ERROR` / finalized-object lines and for the errors Forge logs with `logError`
+   (the shell prints them as `GNOME Shell-CRITICAL **: <time>: Forge: …`, so Forge's
+   messages start with `Forge: `). A re-readable structure/geometry hit is re-checked
    once after an extra settle to drop transients; a log/dead-shell hit is **authoritative**
    on first sight (the log offset has already advanced, so it cannot be re-read).
 4. **Repro + shrink** — a failure is saved to `e2e-results/fuzz/repro-<seed>.json`, then
@@ -168,7 +215,8 @@ STACKED/TABBED are skipped (their children share a rect by design). A split's ti
 children also cover it (`split-not-filled`): they sit end to end along the split axis from
 the container's origin, span the other axis and reach its far edge. `processSplit` lays
 slots out this way, so the rule guards that code against a regression rather than finding
-bugs in today's layouts.
+bugs in today's layouts. The oracle also runs the tree's own `Tree.verifyIntegrity` and
+reports the rule the walk does not check itself, a node reached twice (`duplicate-node`).
 
 The tree's rects are then checked against the compositor (`bridge.fuzzFrameMismatch`):
 every window Forge tiles on the active workspace has its Mutter frame at the slot the
@@ -234,24 +282,10 @@ run it.
 
 ## Known gaps
 
-- **The keybinding-dispatch lane is not fully green.** Input is
-  dispatched two ways, selected by `--dispatch-mode`: `dbus` (default — actions invoked
-  directly via `org.gnome.Shell.Eval`, the trustworthy lane CI gates on) and `keybinding`
-  (synthetic super-modifier keypresses via Clutter's `VirtualInputDevice`). The keybinding
-  path is inherently contaminated in a shared session: Mutter tile-snaps the focused window
-  at keypress time and the latch crosses test boundaries (no GJS teardown can clear it). CI
-  therefore runs only a single gating keybinding test (`test_focus_left_right`); a full green
-  keybinding lane would require per-test container isolation (a CI/runner change with a large
-  wall-clock cost), which is deferred. Tests that strengthen focus/movement assertions keep a
-  weaker check under `keybinding` so the gate stays green (see `test_focus_navigation.py`).
-
-- **Drag-drop tiling has no real headless grab coverage.** The
-  drop pipeline (`grab-op-begin` → `GRAB_TILE` → `_handleMoving` → `moveWindowToPointer`)
-  only engages on a real Mutter move grab. Synthetic drags — xdotool mousedown+motion on
-  X11 and Clutter `VirtualInputDevice` on headless Wayland — fire **zero** `grab-op-begin`
-  signals (verified live on both lanes), so no drop ever lands. The tests in
-  `test_drag_drop_tiling.py` therefore assert only on settle-state geometry and `xfail`
-  their landing gate rather than passing vacuously. Real coverage needs a programmatic
-  grab or `gnome-ponytail-daemon`; until then unit tests cover the drop logic.
+- **`--dispatch-mode keybinding` is not green.** `input_sim` calls Forge's actions
+  through D-Bus (`dbus`, the default) or presses their shortcuts (`keybinding`, set with
+  `DISPATCH_MODE` for `run-tests.sh`). Mutter tile-snaps the focused window at the keypress,
+  and that carries over into the next test, so CI does not run the second way. That each
+  shortcut reaches its command is what `test_commands_shortcuts.py` checks.
 
 The containerized GNOME Shell testing approach, Dockerfile setup (Fedora base image, `gnomeshell` user, systemd configuration, `systemd-logind` override), and `set-env.sh` script are derived from [gnome-shell-pod](https://github.com/Schneegans/gnome-shell-pod) by Simon Schneegans, licensed under the MIT License.

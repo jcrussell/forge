@@ -1,0 +1,32 @@
+{
+  "mtimes_us": {
+    "keybindings.json": 1797965975685000,
+    "overrides.css": 1797965975683000,
+    "rules.json": 1797965974649000,
+    "settings.json": 1797965975684000
+  },
+  "stored": {
+    "keybindings": {
+      "mod-mask-mouse-tile": "'Ctrl'",
+      "window-focus-left": "['<Super>F9']",
+      "window-focus-right": "@as []"
+    },
+    "settings": {
+      "auto-split-enabled": "true",
+      "config-file-sync-enabled": "false",
+      "config-last-export": "uint64 1797965975",
+      "config-sync-mtimes": "'{\"settings\":1797965975684000,\"keybindings\":1797965975685000}'",
+      "config-version": "uint32 1",
+      "focus-border-radius": "uint32 8",
+      "launch-app-command": "'true'",
+      "resize-amount": "uint32 25",
+      "split-border-toggle": "false",
+      "stacked-tab-bar-height": "uint32 50",
+      "tabbed-tab-margin": "uint32 4",
+      "window-gap-size-increment": "uint32 3",
+      "window-margin-left": "uint32 44",
+      "window-margin-top": "uint32 30",
+      "workspace-skip-tile": "'1'"
+    }
+  }
+}

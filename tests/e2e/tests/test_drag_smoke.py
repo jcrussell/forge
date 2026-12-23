@@ -2,11 +2,16 @@
 
 Confirms the simulated drag actually drives Forge's drop/reparent logic (not a silent
 no-op): drag the leftmost window onto the CENTER of the rightmost window and assert a
-STACKED/TABBED container appears (a center-drop nests the two windows into one). Not part
-of the fuzz lane — a plain e2e check; run with `-k drag_smoke`.
+STACKED/TABBED container appears (a center-drop nests the two windows into one). Runs in the
+fuzz lane.
 """
 
 import time
+
+import pytest
+
+# Checks the test tools, not Forge: runs with the fuzzer
+pytestmark = pytest.mark.fuzz
 
 
 def _has_layout(node, layouts):

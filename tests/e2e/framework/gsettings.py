@@ -127,15 +127,17 @@ class ForgeSettings:
         except (GLib.Error, TypeError, ValueError):
             pass
 
-    def _write(self, key: str, variant: GLib.Variant) -> None:
+    def _write(self, key: str, variant: GLib.Variant, settle: bool = True) -> None:
         """Write a main-schema value. With a shell proxy the write goes through the
-        extension and returns once Forge has finished the work its handler queued."""
+        extension and returns once Forge has finished the work its handler queued,
+        unless `settle` is False."""
         if self._shell_proxy is None:
             self._settings.set_value(key, variant)
             return
         if not self._shell_proxy.set_setting(key, variant.get_type_string(), variant.unpack()):
             raise GSettingsError(f"Failed to set '{key}' through the extension")
-        self._shell_proxy.wait_for_forge_settled()
+        if settle:
+            self._shell_proxy.wait_for_forge_settled()
 
     def set(self, key: str, value: Any) -> None:
         """
@@ -197,11 +199,12 @@ class ForgeSettings:
                 pass
 
     def restore_all(self) -> None:
-        """Restore all modified settings to original values."""
+        """Restore all modified settings to original values, without waiting for what Forge
+        does then: the next clean_workspace does."""
         if self._settings:
             for key, value in list(self._original_values.items()):
                 try:
-                    self._write(key, value)
+                    self._write(key, value, settle=False)
                 except (GLib.Error, GSettingsError, WaitTimeoutError):
                     pass
             self._original_values.clear()

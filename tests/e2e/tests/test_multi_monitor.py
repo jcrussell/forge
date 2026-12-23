@@ -102,6 +102,26 @@ class TestMultiMonitorTiling:
             message=f"{right['title']} should fill monitor 1 and the other window monitor 0",
         )
 
+    def test_move_right_crosses_past_a_minimized_window(self, shell_proxy, two_windows):
+        """Move Right from the left tile reaches monitor 1 when the tile between it
+        and the edge is minimized (forge-m74h)."""
+        if shell_proxy.get_monitor_count() < 2:
+            pytest.skip("requires 2 virtual monitors (FORGE_E2E_VIRTUAL_MONITORS=2)")
+
+        left, right = sorted(shell_proxy.get_windows(), key=lambda w: w["rect"]["x"])
+        shell_proxy.activate_window(right["title"])
+        assert shell_proxy.eval("global.display.get_focus_window().minimize(); 'ok'") == "ok"
+        shell_proxy.activate_window(left["title"])
+        shell_proxy.wait_for_forge_settled()
+
+        shell_proxy.invoke_forge_action({"name": "Move", "direction": "Right"})
+
+        wait_for(
+            lambda: {w["title"]: w["rect"]["x"] for w in shell_proxy.get_windows()},
+            predicate=lambda x: x[left["title"]] >= MONITOR_1_X,
+            message=f"{left['title']} should cross to monitor 1",
+        )
+
     def test_focus_reaches_sticky_monitor_after_workspace_switch(
         self, shell_proxy, two_windows, input_sim
     ):

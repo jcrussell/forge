@@ -30,8 +30,9 @@ _PRELUDE = (
     ("\n  const ext = Main.extensionManager.lookup(%s).stateObj;" % json.dumps(FORGE_UUID))
     + r"""
   const wm = ext && ext.extWm;
+  const { internals } = globalThis._forgeTestBridge;
   if (!wm) return JSON.stringify({err: 'no-wm'});
-  const con = wm.tree.getNodeByLayout('TABBED').find((c) => c.decoration);
+  const con = wm.tree.getNodeByLayout('TABBED').find((c) => internals.stripOf(wm.tree, c));
   if (!con) return JSON.stringify({err: 'no-tabbed-con'});
   const inCon = new Set(con.getNodeByType('WINDOW').map((n) => n.nodeValue));
   const others = wm.tree.getNodeByType('WINDOW').filter((n) => !inCon.has(n.nodeValue));
@@ -46,7 +47,7 @@ _COVER_BAR = (
     + _PRELUDE
     + r"""
   if (!float) return JSON.stringify({err: 'no-float'});
-  const d = con.decoration;
+  const d = internals.stripOf(wm.tree, con);
   const fw = float.nodeValue;
   fw.move_resize_frame(true, Math.round(d.x), Math.round(d.y), 400, 300);
   fw.activate(global.get_current_time());
@@ -70,7 +71,7 @@ _PROBE = (
     + _PRELUDE
     + r"""
   if (!float || !tiled) return JSON.stringify({err: 'missing'});
-  const d = con.decoration;
+  const d = internals.stripOf(wm.tree, con);
   const fr = float.nodeValue.get_frame_rect();
   const overlaps = fr.x < d.x + d.width && d.x < fr.x + fr.width &&
     fr.y < d.y + d.height && d.y < fr.y + fr.height;

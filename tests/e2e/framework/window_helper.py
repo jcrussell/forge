@@ -8,7 +8,7 @@ and layout states in Forge.
 from typing import List, Optional, Tuple
 
 from .constants import RetryConfig, Timing, Tolerance
-from .geometry import as_rect, layout_fill_error, overlap_area
+from .geometry import Rect, as_rect, layout_fill_error, overlap_area
 from .shell_proxy import ShellProxy
 from .wait import WaitTimeoutError, wait_for, wait_for_stable
 
@@ -25,8 +25,8 @@ class WindowAssertionError(Exception):
     pass
 
 
-def drain_all_windows(shell_proxy: ShellProxy) -> int:
-    """Close every window on EVERY workspace, one at a time, via D-Bus.
+def drain_all_windows(shell_proxy: ShellProxy, but: tuple = ()) -> int:
+    """Close every window on EVERY workspace but those titled `but`, one at a time, via D-Bus.
 
     Shared teardown drain for conftest's clean_workspace and the fuzz engine's
     _reset_workspace (forge-4b6: the fuzz session spawns windows on whichever
@@ -39,24 +39,28 @@ def drain_all_windows(shell_proxy: ShellProxy) -> int:
 
     Returns the number of windows remaining (0 on success; best-effort).
     """
+
+    def count():
+        return shell_proxy.get_total_window_count(but)
+
     # The cap counts rounds where nothing closed, so any number of windows drains.
     stalled = 0
     while stalled < RetryConfig.WINDOW_CLOSE_ATTEMPTS:
         try:
-            count_before = shell_proxy.get_total_window_count()
+            count_before = count()
             if count_before == 0:
                 return 0
-            shell_proxy.close_one_window_any_workspace()
+            shell_proxy.close_one_window_any_workspace(but)
             # Poll for the window count to actually drop rather than a fixed
             # WINDOW_CLOSE sleep (forge-zsk). Short
             # timeout so a window that won't close can't stall teardown; the
             # attempt cap bounds total work and the next iteration re-reads state.
             try:
                 wait_for(
-                    shell_proxy.get_total_window_count,
+                    count,
                     predicate=lambda n: isinstance(n, int) and n < count_before,
                     timeout=CLOSE_POLL_TIMEOUT,
-                    interval=Timing.POLL_INTERVAL_WINDOW,
+                    interval=Timing.POLL_INTERVAL,
                 )
             except WaitTimeoutError:
                 # No progress this round; let the loop re-attempt (bounded).
@@ -68,10 +72,10 @@ def drain_all_windows(shell_proxy: ShellProxy) -> int:
     # old unconditional WINDOW_SETTLE sleep tolerated it (best-effort teardown).
     try:
         wait_for(
-            shell_proxy.get_total_window_count,
+            count,
             predicate=lambda n: n == 0,
             timeout=CLOSE_POLL_TIMEOUT,
-            interval=Timing.POLL_INTERVAL_WINDOW,
+            interval=Timing.POLL_INTERVAL,
         )
         return 0
     except WaitTimeoutError:
@@ -79,7 +83,7 @@ def drain_all_windows(shell_proxy: ShellProxy) -> int:
     except Exception:
         return -1
     try:
-        return shell_proxy.get_total_window_count()
+        return count()
     except Exception:
         return -1
 
@@ -117,6 +121,11 @@ class WindowHelper:
                 if window.get("wmClass") == wm_class:
                     return window
         return None
+
+    def rect_of(self, window: dict) -> Rect:
+        """The frame rect of `window` itself, found by its title, as (x, y, width, height)."""
+        windows = self._shell.get_windows()
+        return as_rect(next(w["rect"] for w in windows if w["title"] == window["title"]))
 
     def get_focused_window(self) -> dict:
         """

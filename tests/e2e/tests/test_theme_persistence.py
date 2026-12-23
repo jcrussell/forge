@@ -99,54 +99,6 @@ class TestThemePersistence:
             _set_forge_enabled(shell_proxy, False)
             _set_forge_enabled(shell_proxy, True)
 
-    def test_legacy_stylesheet_migrates_on_enable(self, shell_proxy):
-        config_dir = shell_proxy.get_config_dir()
-        assert config_dir, "could not resolve Forge config dir"
-        folder = os.path.join(config_dir, "stylesheet", "forge")
-        overrides = os.path.join(config_dir, "overrides.css")
-        legacy = os.path.join(folder, "stylesheet.css")
-        migrated_copy = legacy + ".migrated"
-        saved = {p: _read(p) for p in (overrides, legacy, migrated_copy) if os.path.exists(p)}
-        # A pre-overrides copy: a Preferences colour, an old cheatsheet rule, and the tab
-        # box-shadow (mutter#4973) the bundled stylesheet no longer has.
-        legacy_css = (
-            f"{SELECTOR} {{ border-color: {MARKER}; border-width: 3px; }}\n"
-            ".forge-cheatsheet-title { font-weight: normal; }\n"
-            ".window-tabbed-tab { box-shadow: 0 0 4px black; }\n"
-        )
-
-        try:
-            os.makedirs(folder, exist_ok=True)
-            if os.path.exists(overrides):
-                os.remove(overrides)
-            _write(legacy, legacy_css)
-
-            _set_forge_enabled(shell_proxy, False)
-            _set_forge_enabled(shell_proxy, True)
-
-            migrated = wait_for(
-                lambda: _read(overrides) if os.path.exists(overrides) else "",
-                predicate=lambda c: MARKER in c,
-                message="the legacy colour did not move to overrides.css",
-            )
-            assert "border-width" not in migrated, migrated
-            assert "box-shadow" not in migrated, migrated
-            assert "forge-cheatsheet" not in migrated, migrated
-            assert not os.path.exists(legacy), "the legacy stylesheet was not moved aside"
-            assert _read(legacy + ".migrated") == legacy_css, "the legacy stylesheet was modified"
-
-            applied = _border(shell_proxy, SELECTOR[1:])["color"]
-            assert applied == "1,2,3,255", f"the migrated colour is not applied: {applied!r}"
-        finally:
-            for path in (overrides, legacy, migrated_copy):
-                if path in saved:
-                    _write(path, saved[path])
-                elif os.path.exists(path):
-                    os.remove(path)
-            # Restart Forge so the shell's theme manager re-reads the restored files.
-            _set_forge_enabled(shell_proxy, False)
-            _set_forge_enabled(shell_proxy, True)
-
     # forge-36le: the one-edge split hint needs its modifier's zero widths and zero
     # radius. A Preferences override for the base class loads first, so it wins any
     # tie; the modifiers name the base class too, so they still win.

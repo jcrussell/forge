@@ -182,7 +182,7 @@ def wait_for_window(shell_proxy, wm_class: str, timeout: float = Timeout.WINDOW)
         find,
         predicate=lambda w: w is not None,
         timeout=timeout,
-        interval=Timing.POLL_INTERVAL_WINDOW,
+        interval=Timing.POLL_INTERVAL,
         message=f"Window '{wm_class}' did not appear",
     )
 
@@ -193,7 +193,7 @@ def wait_for_window_count(shell_proxy, count: int, timeout: float = Timeout.WIND
         shell_proxy.get_windows,
         predicate=lambda w: isinstance(w, list) and len(w) == count,
         timeout=timeout,
-        interval=Timing.POLL_INTERVAL_WINDOW,
+        interval=Timing.POLL_INTERVAL,
         message=f"Expected {count} windows",
     )
 
