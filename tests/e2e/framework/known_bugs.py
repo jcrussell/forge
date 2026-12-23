@@ -13,10 +13,7 @@ BEFORE_50 = "before GNOME 50"
 WAYLAND = "Wayland"
 WAYLAND_BEFORE_49 = "Wayland before GNOME 49"
 
-KNOWN_BUGS = {
-    "test_commands_change_the_place_behind_it[fullscreen]": ("forge-1w5j", WAYLAND_BEFORE_49),
-    "test_swap_of_a_fullscreen_window[Left-a]": ("forge-1w5j", WAYLAND_BEFORE_49),
-}
+KNOWN_BUGS = {}
 
 
 def known_bug(item, shell_major: int):
