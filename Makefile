@@ -28,7 +28,7 @@ HAS_MSGFMT := $(shell command -v msgfmt &>/dev/null && echo yes || echo no)
 	dev prod build metadata compilemsgs update-pot update-po dist purge restart test test-x test-open \
 	format lint check unit-test unit-test-watch unit-test-coverage \
 	docker-test-build unit-test-docker unit-test-docker-watch unit-test-docker-coverage \
-	e2e-test e2e-test-fast e2e-fuzz e2e-test-all e2e-test-multimonitor e2e-test-record e2e-debug e2e-clean e2e-build e2e-versions \
+	e2e-test e2e-test-fast e2e-fuzz e2e-test-all e2e-test-multimonitor e2e-test-record e2e-coverage e2e-debug e2e-clean e2e-build e2e-versions \
 	horizontal-line journal help
 
 all: build
@@ -364,7 +364,11 @@ FUZZ_ENV = \
 	$(if $(FORGE_FUZZ_EXT_CYCLE),-e FORGE_FUZZ_EXT_CYCLE=$(FORGE_FUZZ_EXT_CYCLE),) \
 	$(if $(FORGE_FUZZ_REPLAY),-e FORGE_FUZZ_REPLAY=$(FORGE_FUZZ_REPLAY),)
 
+# COVERAGE=1 counts what the tests run of Forge. See `make e2e-coverage`.
+COVERAGE_ENV = $(if $(COVERAGE),-e FORGE_E2E_COVERAGE=1,)
+
 e2e-build: build
+	$(if $(COVERAGE),npm install --no-save istanbul-lib-instrument@6.0.3 && node tests/e2e/framework/instrument.mjs temp)
 	docker build -f docker/Dockerfile.e2e -t $(E2E_IMAGE) \
 		--build-arg FEDORA_VERSION=$(FEDORA_VERSION) \
 		--build-arg ENABLE_RECORD=$(if $(RECORD),1,0) \
@@ -392,7 +396,7 @@ e2e-test: e2e-build
 	docker exec $(if $(MULTIMONITOR),-e FORGE_E2E_VIRTUAL_MONITORS=2,) $(if $(SESSION),-e FORGE_E2E_SESSION=$(SESSION),) $(RECORD_ENV) $$POD /usr/local/bin/start-user-session.sh $(DISPLAY_NUM) && \
 	docker exec $$POD chown -R gnomeshell:gnomeshell /app/e2e-results && \
 	echo "Running E2E tests..." && \
-	docker exec --user gnomeshell -e DISPLAY=:$(DISPLAY_NUM) $(RECORD_ENV) $(MARKER_ENV) $(FUZZ_ENV) $$POD set-env.sh /app/scripts/run-tests.sh
+	docker exec --user gnomeshell -e DISPLAY=:$(DISPLAY_NUM) $(RECORD_ENV) $(MARKER_ENV) $(FUZZ_ENV) $(COVERAGE_ENV) $$POD set-env.sh /app/scripts/run-tests.sh
 
 # Run only the multi-step workflow lane (forge-911) — the fast inner-loop pass.
 # The full suite still runs both lanes (workflows ordered first); this is for local
@@ -424,6 +428,12 @@ e2e-test-multimonitor:
 # (build-arg) plus both docker exec calls.
 e2e-test-record:
 	@$(MAKE) e2e-test GNOME_VERSION=$(if $(filter command line,$(origin GNOME_VERSION)),$(GNOME_VERSION),50) RECORD=1
+
+# What of Forge the suite runs in the real shell, per file. Takes GNOME_VERSION, SESSION and
+# PYTEST_MARKER as e2e-test does.
+e2e-coverage:
+	@$(MAKE) e2e-test COVERAGE=1; status=$$?; \
+	python3 tests/e2e/framework/coverage.py $(E2E_RESULTS_DIR)/coverage && exit $$status
 
 # Run E2E tests for all supported versions
 e2e-test-all:
@@ -485,6 +495,7 @@ e2e-versions:
 	@echo "  make e2e-test FEDORA_VERSION=42  # Run with Fedora 42 (GNOME 48)"
 	@echo "  make e2e-test-all                # Run for all versions"
 	@echo "  make e2e-fuzz                    # Run the live fuzzer lane (forge-cnrc)"
+	@echo "  make e2e-coverage                # What the suite runs of Forge"
 	@echo "  make e2e-debug                   # Interactive debugging"
 	@echo ""
 	@echo "Images are self-contained, built from Fedora base images."
