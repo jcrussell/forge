@@ -2,7 +2,7 @@
 
 The e2e suite runs pytest against a real GNOME Shell in a self-contained Fedora
 container: systemd as PID 1, then `start-user-session.sh` starts D-Bus and the shell
-(X11 on Xvfb for Fedora 39–42, headless Wayland from 43, whose shell has no X11).
+(headless Wayland, or X11 on Xvfb for Fedora 39–42; from 43 the shell has no X11).
 Tests read state and invoke Forge actions through D-Bus `Shell.Eval`
 (`framework/bridge.js`), and send input through Clutter virtual devices or xdotool.
 `framework/` and `apps/` hold the helpers; each module's docstring says what it is
@@ -14,6 +14,7 @@ CI runs every `supported_fedora` entry.
 ```bash
 make e2e-test                    # default lane (GNOME 48 / Fedora 42)
 make e2e-test GNOME_VERSION=50   # one version
+make e2e-test SESSION=x11        # X11 instead of Wayland (GNOME 45–48)
 make e2e-test-all                # every supported version
 make e2e-debug                   # shell inside the container
 ```
