@@ -6,7 +6,7 @@
   works).
 - **Check what's enabled:** `gnome-extensions list --enabled` should show
   `forge@jcrussell.github.io`. If it also shows `forge@jmmaranan.com`, two copies are
-  tiling; [remove the old one](../../README.md#upgrading-from-forgejmmaranancom).
+  tiling; [remove the old one](upgrading.md#from-forgejmmaranancom).
 - **Reload config files:** `Super+Shift+r` ([what it reloads](config.md)).
 
 ## A window won't tile, or won't float
@@ -60,11 +60,6 @@ In the snapshot's tree, a window node's `mode` is what Forge currently does with
 window, and its `decision` is what Forge would decide now from its rules, type and
 size, with the `reason` and the rules that matched. If `mode` and `decision`
 disagree, say so in your report: that is often the bug.
-
-## Known limitations
-
-- Dynamic workspaces are not supported; use a fixed number.
-- Portrait monitors are [not fully supported](monitors.md#limitations).
 
 ## Reporting a bug
 
