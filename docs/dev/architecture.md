@@ -110,7 +110,8 @@ changes which children tile or where they are:
   others keep their proportions (i3's `con_fix_percent`).
 - When a tile leaves, the rest take its share.
 
-`detach`, `attach`, `rehome`, `resetShares` and `setShares` settle what they touch.
+`detach`, `attach`, `rehome`, `resetShares` and `setShares` settle what they touch. When
+`rehome` brings windows that kept their shares where nothing tiles, the next render settles them.
 `processFloats` settles every window's container on each render once the modes are decided, and
 minimizing or restoring a window settles at once.
 
