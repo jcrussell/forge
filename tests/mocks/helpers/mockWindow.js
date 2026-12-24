@@ -16,13 +16,6 @@ export function createMockWindow(overrides = {}) {
   });
 }
 
-export function createMockWindowArray(count, baseOverrides = {}) {
-  return Array.from({ length: count }, (_, i) =>
-    createMockWindow({ ...baseOverrides, id: `win-${i}` })
-  );
-}
-
 export default {
   createMockWindow,
-  createMockWindowArray,
 };

@@ -13,7 +13,6 @@ import pytest
 from framework.wait import wait_for
 
 FLOAT = {"mode": "float", "x": "center", "y": "center", "width": 0.65, "height": 0.75}
-GOLDEN = 0.618
 # A frame is whole pixels and a share is not, so an amount in pixels lands within this.
 PX = 3
 BOTH = "Meta.MaximizeFlags?.BOTH ?? 3"
@@ -190,31 +189,6 @@ class TestNextAndPrevious:
                 tabbed.run(act(command))
                 tabbed.wait_focus(name)
                 assert tabbed.top() == name
-
-
-# Commands that place or resize the focused window, or look for another one.
-PLACING = [
-    *(act(verb, d) for verb in ("Focus", "Swap", "Move") for d in ("Left", "Right", "Up", "Down")),
-    *(act(name) for name in ("FocusNext", "FocusPrev", "SwapNext", "SwapPrev")),
-    *(act(name) for name in ("WindowSwapLastActive", "WindowGoldenRatio", "WindowResetSizes")),
-    *(
-        act(f"WindowResize{e}", amount=n)
-        for e in ("Left", "Right", "Top", "Bottom")
-        for n in (60, -60)
-    ),
-    act("WindowExpand", amount=60),
-    act("WindowShrink", amount=60),
-]
-# The rest that act on a window or a container.
-LAYOUT = [
-    act("FloatToggle", **FLOAT),
-    act("FloatClassToggle", **FLOAT),
-    act("Split", orientation="vertical"),
-    act("Split", orientation="horizontal"),
-    *(act(name) for name in ("LayoutToggle", "LayoutStackedToggle", "LayoutTabbedToggle")),
-    *(act("SnapLayoutMove", d, amount=1 / 3) for d in ("Left", "Right", "Center")),
-    *(act(name) for name in ("WorkspaceMonocleToggle", "MovePointerToFocus")),
-]
 
 
 class TestOnACoveringWindow:

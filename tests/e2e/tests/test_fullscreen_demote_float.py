@@ -60,13 +60,6 @@ def _fullscreen_stacked_above_float(shell_proxy) -> str:
     )
 
 
-def _above_ids(shell_proxy) -> list:
-    return shell_proxy.eval(
-        "(function(){" + _NORMAL_WINS + "return JSON.stringify("
-        "wins.filter(w=>w.is_above()).map(w=>String(w.get_id())));})();"
-    )
-
-
 @pytest.mark.parametrize("tiling", [True, False], ids=["tiling-on", "tiling-off"])
 class TestFullscreenDemoteFloat:
     def test_float_demotes_under_fullscreen_and_restores(

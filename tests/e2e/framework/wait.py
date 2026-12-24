@@ -130,61 +130,7 @@ def wait_for_stable(
     raise WaitTimeoutError(f"Value did not stabilize. Last value: {last_value}")
 
 
-def retry(
-    func: Callable[[], T],
-    max_attempts: int = 3,
-    delay: float = 0.5,
-    exceptions: tuple = (Exception,),
-) -> T:
-    """
-    Retry a function on failure.
-
-    Args:
-        func: Function to call.
-        max_attempts: Maximum number of attempts.
-        delay: Delay between attempts in seconds.
-        exceptions: Tuple of exception types to catch.
-
-    Returns:
-        Result of successful function call.
-
-    Raises:
-        The last exception if all attempts fail.
-    """
-    last_exception = None
-
-    for attempt in range(max_attempts):
-        try:
-            return func()
-        except exceptions as e:
-            last_exception = e
-            if attempt < max_attempts - 1:
-                time.sleep(delay)
-
-    raise last_exception
-
-
 # Convenience functions - thin wrappers around wait_for()
-
-
-def wait_for_window(shell_proxy, wm_class: str, timeout: float = Timeout.WINDOW) -> dict:
-    """Wait for a window with specific WM_CLASS to appear."""
-
-    def find():
-        windows = shell_proxy.get_windows()
-        if isinstance(windows, list):
-            for w in windows:
-                if w.get("wmClass") == wm_class:
-                    return w
-        return None
-
-    return wait_for(
-        find,
-        predicate=lambda w: w is not None,
-        timeout=timeout,
-        interval=Timing.POLL_INTERVAL,
-        message=f"Window '{wm_class}' did not appear",
-    )
 
 
 def wait_for_window_count(shell_proxy, count: int, timeout: float = Timeout.WINDOW) -> list:
@@ -195,23 +141,6 @@ def wait_for_window_count(shell_proxy, count: int, timeout: float = Timeout.WIND
         timeout=timeout,
         interval=Timing.POLL_INTERVAL,
         message=f"Expected {count} windows",
-    )
-
-
-def wait_for_focus(shell_proxy, wm_class: str, timeout: float = Timeout.DEFAULT) -> dict:
-    """Wait for a specific window to be focused."""
-
-    def get_focus():
-        try:
-            return shell_proxy.get_focused_window()
-        except Exception:
-            return {}
-
-    return wait_for(
-        get_focus,
-        predicate=lambda w: w.get("wmClass") == wm_class,
-        timeout=timeout,
-        message=f"Window '{wm_class}' did not receive focus",
     )
 
 

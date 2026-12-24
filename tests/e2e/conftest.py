@@ -521,7 +521,7 @@ def _plain_tiles(shell_proxy: ShellProxy, n: int) -> tuple:
 def _launch_windows(shell_proxy: ShellProxy, n: int) -> tuple:
     """Launch n test windows up-front, settling each (forge-zsk).
 
-    Shared by the two/three/four_windows fixtures so the launch+settle loop lives
+    Shared by the two/three_windows fixtures so the launch+settle loop lives
     in one place; workflow tests that want N windows up-front reuse it too. Each
     launch only proves its own window appeared, so finish by checking the exact
     count: none of the earlier windows may have gone since.
@@ -552,16 +552,10 @@ def three_windows(shell_proxy, clean_workspace) -> Generator[tuple, None, None]:
 
 
 @pytest.fixture
-def four_windows(shell_proxy, clean_workspace) -> Generator[tuple, None, None]:
-    """Launch four test windows."""
-    yield _launch_windows(shell_proxy, 4)
-
-
-@pytest.fixture
 def launch_window(shell_proxy, clean_workspace):
     """Return a callable that launches a test window mid-test.
 
-    Unlike the two/three/four_windows fixtures (which launch up-front), this lets
+    Unlike the two/three_windows fixtures (which launch up-front), this lets
     a test open windows AFTER changing state — needed for settings like
     auto-split that only act on newly-tracked windows. launch_window.many(n) opens
     n in a row, faster than n calls. clean_workspace handles
