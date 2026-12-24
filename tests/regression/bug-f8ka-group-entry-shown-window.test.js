@@ -35,7 +35,6 @@ describe("forge-f8ka: entering a group lands on the window it shows", () => {
     ({ monitor } = getWorkspaceAndMonitor(ctx));
     monitor.layout = LAYOUT_TYPES.HSPLIT;
     monitor.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-    ctx.extWm.currentMonWsNode = monitor;
   });
 
   afterEach(() => {

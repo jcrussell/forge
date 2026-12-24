@@ -40,9 +40,6 @@ describe("Bug #213: Window movement directions", () => {
     monitorNode = monitor;
     monitorNode.layout = LAYOUT_TYPES.HSPLIT;
     monitorNode.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-
-    // Make current monitor node available
-    ctx.extWm.currentMonWsNode = monitorNode;
   });
 
   afterEach(() => {

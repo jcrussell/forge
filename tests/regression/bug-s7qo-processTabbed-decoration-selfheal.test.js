@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
+import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createTreeFixture,
   getWorkspaceAndMonitor,
@@ -23,7 +23,6 @@ describe("Bug forge-s7qo: a render recreates a dropped decoration", () => {
       fullExtWm: true,
       settings: { "tiling-mode-enabled": true, "showtab-decoration-enabled": true },
     });
-    ctx.extWm.currentMonWsNode = ctx.tree.nodeWorkpaces[0].getNodeByType(NODE_TYPES.MONITOR)[0];
   });
 
   it("drops the decoration on a throw, then rebuilds it on the next render", () => {

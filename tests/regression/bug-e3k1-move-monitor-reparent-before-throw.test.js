@@ -32,7 +32,6 @@ describe("forge-e3k1: cross-monitor move does not reparent before the window mov
     });
     monA = getWorkspaceAndMonitor(ctx, 0, 0).monitor;
     monB = getWorkspaceAndMonitor(ctx, 0, 1).monitor;
-    ctx.extWm.currentMonWsNode = monA;
   });
 
   afterEach(() => {

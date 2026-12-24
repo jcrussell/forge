@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
+import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createTreeFixture,
   getMonitors,
@@ -26,7 +26,6 @@ describe("a window that changes group has a tab in the one it joins", () => {
       settings: { "tiling-mode-enabled": true, "showtab-decoration-enabled": true },
     });
     const monitor = getMonitors(ctx)[0];
-    ctx.extWm.currentMonWsNode = ctx.tree.nodeWorkpaces[0].getNodeByType(NODE_TYPES.MONITOR)[0];
     target = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
     source = createContainerNode(monitor, LAYOUT_TYPES.STACKED);
   });
