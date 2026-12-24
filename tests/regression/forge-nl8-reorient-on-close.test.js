@@ -20,7 +20,6 @@ import { Bin } from "../mocks/gnome/St.js";
 describe("forge-nl8: re-orient split container on close (opt-in)", () => {
   function build(settings) {
     const ctx = createTreeFixture({ fullExtWm: true, settings });
-    ctx.extWm.currentMonWsNode = ctx.tree.nodeWorkpaces[0].getNodeByType(NODE_TYPES.MONITOR)[0];
     return ctx;
   }
 

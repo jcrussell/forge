@@ -51,8 +51,6 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
     monitor0Ws1 = mon0Ws1;
     monitor0Ws1.layout = LAYOUT_TYPES.HSPLIT;
     monitor0Ws1.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-
-    ctx.extWm.currentMonWsNode = monitor0Ws0;
   });
 
   afterEach(() => {

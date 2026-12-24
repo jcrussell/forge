@@ -283,7 +283,6 @@ export function createTreeFixture(options = {}) {
       movePointerWith: vi.fn(),
       getPointer: vi.fn(() => [100, 100]),
       focusMetaWindow: null,
-      currentMonWsNode: null,
       rectForMonitor: vi.fn(() => ({ x: 0, y: 0, width: 1920, height: 1080 })),
       sameParentMonitor: vi.fn(() => true),
       floatingWindow: vi.fn(() => false),
@@ -330,7 +329,6 @@ export function createWorkspaceManagerFixture(options = {}) {
   const mockTree = {
     addWorkspace: vi.fn(() => true),
     removeWorkspace: vi.fn(() => true),
-    nodeWorkpaces: [],
     findNode: vi.fn(),
   };
 

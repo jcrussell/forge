@@ -26,7 +26,7 @@ describe("Tree", () => {
   describe("Constructor", () => {
     it("should initialize workspaces", () => {
       // Should have created workspace nodes
-      const workspaces = ctx.tree.nodeWorkpaces;
+      const workspaces = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE);
       expect(workspaces.length).toBeGreaterThan(0);
     });
   });
@@ -39,7 +39,7 @@ describe("Tree", () => {
     });
 
     it("should find workspace node", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
+      const workspaces = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE);
       if (workspaces.length > 0) {
         const ws = workspaces[0];
         const found = ctx.tree.findNode(ws.nodeValue);
@@ -89,7 +89,7 @@ describe("Tree", () => {
     });
 
     it("should set node settings from tree", () => {
-      const workspace = ctx.tree.nodeWorkpaces[0];
+      const workspace = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0];
       const newNode = ctx.tree.createNode(workspace.nodeValue, NODE_TYPES.CON, new St.Bin());
 
       expect(newNode.settings).toBe(ctx.tree.settings);
@@ -121,24 +121,6 @@ describe("Tree", () => {
       // Both should be children of monitor
       expect(monitor.childNodes).toContain(node1);
       expect(monitor.childNodes).toContain(node2);
-    });
-  });
-
-  describe("nodeWorkspaces", () => {
-    it("should return all workspace nodes", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
-
-      expect(Array.isArray(workspaces)).toBe(true);
-      workspaces.forEach((ws) => {
-        expect(ws.nodeType).toBe(NODE_TYPES.WORKSPACE);
-      });
-    });
-
-    it("should find workspaces initialized in constructor", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
-
-      // Should have at least one workspace (from mock returning 1)
-      expect(workspaces.length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -174,7 +156,7 @@ describe("Tree", () => {
 
     it("find the nodes of a workspace and of a monitor on it", () => {
       const [ws0, ws1] = ctx.workspaces;
-      const ws1Node = ctx.tree.nodeWorkpaces[1];
+      const ws1Node = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[1];
 
       expect(ctx.tree.workspaceNode(ws1)).toBe(ws1Node);
       expect(ctx.tree.monitorNode(ws1, 1)).toBe(getWorkspaceAndMonitor(ctx, 1, 1).monitor);
@@ -201,21 +183,21 @@ describe("Tree", () => {
     it("should add new workspace", () => {
       const ws = appendWorkspace();
 
-      const initialCount = ctx.tree.nodeWorkpaces.length;
+      const initialCount = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length;
       const result = ctx.tree.addWorkspace(ws);
 
       expect(result).toBe(true);
-      expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount + 1);
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length).toBe(initialCount + 1);
       expect(ctx.tree.workspaceNode(ws).nodeValue).toBe(ws);
     });
 
     it("should not add duplicate workspace", () => {
-      const initialCount = ctx.tree.nodeWorkpaces.length;
+      const initialCount = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length;
 
       const result = ctx.tree.addWorkspace(ctx.workspaces[0]);
 
       expect(result).toBe(false);
-      expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount);
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length).toBe(initialCount);
     });
 
     it("should set workspace layout to HSPLIT", () => {
@@ -249,11 +231,11 @@ describe("Tree", () => {
 
   describe("removeWorkspace", () => {
     it("should remove existing workspace", () => {
-      const initialCount = ctx.tree.nodeWorkpaces.length;
+      const initialCount = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length;
 
-      ctx.tree.removeWorkspace(ctx.tree.nodeWorkpaces[0]);
+      ctx.tree.removeWorkspace(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0]);
 
-      expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount - 1);
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length).toBe(initialCount - 1);
     });
 
     it("should remove workspace from tree", () => {
@@ -267,7 +249,7 @@ describe("Tree", () => {
 
   describe("Tree Structure Integrity", () => {
     it("should maintain parent-child relationships", () => {
-      const workspace = ctx.tree.nodeWorkpaces[0];
+      const workspace = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0];
       const monitors = workspace.getNodeByType(NODE_TYPES.MONITOR);
 
       monitors.forEach((monitor) => {

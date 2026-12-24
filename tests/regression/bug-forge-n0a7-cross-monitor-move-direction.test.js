@@ -30,7 +30,6 @@ describe("Bug forge-n0a7: middle child crosses monitors in the move direction", 
     ctx = createTreeFixture({ fullExtWm: true, globals: { display: { monitorCount: 2 } } });
     leftMon = getWorkspaceAndMonitor(ctx, 0, 0).monitor;
     rightMon = getWorkspaceAndMonitor(ctx, 0, 1).monitor;
-    ctx.extWm.currentMonWsNode = leftMon;
   });
 
   afterEach(() => ctx.cleanup());
