@@ -136,11 +136,6 @@ String(global.window_group.get_children().filter((a) =>
 """
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="forge-m6pu",
-)
 def test_last_tab_left_by_a_send_has_no_bar(desk, workspaces):
     """docs/user/layouts.md, auto exit tabbed tiling: a group left with one tab is a split
     again, however the others left it."""

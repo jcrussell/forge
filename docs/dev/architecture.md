@@ -85,10 +85,10 @@ container the anchor was in. A close is `removeNode`: a detach that also gives a
 the split that suits its shape, and picks where the next window attaches. A monitor or workspace
 never moves, and `detach` refuses one with a logged error.
 
-One exception is `Tree.rehome`, which moves whole subtrees to another workspace's or monitor's
-node without a detach ([hazards.md § 12](hazards.md#12-tree-surgery-outside-the-tree)). Two operations
-inside `tree.js` need none either: a swap trades two windows' places and shares, and a split wraps a
-node where it is.
+`Tree.rehome` is for windows that Mutter reports on another workspace or monitor than their node's,
+as after a send to another workspace. It moves whole subtrees at once and settles the place they left
+by the same rule. Two operations inside `tree.js` need no
+detach: a swap trades two windows' places and shares, and a split wraps a node where it is.
 
 A detached node must land. A drop therefore checks that its target is a tile before it takes
 the dragged window out, since the target can start to float during the drag.
@@ -110,8 +110,7 @@ changes which children tile or where they are:
   others keep their proportions (i3's `con_fix_percent`).
 - When a tile leaves, the rest take its share.
 
-`detach`, `attach`, `resetShares` and `setShares` settle what they touch. `rehome` settles where the
-nodes land, and its caller settles the place they left.
+`detach`, `attach`, `rehome`, `resetShares` and `setShares` settle what they touch.
 `processFloats` settles every window's container on each render once the modes are decided, and
 minimizing or restoring a window settles at once.
 
