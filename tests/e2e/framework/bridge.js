@@ -2114,7 +2114,7 @@
             decorations++;
             const con = strips.get(a);
             // Up to v2026.12 a split keeps the hidden strip of the group it was
-            const spare = !r.titleBars && con && !con.isStackedOrTabbed() && !a.visible;
+            const spare = con && !r.titleBars && !con.isStackedOrTabbed() && !a.visible;
             if (spare) continue;
             if (!con || !con.isStackedOrTabbed())
               violations.push({
