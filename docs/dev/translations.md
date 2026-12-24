@@ -24,42 +24,24 @@ const label = _("Tiling");
 key — translators fill in their names there; leave the `_("translator-credits")`
 call as-is.
 
-## The pipeline
+## Changing strings
 
-| File | Role | Tracked? |
-| --- | --- | --- |
-| `po/forge.pot` | Template — every translatable string, no translations. Generated from source. | yes |
-| `po/<lang>.po` | One catalog per language (msgid → msgstr). | yes |
-| `po/<lang>.mo` | Compiled binary catalog. Build artifact. | no (`.gitignore`) |
-
-Three Makefile targets:
-
-- **`make compilemsgs`** (runs inside `make build`/`dev`/`prod`) — compiles
-  `po/*.po` → `.mo` only. **It never rewrites `.po`/`.pot`.** This is the key
-  property: a normal build leaves `po/` untouched, so it stops showing as
-  "always modified."
-- **`make update-pot`** — regenerates `po/forge.pot` from source via `xgettext`.
-  Uses `--add-location=file` (file-only source comments, no line numbers) and
-  `--sort-by-file` over a sorted file list, and strips `POT-Creation-Date`, so the
-  output is **deterministic** — re-running with no string changes is byte-identical.
-- **`make update-po`** — `update-pot`, then `msgmerge` the template into each
-  `po/<lang>.po`.
-
-### Developer workflow
-
-When you add or change a `_("...")` string:
+After you add or change a `_("...")` string, or a summary or description in the settings schema, refresh the template and commit it with your code:
 
 ```bash
-make update-pot      # refresh the template
-git add po/forge.pot # commit it with your code change
+make update-pot
+git add po/forge.pot
 ```
 
-That's it for the source side. A language whose `.po` lags the template just falls
-back to the English source string at runtime until a translator fills it in;
-nothing breaks.
+`po/forge.pot` is the template, and `po/<lang>.po` holds each language's translations. A string that a language
+hasn't translated yet shows in English.
 
-Until [Weblate](#weblate-not-active) is active, run `make update-po` to fold new
-strings into every `po/<lang>.po`; translators edit those files directly.
+`make update-po` merges the template into every `po/<lang>.po`, for translators to edit directly. Run it to fold in
+new strings until [Weblate](#weblate-not-active) is active.
+
+A normal build compiles the `.po` files and never rewrites them. `make update-pot` gives the same output when no
+string has changed: it leaves out line numbers and the creation date, so the template changes only when a string
+or its file does.
 
 ## Weblate (not active)
 

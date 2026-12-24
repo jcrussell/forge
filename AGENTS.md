@@ -9,7 +9,7 @@ i3/sway-style. Entry points are `extension.js` and `prefs.js`; the code is in `l
   pass.
 - **How the code works:** [docs/dev/](docs/README.md#developer-reference). Read
   [hazards.md](docs/dev/hazards.md) before touching window, actor, signal or timer code.
-- **Tests:** [tests/README.md](tests/README.md) and [tests/e2e/README.md](tests/e2e/README.md).
+- **Tests:** [docs/dev/testing.md](docs/dev/testing.md) and [docs/dev/fuzzing.md](docs/dev/fuzzing.md).
 - **User-facing behavior:** [docs/user/](docs/README.md#user-guide). Update it when
   behavior changes.
 
