@@ -50,15 +50,16 @@ jobs:
             VERSIONS=$(jq -c '.supported_fedora' tests/e2e/gnome-versions.json)
           fi
           # Every version on Wayland, and the x11_fedora ones on X11 too
-          MATRIX=$(jq -c --argjson versions "$VERSIONS" '. as {$x11_fedora, $two_monitors_fedora}
+          MATRIX=$(jq -c --argjson versions "$VERSIONS" '. as {$fedora_to_gnome, $x11_fedora, $two_monitors_fedora}
             | {include: [$versions[] as $v
               | ("wayland", (select($x11_fedora | index($v)) | "x11"))
-              | {fedora_version: $v, session: .,
+              | {fedora_version: $v, gnome: $fedora_to_gnome[$v | tostring], session: .,
                  two_monitors: (. == "wayland" and any($two_monitors_fedora[]; . == $v))}]}' \
             tests/e2e/gnome-versions.json)
           echo "matrix=$MATRIX" >> $GITHUB_OUTPUT
 
   e2e-tests:
+    name: GNOME ${{ matrix.gnome }}, ${{ matrix.session == 'x11' && 'X11' || 'Wayland' }}${{ matrix.two_monitors && ', two monitors' || '' }}
     needs: setup
     if: github.event.pull_request.draft == false
 
