@@ -131,78 +131,6 @@ export function createHorizontalLayout(tree, parent, count, options = {}) {
 }
 
 /**
- * Create multiple window nodes in a vertical layout
- *
- * @param {Object} tree - Tree instance
- * @param {Object} parent - Parent node (typically monitor)
- * @param {number} count - Number of windows to create
- * @param {Object} [options] - Options passed to createWindowNode
- * @returns {Array} Array of { nodeWindow, metaWindow } objects
- *
- * @example
- * const windows = createVerticalLayout(ctx.tree, monitor, 2);
- */
-export function createVerticalLayout(tree, parent, count, options = {}) {
-  parent.layout = LAYOUT_TYPES.VSPLIT;
-
-  return Array.from({ length: count }, (_, i) =>
-    createWindowNode(tree, parent, {
-      ...options,
-      windowOverrides: {
-        id: `win-v-${i}`,
-        ...options.windowOverrides,
-      },
-    })
-  );
-}
-
-/**
- * Create a stacked layout with multiple windows
- *
- * @param {Object} tree - Tree instance
- * @param {Object} parent - Parent node (typically monitor)
- * @param {number} count - Number of windows to create
- * @param {Object} [options] - Options passed to createWindowNode
- * @returns {Array} Array of { nodeWindow, metaWindow } objects
- */
-export function createStackedLayout(tree, parent, count, options = {}) {
-  parent.layout = LAYOUT_TYPES.STACKED;
-
-  return Array.from({ length: count }, (_, i) =>
-    createWindowNode(tree, parent, {
-      ...options,
-      windowOverrides: {
-        id: `win-s-${i}`,
-        ...options.windowOverrides,
-      },
-    })
-  );
-}
-
-/**
- * Create a tabbed layout with multiple windows
- *
- * @param {Object} tree - Tree instance
- * @param {Object} parent - Parent node (typically monitor)
- * @param {number} count - Number of windows to create
- * @param {Object} [options] - Options passed to createWindowNode
- * @returns {Array} Array of { nodeWindow, metaWindow } objects
- */
-export function createTabbedLayout(tree, parent, count, options = {}) {
-  parent.layout = LAYOUT_TYPES.TABBED;
-
-  return Array.from({ length: count }, (_, i) =>
-    createWindowNode(tree, parent, {
-      ...options,
-      windowOverrides: {
-        id: `win-t-${i}`,
-        ...options.windowOverrides,
-      },
-    })
-  );
-}
-
-/**
  * Create a tiled window node from a fixture context
  *
  * Convenience helper that combines getWorkspaceAndMonitor + createWindowNode
@@ -268,9 +196,6 @@ export default {
   createWindowNode,
   createTiledWindow,
   createHorizontalLayout,
-  createVerticalLayout,
-  createStackedLayout,
-  createTabbedLayout,
   createContainerNode,
   setPointer,
 };

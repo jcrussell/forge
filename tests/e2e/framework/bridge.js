@@ -2,7 +2,7 @@
 //
 // Installed ONCE per ShellProxy connection into gnome-shell's persistent Eval global as
 // `globalThis._forgeTestBridge`, then invoked by thin Python call sites in shell_proxy.py
-// (e.g. `globalThis._forgeTestBridge.getTreeStructure()`). Centralizes the three things that
+// (e.g. `globalThis._forgeTestBridge.getForgeTree()`). Centralizes the three things that
 // were copy-pasted across ~15 tree-query Shell.Eval snippets: Forge root resolution, the
 // {x,y,width,height} rect projection, and the recursive tree walk (as a few small combinators,
 // NOT one universal walker).
@@ -188,14 +188,10 @@
   }
 
   // Nested-object build. project(node, mappedChildren) -> object. Children are mapped first
-  // (depth-first). maxDepth null = unbounded (get_forge_tree); a number caps depth, returning
-  // null past it (get_tree_structure uses 10) — the null lands in the parent's children array,
-  // matching the original serializeNode behavior. Absorbs the two divergent serializeNodes.
-  function mapTree(node, project, maxDepth, depth) {
-    depth = depth || 0;
+  // (depth-first).
+  function mapTree(node, project) {
     if (!node) return null;
-    if (maxDepth != null && depth > maxDepth) return null;
-    const children = (node.childNodes || []).map((c) => mapTree(c, project, maxDepth, depth + 1));
+    const children = (node.childNodes || []).map((c) => mapTree(c, project));
     return project(node, children);
   }
 
@@ -216,24 +212,6 @@
     mapTree,
 
     // === POC methods (Phase 2) — one per combinator. Byte-identical to their old inline bodies. ===
-
-    // firstMatch — was get_forge_node_for_window (shell_proxy.py:362)
-    getForgeNodeForWindow(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const node = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!node) return JSON.stringify(null);
-        return JSON.stringify({
-          nodeType: node.nodeType,
-          layout: node.layout,
-          parentLayout: node.parentNode?.layout,
-          rect: node.rect, // raw (the original did NOT project here)
-        });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
 
     // forge-kvao/forge-s6g: shadow get_min_size (a client size) on the LEFTMOST window of a
     // class so the min-size redistribution can be exercised deterministically in
@@ -307,25 +285,6 @@
       }
     },
 
-    // mapTree — was get_tree_structure (shell_proxy.py:1109), depth guard 10
-    getTreeStructure() {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const project = (node, children) => ({
-          nodeType: node.nodeType,
-          layout: node.layout,
-          childCount: node.childNodes ? node.childNodes.length : 0,
-          wmClass: node.nodeValue?.get_wm_class?.() || null,
-          title: node.nodeValue?.title || null,
-          children: children,
-        });
-        return JSON.stringify(mapTree(r, project, 10));
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
-
     // reduceTree — was count_tiled_windows_of_class (shell_proxy.py:520). Visits all nodes;
     // counts WINDOW nodes of the class whose mode !== 'FLOAT'.
     countTiledWindowsOfClass(wmClass) {
@@ -362,7 +321,7 @@
           windowTitle: node.nodeValue?.title || null,
           wmClass: node.nodeValue?.get_wm_class ? node.nodeValue.get_wm_class() : null,
         });
-        return JSON.stringify(mapTree(r, project, null));
+        return JSON.stringify(mapTree(r, project));
       } catch (e) {
         return JSON.stringify({ error: e.message });
       }
@@ -438,53 +397,6 @@
       }
     },
 
-    // firstMatch by class + projection — was get_node_for_window (shell_proxy.py:1007)
-    getNodeForWindow(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode) return JSON.stringify({ error: "Window not found in tree" });
-        const parent = windowNode.parentNode;
-        return JSON.stringify({
-          nodeType: windowNode.nodeType,
-          layout: windowNode.layout,
-          parentNodeType: parent?.nodeType || null,
-          parentLayout: parent?.layout || null,
-          siblingCount: parent ? parent.childNodes.length : 0,
-          rect: rect(windowNode.rect),
-        });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
-
-    // firstMatch by class — was get_parent_layout (shell_proxy.py:1049)
-    getParentLayout(wmClass) {
-      try {
-        const r = root();
-        if (!r) return "ERROR";
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode) return "NO_NODE";
-        return windowNode.parentNode.layout || "UNKNOWN";
-      } catch (e) {
-        return "ERROR";
-      }
-    },
-
-    // firstMatch by class — was get_sibling_count (shell_proxy.py:1077)
-    getSiblingCount(wmClass) {
-      try {
-        const r = root();
-        if (!r) return "ERR_NO_ROOT";
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode) return "0";
-        return String(windowNode.parentNode.childNodes.length);
-      } catch (e) {
-        return "0";
-      }
-    },
-
     // bespoke path-threading search (NOT firstMatch) — was get_focused_node_path
     // (shell_proxy.py:1142). Returns the path array from root to the focused window.
     getFocusedNodePath() {
@@ -542,25 +454,6 @@
         }
         metaWindow.activate(global.get_current_time());
         return JSON.stringify({ id: metaWindow.get_id() });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
-
-    // firstMatch by class + sibling projection — was get_window_siblings (shell_proxy.py:1177)
-    getWindowSiblings(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode) return JSON.stringify([]);
-        const siblings = windowNode.parentNode.childNodes.map((sibling) => ({
-          nodeType: sibling.nodeType,
-          wmClass: sibling.nodeValue?.get_wm_class?.() || null,
-          rect: rect(sibling.rect),
-          childCount: sibling.childNodes ? sibling.childNodes.length : 0,
-        }));
-        return JSON.stringify(siblings);
       } catch (e) {
         return JSON.stringify({ error: e.message });
       }
@@ -1240,28 +1133,6 @@
       }
     },
 
-    // firstMatch by class + reduceTree descendant count — was get_container_children_count
-    // (shell_proxy.py:1451). countDescendants(parent) = nodes in parent's subtree, excluding
-    // parent itself; reduceTree counts parent + descendants, so subtract 1.
-    getContainerChildrenCount(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode)
-          return JSON.stringify({ error: "Window or parent not found" });
-        const parent = windowNode.parentNode;
-        const totalDescendants = reduceTree(parent, (acc) => ({ acc: acc + 1 }), 0) - 1;
-        return JSON.stringify({
-          directChildren: parent.childNodes.length,
-          totalDescendants: totalDescendants,
-          parentLayout: parent.layout,
-          parentNodeType: parent.nodeType,
-        });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
     // === Non-tree query + action methods (widen). Use global.*/forgeExt()/Meta, not the
     // tree. Each byte-identical to its old inline body, including the absence of a try/catch
     // where the original had none. ===
@@ -1460,19 +1331,6 @@
         const wp = ext.extWm.windowProps;
         const ov = wp && wp.overrides ? wp.overrides : [];
         return JSON.stringify(ov.map((o) => o.wmClass));
-      } catch (e) {
-        return "[]";
-      }
-    },
-
-    // was get_float_overrides (configMgr.windowProps, re-parsed each access)
-    getFloatOverrides() {
-      try {
-        const ext = forgeExt();
-        if (!ext || !ext.configMgr) return "[]";
-        const props = ext.configMgr.windowProps;
-        const overrides = props && props.overrides ? props.overrides : [];
-        return JSON.stringify(overrides);
       } catch (e) {
         return "[]";
       }

@@ -1,9 +1,10 @@
-"""Which windows float (docs/user/rules.md): what a rule in rules.json matches, which rule
-wins, and what a window floats for without one.
+"""When the window rules (docs/user/rules.md) take effect on open windows, and what a
+window floats for without one. What a rule matches and which one wins is checked in
+tests/unit/extension/rules.test.js.
 
 The windows stay open while rules.json changes, as when a user edits it and presses
-Super+Shift+R. Each rule is judged by the layout on screen: beside a window that tiles
-anyway, a window that tiles takes half of the work area and one that floats takes none.
+Super+Shift+R. The layout on screen tells: beside a window that tiles anyway, a window
+that tiles takes half of the work area and one that floats takes none.
 """
 
 import subprocess
@@ -117,29 +118,6 @@ def _expect(shell_proxy, tiled, floating=()):
         return None
     except WaitTimeoutError as e:
         return str(e)
-
-
-def _check_rules(profile, anchor, window, cases):
-    """For each (name, rules, "float" or "tile"): put the window in the other state with a
-    plain class rule, apply the rules, and look at it."""
-    shell, wrong = profile.shell, []
-    for name, rules, expected in cases:
-        for step, overrides, state in (
-            ("before", [TILE_APP] if expected == "float" else [FLOAT_APP], None),
-            ("after", rules, expected),
-        ):
-            state = state or ("tile" if expected == "float" else "float")
-            profile.write("rules.json", {"overrides": overrides})
-            profile.reload()
-            error = (
-                _expect(shell, [anchor, window])
-                if state == "tile"
-                else _expect(shell, [anchor], [window])
-            )
-            if error:
-                wrong.append(f"{name} ({step}): should {state}: {error}")
-                break
-    assert not wrong, "\n".join(wrong)
 
 
 class TestReloadOnOpenWindows:

@@ -5,8 +5,7 @@ Provides utilities to read and modify Forge extension settings
 for testing different configurations.
 """
 
-import subprocess
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import gi
 
@@ -250,10 +249,6 @@ class ForgeSettings:
         """Enable or disable tabbed tiling mode."""
         self.set("tabbed-tiling-mode-enabled", enabled)
 
-    def set_preview_hint_enabled(self, enabled: bool) -> None:
-        """Enable or disable tiling preview hints."""
-        self.set("preview-hint-enabled", enabled)
-
     def set_focus_border_toggle(self, enabled: bool) -> None:
         """Enable or disable focus border."""
         self.set("focus-border-toggle", enabled)
@@ -262,58 +257,12 @@ class ForgeSettings:
         """Set the gap size between windows."""
         self.set("window-gap-size", size)
 
-    def set_window_gap_hidden_on_single(self, enabled: bool) -> None:
-        """Set whether to hide gaps when only one window is present."""
-        self.set("window-gap-hidden-on-single", enabled)
-
     # Keybinding methods
-
-    def get_keybinding(self, action: str) -> List[str]:
-        """
-        Get the keybinding for an action.
-
-        Args:
-            action: The action name (e.g., 'window-focus-left').
-
-        Returns:
-            List of keybinding strings.
-        """
-        if not self._keybinding_settings:
-            raise GSettingsError("Keybinding settings not available")
-
-        try:
-            return self._keybinding_settings.get_strv(action)
-        except GLib.Error as e:
-            raise GSettingsError(f"Failed to get keybinding '{action}': {e.message}")
-
-    def set_keybinding(self, action: str, keybindings: List[str]) -> None:
-        """
-        Set the keybinding for an action.
-
-        Args:
-            action: The action name.
-            keybindings: List of keybinding strings.
-        """
-        if not self._keybinding_settings:
-            raise GSettingsError("Keybinding settings not available")
-
-        # Store original
-        if action not in self._original_keybindings:
-            try:
-                self._original_keybindings[action] = self._keybinding_settings.get_value(action)
-            except GLib.Error:
-                pass
-
-        try:
-            self._keybinding_settings.set_strv(action, keybindings)
-        except GLib.Error as e:
-            raise GSettingsError(f"Failed to set keybinding '{action}': {e.message}")
 
     def set_keybinding_string(self, key: str, value: str) -> None:
         """Set a STRING key in the keybindings schema (e.g. mod-mask-mouse-tile).
 
-        set_keybinding() is strv-only; this covers the schema's plain string
-        keys. The original value is captured for restore_all() the same way. With a
+        restore_all() puts the original value back. With a
         shell proxy the write goes through the extension, which has it on return: a
         write from here can arrive after the next key press or motion.
         """
@@ -334,67 +283,3 @@ class ForgeSettings:
             self._keybinding_settings.set_string(key, value)
         except GLib.Error as e:
             raise GSettingsError(f"Failed to set keybinding string '{key}': {e.message}")
-
-    def disable_keybinding(self, action: str) -> None:
-        """
-        Disable a keybinding.
-
-        Args:
-            action: The action name to disable.
-        """
-        self.set_keybinding(action, [])
-
-    def enable_default_keybindings(self) -> None:
-        """Reset all keybindings to defaults."""
-        if not self._keybinding_settings:
-            return
-
-        # Get all keys and reset them
-        schema = self._keybinding_settings.get_property("settings-schema")
-        for key in schema.list_keys():
-            self._keybinding_settings.reset(key)
-
-
-def gsettings_cli_get(schema: str, key: str) -> str:
-    """
-    Get a GSettings value using the gsettings CLI tool.
-
-    Useful as a fallback when PyGObject isn't available.
-
-    Args:
-        schema: The schema ID.
-        key: The key to get.
-
-    Returns:
-        The value as a string.
-    """
-    try:
-        result = subprocess.run(
-            ["gsettings", "get", schema, key],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        return result.stdout.strip()
-    except subprocess.CalledProcessError as e:
-        raise GSettingsError(f"gsettings get failed: {e.stderr}")
-
-
-def gsettings_cli_set(schema: str, key: str, value: str) -> None:
-    """
-    Set a GSettings value using the gsettings CLI tool.
-
-    Args:
-        schema: The schema ID.
-        key: The key to set.
-        value: The value as a string (must be in GSettings format).
-    """
-    try:
-        subprocess.run(
-            ["gsettings", "set", schema, key, value],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except subprocess.CalledProcessError as e:
-        raise GSettingsError(f"gsettings set failed: {e.stderr}")
