@@ -212,9 +212,8 @@ Nodes move through `Tree.detach` and `Tree.attach`
   (`Tree-operations-property.test.js`) runs the commands, drops, floats and minimizes, and
   checks `verifyIntegrity` after each step.
 - **Runtime:** `verifyIntegrity` reports `empty-con`, `con-chain` and `monitor-children`.
-- **Gap:** `Tree.rehome` moves whole subtrees without a detach. It settles shares and
-  flattens a chain, but does nothing else of detach's clean-up. The lint misses an alias
-  passed as an argument, destructured or picked by a ternary.
+- **Gap:** the lint misses an alias passed as an argument, destructured or picked by a
+  ternary.
 
 ### 13. Grab state spread over the window manager and the nodes
 
