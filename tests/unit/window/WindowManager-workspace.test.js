@@ -14,7 +14,6 @@ import { WindowType } from "../../mocks/gnome/Meta.js";
  * Tests for workspace-related operations including:
  * - getWindowsOnWorkspace(): Get windows on a specific workspace
  * - isActiveWindowWorkspaceTiled(): Check if window's workspace allows tiling
- * - isCurrentWorkspaceTiled(): Check if current workspace allows tiling
  * - trackCurrentMonWs(): Track current monitor/workspace
  * - trackCurrentWindows(): Sync tree with current windows
  */
@@ -208,74 +207,6 @@ describe("WindowManager - Workspace Management", () => {
     });
   });
 
-  describe("isCurrentWorkspaceTiled", () => {
-    it("should return true when current workspace is not skipped", () => {
-      ctx.settings.get_string.mockImplementation((key) => {
-        if (key === "workspace-skip-tile") return "1,2";
-        return "";
-      });
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(0);
-
-      const result = wm().isCurrentWorkspaceTiled();
-
-      expect(result).toBe(true);
-    });
-
-    it("should return false when current workspace is skipped", () => {
-      ctx.settings.get_string.mockImplementation((key) => {
-        if (key === "workspace-skip-tile") return "0,2";
-        return "";
-      });
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(0);
-
-      const result = wm().isCurrentWorkspaceTiled();
-
-      expect(result).toBe(false);
-    });
-
-    it("should handle empty skip list", () => {
-      ctx.settings.get_string.mockImplementation((key) => {
-        if (key === "workspace-skip-tile") return "";
-        return "";
-      });
-
-      const result = wm().isCurrentWorkspaceTiled();
-
-      expect(result).toBe(true);
-    });
-
-    it("should check different workspaces correctly", () => {
-      ctx.settings.get_string.mockImplementation((key) => {
-        if (key === "workspace-skip-tile") return "1";
-        return "";
-      });
-
-      // Workspace 0
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(0);
-      expect(wm().isCurrentWorkspaceTiled()).toBe(true);
-
-      // Workspace 1 (skipped)
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(1);
-      expect(wm().isCurrentWorkspaceTiled()).toBe(false);
-
-      // Workspace 2
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(2);
-      expect(wm().isCurrentWorkspaceTiled()).toBe(true);
-    });
-
-    it("should handle whitespace in skip list", () => {
-      ctx.settings.get_string.mockImplementation((key) => {
-        if (key === "workspace-skip-tile") return " 0 , 2 ";
-        return "";
-      });
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(0);
-
-      const result = wm().isCurrentWorkspaceTiled();
-
-      expect(result).toBe(false);
-    });
-  });
-
   describe("trackCurrentMonWs", () => {
     it("should track monitor and workspace for focused window", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
@@ -384,21 +315,6 @@ describe("WindowManager - Workspace Management", () => {
   });
 
   describe("Workspace Integration", () => {
-    it("should correctly identify tiled vs skipped workspaces", () => {
-      ctx.settings.get_string.mockImplementation((key) => {
-        if (key === "workspace-skip-tile") return "1";
-        return "";
-      });
-
-      // Workspace 0 should be tiled
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(0);
-      expect(wm().isCurrentWorkspaceTiled()).toBe(true);
-
-      // Workspace 1 should be skipped (floating)
-      global.workspace_manager.get_active_workspace_index.mockReturnValue(1);
-      expect(wm().isCurrentWorkspaceTiled()).toBe(false);
-    });
-
     it("should handle workspace with mixed window modes", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 

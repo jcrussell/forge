@@ -7,7 +7,6 @@ import { createTreeFixture } from "../../mocks/helpers/index.js";
  * MonitorManager unit tests, on a real Tree:
  * - addMonitor(): a MONITOR node per monitor under a workspace node, carrying
  *   its monitor index, split to suit the monitor's shape
- * - getMonitorCount(): the number of monitors
  */
 describe("MonitorManager", () => {
   let ctx, tree, monitorManager;
@@ -17,7 +16,7 @@ describe("MonitorManager", () => {
       globals: { display: { monitorCount: monitorGeometries.length, monitorGeometries } },
     });
     tree = ctx.tree;
-    monitorManager = tree.monitorManager;
+    monitorManager = tree._monitorManager;
   };
   const landscape = (x) => ({ x, y: 0, width: 1920, height: 1080 });
   const portrait = (x) => ({ x, y: 0, width: 1080, height: 1920 });
@@ -36,15 +35,6 @@ describe("MonitorManager", () => {
 
   afterEach(() => {
     ctx.cleanup();
-  });
-
-  describe("getMonitorCount()", () => {
-    it("returns the number of monitors from display", () => {
-      expect(monitorManager.getMonitorCount()).toBe(2);
-
-      global.display.get_n_monitors.mockReturnValue(3);
-      expect(monitorManager.getMonitorCount()).toBe(3);
-    });
   });
 
   describe("addMonitor()", () => {
