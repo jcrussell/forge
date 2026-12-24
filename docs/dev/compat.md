@@ -1,33 +1,19 @@
 # Mutter API compatibility
 
-Forge supports GNOME Shell 45+. Several `Meta.Window` APIs changed signature across
-releases (most at Mutter 49). **All version drift is centralized in
-`lib/extension/compat.js`** as small dispatch shims; callers do
-`import * as Compat from "./compat.js"` and use `Compat.<shim>(window)`.
+Forge supports GNOME Shell 45 and later. Several `Meta.Window` APIs changed between releases, most of
+them at Mutter 49, and GNOME 46, 48 and 51 changed St and Clutter. **`lib/extension/compat.js` holds every
+call that differs**, as one small function per API. Callers use `Compat.<shim>(window)`.
 
-## The pattern
+A shim branches on a constant such as `IS_MUTTER_49_PLUS`. GNOME Shell and Mutter share a version, so the
+shell's major version says what Mutter can do. Dispatching on the version rather than with `try/catch`
+is deliberate: it costs no exception on the hot path, and records which API arrived when.
 
-```js
-const SHELL_MAJOR = parseInt(PACKAGE_VERSION.split(".")[0], 10);   // shell-version.js
-export const IS_MUTTER_49_PLUS = SHELL_MAJOR >= 49;                // compat.js (imports SHELL_MAJOR)
-```
-
-GNOME Shell and Mutter share a version (same release cycle), so the Shell major
-version is a reliable Mutter-capability gate. Each shim is a plain exported function
-that branches on an `IS_MUTTER_NN_PLUS` constant. Version dispatch (not
-`try/catch`) is deliberate: it reads clearly, costs no exception on the hot path,
-and self-documents which API landed where.
-
-`compat.js` holds one shim per drifted API; read it for the current set. GNOME 48
-and 51 also changed St and Clutter (`vertical` → `orientation`, the Clutter backend
-getter); those shims live there too.
-
-## Drift map (reference)
+## Drift map
 
 `meta_window_*` across the tags Forge supports:
 
 - `maximize` / `unmaximize`: **48** `(window, flags)` → **49+** `(window)` no-arg
-  (flags now set separately via `set_maximize_flags` / `set_unmaximize_flags`).
+  (partial maximizes go through `set_maximize_flags` / `set_unmaximize_flags`).
 - `get_maximized` (returns `MetaMaximizeFlags`): **removed at 49**; replaced by
   `is_maximized()` (gboolean) and `get_maximize_flags()`.
 - `set_unmaximize_flags` (**49+**) **early-returns** unless the window was actually
@@ -45,27 +31,39 @@ getter); those shims live there too.
   Wayland tile-inference bug.
 - `get_min_size` / `get_max_size`: **added at 50** (mutter 881a00d25f). Before that
   no `meta_window_*` API exposes a window's size hints, so minimum-size-aware tiling
-  (`Tree._minSizeInOrientation`) is off on 45–49. There never was a
-  `get_size_hints()`; the e2e `test_real_window_reports_min_size` asserts both on
-  every lane, and the min-size layout test skips before 50. The hints are a **client** size (Wayland adds the CSD
-  `custom_frame_extents`, `meta-window-wayland.c`), and Mutter's own constraints
-  convert them with `client_rect_to_frame_rect`; `getMinFrameSize` does the same.
-- `begin_grab_op` signature changed at 49, but Forge doesn't call it from GJS — no
-  impact.
+  (`Tree._minSizeInOrientation`) is off on 45–49. The hints are a **client** size (Wayland adds the CSD
+  `custom_frame_extents`), and Mutter's own constraints convert them with `client_rect_to_frame_rect`;
+  `getMinFrameSize` does the same.
 
 ## Adding a new shim
 
 1. Add an exported function to `compat.js` with version dispatch.
 2. If it's a new cutoff, add an `IS_MUTTER_NN_PLUS` constant.
 3. Replace every callsite with the shim.
-4. **Acceptance:** `grep -nE "metaWindow\.<changed-api>" lib/extension/ extension.js`
+4. **Acceptance:** `grep -rnE "metaWindow\.<changed-api>" lib/extension/ extension.js`
    should match **only** inside `compat.js`.
-5. If the unit-test mock gains the new API, give it its version range in `VERSIONS`
-   in `tests/mocks/helpers/shellContract.js`: the e2e contract test
-   (`tests/e2e/tests/test_mock_contract.py`) checks every member and signal a mock
-   defines on the real shell, and fails on a member present outside its range or
-   missing inside it.
+5. If the unit-test mock gains the new API, give it a version range
+   ([testing.md](testing.md#mocks)).
 
 For the rare downstream-distro backport where version ≠ capability, switch that one
 shim's dispatch from the version constant to a feature check
 (`typeof w.method === "function"`) — same module, same callsites.
+
+## Supporting a new GNOME version
+
+All of these move together:
+
+1. Add the shell major to `shell-version` in `metadata.json`. Without it the extension refuses to load.
+2. In `tests/e2e/gnome-versions.json`, map the Fedora release to the GNOME version (`fedora_to_gnome`), and
+   add the release to `supported_fedora` if CI should run it. Keep the oldest, default and newest in
+   `two_monitors_fedora`. `run-tests.sh` fails when the running shell
+   doesn't match the map.
+3. In the Makefile, add the version to the `ifdef GNOME_VERSION` block, to `SUPPORTED_FEDORA_VERSIONS` if CI
+   runs it, and to the `e2e-versions` help text.
+4. Update the comments that repeat the Fedora-to-GNOME map: `Makefile`, `docker/Dockerfile.e2e`,
+   `docker/docker-compose.e2e.yml` and `.github/workflows/e2e-testing.yml`.
+5. Update the matrix in `.github/workflows/fuzz-weekly.yml`, which fuzzes the oldest, the default and the
+   newest, and one version on two monitors.
+6. Update the range in `README.md` and `AGENTS.md`.
+7. To change the *default* version, set `FEDORA_VERSION` and the help text in the Makefile, `ARG FEDORA_VERSION` in
+   `docker/Dockerfile.e2e` and the `${FEDORA_VERSION:-NN}` defaults in `docker/docker-compose.e2e.yml`.

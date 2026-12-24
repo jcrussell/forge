@@ -178,7 +178,7 @@ before your changes.
 
 For each new test, check that it **fails on the old code**: revert the fix, run the
 test, then restore the fix. A test that passes either way is vacuous
-(`tests/README.md`). If the bug only shows in a real shell, it needs an e2e test.
+(`docs/dev/testing.md`). If the bug only shows in a real shell, it needs an e2e test.
 See the e2e memories for the single-test fast loop.
 
 ## 8. Independent review
