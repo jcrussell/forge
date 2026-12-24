@@ -250,7 +250,10 @@ children also cover it (`split-not-filled`): they sit end to end along the split
 the container's origin, span the other axis and reach its far edge. `processSplit` lays
 slots out this way, so the rule guards that code against a regression rather than finding
 bugs in today's layouts. The oracle also runs the tree's own `Tree.verifyIntegrity` and
-reports the rule the walk does not check itself, a node reached twice (`duplicate-node`).
+reports the rules the walk does not check itself: the share rule in each split where
+windows tile (`share-sum`), a node reached twice (`duplicate-node`), one `WORKSPACE` node per
+workspace in index order (`workspace-sync`) and one `MONITOR` node per monitor on each
+(`monitor-children`).
 
 The tree's rects are then checked against the compositor (`bridge.fuzzFrameMismatch`):
 every window Forge tiles on the active workspace has its Mutter frame at the slot the
