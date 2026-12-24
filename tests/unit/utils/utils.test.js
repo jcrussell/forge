@@ -10,10 +10,8 @@ import {
   decomposeGrabOp,
   directionFromGrab,
   removeGapOnRect,
-  allowResizeGrabOp,
   normalizeGrabOp,
   resolveDirection,
-  oppositeDirectionOf,
   isHorizontalZone,
   isBeforeZone,
   isDesktopWindow,
@@ -222,6 +220,7 @@ describe("Utility Functions", () => {
       expect(grabMode(GrabOp.KEYBOARD_RESIZING_S)).toBe(GRAB_TYPES.RESIZING);
       expect(grabMode(GrabOp.KEYBOARD_RESIZING_E)).toBe(GRAB_TYPES.RESIZING);
       expect(grabMode(GrabOp.KEYBOARD_RESIZING_W)).toBe(GRAB_TYPES.RESIZING);
+      expect(grabMode(GrabOp.KEYBOARD_RESIZING_UNKNOWN)).toBe(GRAB_TYPES.RESIZING);
     });
 
     it("should return MOVING for move operations", () => {
@@ -238,6 +237,8 @@ describe("Utility Functions", () => {
       // The function masks off the 1024 bit before checking
       const flaggedOp = GrabOp.MOVING | 1024;
       expect(grabMode(flaggedOp)).toBe(GRAB_TYPES.MOVING);
+      expect(grabMode(GrabOp.RESIZING_SE | 1024)).toBe(GRAB_TYPES.RESIZING);
+      expect(grabMode(GrabOp.NONE | 1024)).toBe(GRAB_TYPES.UNKNOWN);
     });
   });
 
@@ -342,36 +343,6 @@ describe("Utility Functions", () => {
     });
   });
 
-  describe("allowResizeGrabOp", () => {
-    it("should return true for all resize operations", () => {
-      expect(allowResizeGrabOp(GrabOp.RESIZING_N)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_S)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_E)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_W)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_NE)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_NW)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_SE)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_SW)).toBe(true);
-    });
-
-    it("should return true for keyboard resize operations", () => {
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_N)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_S)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_E)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_W)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_UNKNOWN)).toBe(true);
-    });
-
-    it("should return false for moving operations", () => {
-      expect(allowResizeGrabOp(GrabOp.MOVING)).toBe(false);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_MOVING)).toBe(false);
-    });
-
-    it("should return false for no operation", () => {
-      expect(allowResizeGrabOp(GrabOp.NONE)).toBe(false);
-    });
-  });
-
   describe("isHorizontalZone", () => {
     it("should return true for LEFT and RIGHT", () => {
       expect(isHorizontalZone(DROP_ZONES.LEFT)).toBe(true);
@@ -445,41 +416,6 @@ describe("Utility Functions", () => {
     it("should return null for null/undefined input", () => {
       expect(resolveDirection(null)).toBeNull();
       expect(resolveDirection(undefined)).toBeNull();
-    });
-  });
-
-  describe("allowResizeGrabOp with UNCONSTRAINED flag", () => {
-    it("should allow resize ops even with the 1024 flag set", () => {
-      expect(allowResizeGrabOp(GrabOp.RESIZING_N | 1024)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_SE | 1024)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_W | 1024)).toBe(true);
-    });
-
-    it("should still reject non-resize ops with the 1024 flag set", () => {
-      expect(allowResizeGrabOp(GrabOp.MOVING | 1024)).toBe(false);
-      expect(allowResizeGrabOp(GrabOp.NONE | 1024)).toBe(false);
-    });
-  });
-
-  describe("oppositeDirectionOf", () => {
-    it("should return RIGHT for LEFT", () => {
-      expect(oppositeDirectionOf(MotionDirection.LEFT)).toBe(MotionDirection.RIGHT);
-    });
-
-    it("should return LEFT for RIGHT", () => {
-      expect(oppositeDirectionOf(MotionDirection.RIGHT)).toBe(MotionDirection.LEFT);
-    });
-
-    it("should return DOWN for UP", () => {
-      expect(oppositeDirectionOf(MotionDirection.UP)).toBe(MotionDirection.DOWN);
-    });
-
-    it("should return UP for DOWN", () => {
-      expect(oppositeDirectionOf(MotionDirection.DOWN)).toBe(MotionDirection.UP);
-    });
-
-    it("should return undefined for unknown direction", () => {
-      expect(oppositeDirectionOf(999)).toBeUndefined();
     });
   });
 
