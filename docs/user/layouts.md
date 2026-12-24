@@ -15,7 +15,7 @@ bottom). New windows join the focused container.
 - **Quarter tiling** (`auto-split-enabled`, off) picks the direction from the
   focused window's shape instead. A direction chosen with `Super+v` / `Super+z`
   still wins.
-- **Auto re-orient on close** (`auto-reorient-on-close`, off) flips a split to match
+- **Auto re-orient on close** (`auto-reorient-on-close`, off) flips a nested split to match
   its shape when a child closes, moves out or is dragged out. It overrides directions
   you set by hand.
 
@@ -47,19 +47,19 @@ container; toggling again leaves them in one flat split. Unbound by default
 
 ## Maximize
 
-Maximizing the focused tiled window works even when it shares the monitor with
-other tiled windows: the title-bar button, a double-click on the title bar,
-`Alt+F10`, the window menu, or the app maximizing itself while it has focus. The
-window keeps its place in the tree and stays maximized while it, one of its dialogs,
-a floating window or a window on another monitor has focus. Focusing another tiled
-window on the same monitor puts it back in its tile (a new window that tiles there
-usually takes focus, and `auto-unmaximize-for-tiling` unmaximizes it too), as does
-unmaximizing it. A window that opens already maximized is tiled as usual. A lone tiled window keeps its
-maximize (see `window-maximize-on-single`), and dragging a tiled window against a
-screen edge to half-tile it is undone.
+Maximizing the focused tiled window works even when it shares the monitor with other tiles. Use the title-bar
+button, a double-click on the title bar, `Alt+F10` or the window menu, or let the app maximize itself. The
+window keeps its place in the tree.
 
-Unlike fullscreen (`F11` in most apps), a maximize leaves the top bar showing and
-lasts only until focus moves to another tile.
+It stays maximized while it, one of its dialogs, a floating window or a window on another monitor has focus. It
+goes back to its tile when you unmaximize it or focus another tile on the same monitor. A new window that tiles
+there has the same effect, either by taking focus or through `auto-unmaximize-for-tiling`.
+
+A lone tiled window keeps its maximize (see [`window-maximize-on-single`](theming.md#gaps)). A window that opens
+already maximized is tiled as usual. If you kept GNOME's edge tiling, half-tiling a window against a screen edge is undone when
+other tiles share the monitor.
+
+Unlike fullscreen (`F11` in most apps), a maximize leaves the top bar showing.
 
 ## Snapping
 
@@ -73,24 +73,31 @@ as is. `Super+=` evens them out again. Unbound by default (`window-golden-ratio`
 
 ## Floating
 
-`Super+c` floats the focused window. `Super+Shift+c` always floats its app: it
-writes a [window rule](rules.md) that floats every open window of the app, above the
-tiles, and each one it opens later (or just that window, when another rule outranks
-an app-wide one). Press either again to tile. A floating
-window keeps its place in the tree and returns there when tiled again. While it
-floats, the other windows of its container fill its space and keep the sizes you
-gave them; when it tiles again it takes an equal share and they keep their
-proportions. So does a window a [window rule](rules.md) or Always on Top floats,
-and a tile you minimize and restore. A workspace or monitor set not to tile keeps
-every window's size for when it tiles again. Like any window it can end up behind a
-tile you focus later; **Always on Top mode for floating windows** in Preferences
-keeps floats above; turning it off takes off the pins it set and keeps the ones you
-set with the window menu's **Always on Top**, and so does disabling Forge. With
-tiling off, a window that floats for its own reason (a window rule, a dialog, a
-fixed size) is pinned too; one that floats only because tiling is off is not. A
-pinned float drops below a fullscreen window on its monitor, and a fullscreen float
-is not pinned; both get the pin when fullscreen ends. Some
-windows float automatically; [window rules](rules.md) control which.
+`Super+c` floats the focused window, and pressed again tiles it. `Super+Shift+c` does the same for all of its app's
+windows. Some windows float automatically. [Window rules](rules.md) control which, and what the shortcuts write.
+
+**Its place.** A floating window keeps its place in the tree and returns there when tiled again. While it floats,
+the other windows fill its space and keep their proportions. When it tiles again it takes an equal share. The same
+goes for a tile you minimize and restore. A workspace or monitor set not to tile keeps every window's size for
+when it tiles again.
+
+**Always on top.** A float can end up behind a tile you focus later. **Always on Top mode for floating windows**
+in Preferences keeps floats above:
+
+- A pinned float, other than a dialog, drops below a fullscreen window on its monitor. A fullscreen float isn't pinned. Both get the
+  pin when fullscreen ends.
+- With tiling off, only a window that floats for its own reason is pinned: a rule, a dialog, a fixed size, or a
+  workspace or monitor set not to tile.
+- Turning the setting off, or disabling Forge, removes the pins Forge set. It keeps the ones you set with the
+  window menu's **Always on Top**.
+
+A window you set to **Always on Top** yourself floats, unless a title or per-window `tile` rule tiles it.
+
+## Turning tiling off
+
+`Super+w`, or the **Tiling** switch in the top-bar menu (`tiling-mode-enabled`), floats every window where it is.
+Turning it back on tiles them again, except those that float for their own reason, such as a rule or a dialog. `Super+Shift+w` does this for the
+[current workspace](monitors.md#excluding-monitors-and-workspaces) only.
 
 ## Drag to tile
 
