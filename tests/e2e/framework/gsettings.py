@@ -313,7 +313,9 @@ class ForgeSettings:
         """Set a STRING key in the keybindings schema (e.g. mod-mask-mouse-tile).
 
         set_keybinding() is strv-only; this covers the schema's plain string
-        keys. The original value is captured for restore_all() the same way.
+        keys. The original value is captured for restore_all() the same way. With a
+        shell proxy the write goes through the extension, which has it on return: a
+        write from here can arrive after the next key press or motion.
         """
         if not self._keybinding_settings:
             raise GSettingsError("Keybinding settings not available")
@@ -324,6 +326,10 @@ class ForgeSettings:
             except GLib.Error:
                 pass
 
+        if self._shell_proxy is not None:
+            if not self._shell_proxy.set_setting(key, "s", value, of="kbdSettings"):
+                raise GSettingsError(f"Failed to set '{key}' through the extension")
+            return
         try:
             self._keybinding_settings.set_string(key, value)
         except GLib.Error as e:

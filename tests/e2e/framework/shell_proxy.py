@@ -1046,18 +1046,19 @@ class ShellProxy:
         opts = json.dumps({"src": src, "tgt": tgt, "zone": zone, "vias": vias or []})
         return self.eval("globalThis._forgeTestBridge.fuzzDragPath(%s)" % opts)
 
-    def set_setting(self, key: str, type_string: str, value: Any) -> bool:
+    def set_setting(self, key: str, type_string: str, value: Any, of: str = "settings") -> bool:
         """Write a Forge GSetting through the running extension (bridge.setSetting).
 
         Forge's 'changed' handler has run by the time this returns; a write from
         the test process would reach gnome-shell only later. `type_string` is the
-        key's GVariant type ("b", "u", "s", ...). Returns True on success.
+        key's GVariant type ("b", "u", "s", ...); `of` is "kbdSettings" for a key of
+        the keybindings schema. Returns True on success.
         """
         self._ensure_bridge()
         return (
             self.eval(
-                "globalThis._forgeTestBridge.setSetting(%s, %s, %s)"
-                % (json.dumps(key), json.dumps(type_string), json.dumps(value))
+                "globalThis._forgeTestBridge.setSetting(%s, %s, %s, %s)"
+                % tuple(json.dumps(arg) for arg in (key, type_string, value, of))
             )
             == "ok"
         )

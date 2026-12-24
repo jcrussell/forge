@@ -1283,10 +1283,10 @@
     // Write a Forge GSetting through the extension's own Gio.Settings, so its 'changed'
     // handler has run when this Eval returns (a write from the test process only reaches
     // gnome-shell on a later main-loop turn). `type` is a GVariant type string.
-    setSetting(key, type, value) {
-      const ext = forgeExt();
-      if (!ext || !ext.settings) return "no-ext";
-      ext.settings.set_value(key, new GLib.Variant(type, value));
+    setSetting(key, type, value, of = "settings") {
+      const settings = forgeExt()?.[of]; // "settings", or "kbdSettings" for the shortcuts
+      if (!settings) return "no-ext";
+      settings.set_value(key, new GLib.Variant(type, value));
       return "ok";
     },
 
