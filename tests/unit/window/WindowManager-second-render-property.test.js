@@ -52,22 +52,6 @@ const TIMEOUT_MS = 60000;
  */
 const KNOWN = [
   {
-    // processFloats pins a float lowered for a fullscreen window again
-    // (pin.js: float, DEMOTED to FORGE) and the fullscreen reconcile lowers it
-    // again, on every pass; its notify::above asks for the next pass
-    name: "a float lowered for a fullscreen window is pinned and lowered again (forge-5ejd)",
-    covers: ({ metaWindow, method, before }) =>
-      ["make_above", "unmake_above", "lower"].includes(method) &&
-      before.lowered.has(metaWindow) &&
-      windowState(metaWindow).pin === PIN.DEMOTED,
-    options: { settings: { "float-always-on-top-enabled": true } },
-    meet: ({ open, mutter }) => {
-      const tile = open();
-      open({ allows_resize: false });
-      mutter.setFullscreen(tile, true);
-    },
-  },
-  {
     // Mutter tells a minimum size only from 50 (Compat.getMinFrameSize), and
     // the mocks are an older one: move() cannot know the frame is as small as it gets
     name: "a window larger than its slot is asked for the same slot",

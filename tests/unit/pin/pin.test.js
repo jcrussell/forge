@@ -10,7 +10,7 @@ const STATES = [NONE, FORGE, DEMOTED];
 // prettier-ignore
 const EXPECTED = {
   //                     NONE       FORGE    DEMOTED
-  float:              [FORGE,     FORGE,   FORGE],
+  float:              [FORGE,     FORGE,   "-"],
   "float-fullscreen": [DEMOTED,   DEMOTED, DEMOTED],
   tile:               ["-",       NONE,    NONE],
   "fullscreen-up":    ["-",       DEMOTED, DEMOTED],
