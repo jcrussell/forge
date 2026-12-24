@@ -32,100 +32,43 @@
   const POINTER_FOCUS_POLL = "pointer-focus";
 
   // --- Forge's internals ------------------------------------------------------------------------
-  // The one place the suite reads them, so the same tests run against releases that keep them
-  // elsewhere: up to v2026.12, GLib source ids and the grab on the WindowManager, actors on tree
-  // nodes and window actors, and flags on Meta.Window. Tests reach it as
-  // globalThis._forgeTestBridge.internals. A test asserts what a user can see; what it has to
-  // ask of Forge itself goes through here.
-  const OLD_TIMER_IDS = {
-    _renderTreeSrcId: "render",
-    _reloadTreeSrcId: "reload",
-    _wsWindowAddSrcId: "window-added",
-    _windowHomeReconcileSrcId: "window-home-reconcile",
-    _queueSourceId: "event-queue",
-    _manualResizeEndId: "manual-resize-end",
-    _workspaceChangingTimeoutId: "workspace-changing",
-    _pointerFocusTimeoutId: POINTER_FOCUS_POLL,
-  };
+  // The one place the suite reads them, so a change to where Forge keeps something is a change
+  // here. Tests reach it as globalThis._forgeTestBridge.internals. A test asserts what a user
+  // can see; what it has to ask of Forge itself goes through here.
   const internals = {
     /** The names of the timeouts and idles the WindowManager has scheduled. */
     timerKeys(wm) {
-      if (wm.timers) return wm.timers.keys().map((key) => (typeof key === "string" ? key : "pin"));
-      const pins = global
-        .get_window_actors()
-        .filter((actor) => actor.meta_window?._forgeStackTimeoutId)
-        .map(() => "pin");
-      const ids = Object.keys(OLD_TIMER_IDS).filter((id) => wm[id]);
-      return [...ids.map((id) => OLD_TIMER_IDS[id]), ...pins];
+      return wm.timers.keys();
     },
 
-    /** What Forge has noted on a window: {awaitingFirstFrame, requestedRect}. */
+    /** What Forge has noted on a window (Utils.windowState), or nothing yet. */
     record(metaWindow) {
-      return (
-        metaWindow._forge ?? {
-          awaitingFirstFrame: metaWindow.forgeAwaitingFirstFrame,
-          requestedRect: metaWindow._forgeRequestedRect,
-        }
-      );
+      return metaWindow._forge ?? {};
     },
 
-    /** The grab in progress: {node, window, target, preview, state, holds(node), motion()}. */
+    /** The grab in progress (grab.js). */
     grab(wm) {
-      if (wm.grab) return wm.grab;
-      const held = () =>
-        reduceTree(
-          wm.tree,
-          (acc, n) => ({ acc: acc ?? (n.previewHint || n.grabMode ? n : null) }),
-          null
-        );
-      return {
-        get node() {
-          return wm._draggedNodeWindow ?? held();
-        },
-        get window() {
-          return this.node?.nodeValue ?? null;
-        },
-        get target() {
-          return wm.nodeWinAtPointer ?? null;
-        },
-        set target(node) {
-          wm.nodeWinAtPointer = node;
-        },
-        get preview() {
-          return held()?.previewHint ?? null;
-        },
-        get state() {
-          return this.node?.grabMode ?? null;
-        },
-        holds(node) {
-          return !!node && (node === wm._draggedNodeWindow || !!node.grabMode);
-        },
-        motion() {
-          wm._handleMoving(this.node);
-        },
-      };
+      return wm.grab;
     },
 
     /** The index of the workspace a WORKSPACE node stands for. */
     workspaceIndex(node) {
-      const { nodeValue } = node;
-      return typeof nodeValue === "string" ? Number(nodeValue.slice(2)) : nodeValue.index();
+      return node.nodeValue.index();
     },
 
     /** The title bar strip of a stacked or tabbed container, or null. */
     stripOf(tree, con) {
-      return (tree.titleBars ? tree.titleBars.stripOf(con) : con.decoration) ?? null;
+      return tree.titleBars.stripOf(con) ?? null;
     },
 
     /** The tab of a child of such a container, or null. */
     tabOf(tree, node) {
-      return (tree.titleBars ? tree.titleBars.tabOf(node) : node.tab) ?? null;
+      return tree.titleBars.tabOf(node) ?? null;
     },
 
     /** The focus and split borders of a window actor: {focus, split}. */
     bordersOf(wm, actor) {
-      if (wm.decorationManager.bordersOf) return wm.decorationManager.bordersOf(actor);
-      return { focus: actor.border ?? null, split: actor.splitBorder ?? null };
+      return wm.decorationManager.bordersOf(actor);
     },
   };
 
@@ -225,18 +168,6 @@
   // with exactly this style class (a background tab's border has another beside it).
   function isStrip(actor) {
     return actor instanceof St.BoxLayout && actor.get_style_class_name() === "window-tabbed-bg";
-  }
-
-  /**
-   * Up to v2026.12 a grab acts on the focused window, and focus() lands on a later main-loop
-   * turn: there, answer `metaWindow` as the focus until the returned function is called.
-   */
-  function holdFocusFor(wm, metaWindow) {
-    if (wm.grab) return () => {};
-    const { display } = global;
-    const original = display.get_focus_window;
-    display.get_focus_window = () => metaWindow;
-    return () => (display.get_focus_window = original);
   }
 
   function bordersOwnedBy(actor) {
@@ -1051,7 +982,6 @@
       const wm = forgeExt() && forgeExt().extWm;
       if (!wm) return JSON.stringify({ ok: false, reason: "no-wm" });
       const origGetPointer = wm.getPointer;
-      let releaseFocus = () => {};
       try {
         const wins = global.workspace_manager.get_active_workspace().list_windows();
         if (wins.length < 2) return JSON.stringify({ ok: false, reason: "need-2-windows" });
@@ -1098,7 +1028,6 @@
         try {
           src.focus(global.get_current_time());
         } catch (e) {}
-        releaseFocus = holdFocusFor(wm, src);
         wm._handleGrabOpBegin(display, src, grabOp); // wm.grab holds SRC in a tile drag
         // Route the drop-ZONE math (Arrange.dropRegions/dropZone via getDragPointer) to the
         // chosen point inside TGT.
@@ -1124,8 +1053,6 @@
           wm._handleGrabOpEnd(global.display, null, Meta.GrabOp.MOVING_UNCONSTRAINED);
         } catch (e2) {}
         return JSON.stringify({ ok: false, error: e.message });
-      } finally {
-        releaseFocus();
       }
     },
 
@@ -1150,7 +1077,6 @@
       const origFindAtPointer = wm.findNodeWindowAtPointer;
       const origAllow = wm.allowDragDropTile;
       let ended = false;
-      let releaseFocus = () => {};
       try {
         const wins = global.workspace_manager.get_active_workspace().list_windows();
         if (wins.length < 2) return JSON.stringify({ ok: false, reason: "need-2-windows" });
@@ -1208,7 +1134,6 @@
         try {
           src.focus(global.get_current_time());
         } catch (e) {}
-        releaseFocus = holdFocusFor(wm, src);
         wm._handleGrabOpBegin(display, src, grabOp); // a tile drag of SRC; startPointer = real pointer
         const dragged = internals.grab(wm).node || wm.findNodeWindow(src);
 
@@ -1276,7 +1201,6 @@
             wm._handleGrabOpEnd(global.display, null, Meta.GrabOp.MOVING_UNCONSTRAINED);
           } catch (e2) {}
         }
-        releaseFocus();
       }
     },
 
