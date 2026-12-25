@@ -5,6 +5,7 @@ import {
   getWorkspaceAndMonitor,
   createWindowNode,
   createContainerNode,
+  stripOf,
 } from "../mocks/helpers/index.js";
 
 /**
@@ -21,7 +22,7 @@ import {
  */
 describe("Bug forge-iwi: minimized maximized window must not suppress decorations", () => {
   let ctx;
-  let con;
+  let strip;
 
   beforeEach(() => {
     ctx = createWindowManagerFixture({
@@ -31,10 +32,11 @@ describe("Bug forge-iwi: minimized maximized window must not suppress decoration
     // A tabbed container with two visible tiled windows (so a non-minimized
     // window remains and the "all hidden" early-return is not tripped).
     const { monitor } = getWorkspaceAndMonitor(ctx);
-    con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
-    con.decoration = { show: vi.fn(), hide: vi.fn() };
+    const con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
     createWindowNode(ctx.tree, con, { windowOverrides: { id: "tab-a" } });
     createWindowNode(ctx.tree, con, { windowOverrides: { id: "tab-b" } });
+    ctx.tree.processNode(ctx.tree);
+    strip = stripOf(ctx.tree, con);
   });
 
   afterEach(() => {
@@ -56,18 +58,20 @@ describe("Bug forge-iwi: minimized maximized window must not suppress decoration
 
   it("shows tab decorations when the maximized window is minimized", () => {
     addOther({ maximize: true, minimized: true });
+    strip.hide();
 
     ctx.windowManager.updateDecorationLayout();
 
-    expect(con.decoration.show).toHaveBeenCalled();
+    expect(strip.visible).toBe(true);
   });
 
   it("shows tab decorations when the fullscreen window is minimized", () => {
     addOther({ fullscreen: true, minimized: true });
+    strip.hide();
 
     ctx.windowManager.updateDecorationLayout();
 
-    expect(con.decoration.show).toHaveBeenCalled();
+    expect(strip.visible).toBe(true);
   });
 
   it("still suppresses decorations for a visible (non-minimized) maximized window", () => {
@@ -75,6 +79,6 @@ describe("Bug forge-iwi: minimized maximized window must not suppress decoration
 
     ctx.windowManager.updateDecorationLayout();
 
-    expect(con.decoration.show).not.toHaveBeenCalled();
+    expect(strip.visible).toBe(false);
   });
 });

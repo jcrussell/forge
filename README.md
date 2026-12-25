@@ -38,18 +38,8 @@ gnome-extensions enable forge@jcrussell.github.io
 `enable` reports "does not exist" until the shell has rescanned, hence the log-out
 in between. To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Upgrading from `forge@jmmaranan.com`
-
-Upstream Forge and this fork before `v2026.11.0` use the UUID `forge@jmmaranan.com`.
-Remove that copy first, or both tile at once:
-
-```bash
-gnome-extensions uninstall forge@jmmaranan.com
-```
-
-For a distro-packaged copy, uninstall the package (or
-`gnome-extensions disable forge@jmmaranan.com`). Settings and `~/.config/forge`
-carry over.
+**Coming from `forge@jmmaranan.com`?** [Remove that copy first](docs/user/upgrading.md#from-forgejmmaranancom),
+or both tile at once.
 
 ## Use
 

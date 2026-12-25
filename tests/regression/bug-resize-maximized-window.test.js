@@ -7,6 +7,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { Rectangle, GrabOp } from "../mocks/gnome/Meta.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * A resize shortcut on a maximized window grew it from its full-screen frame:
@@ -59,7 +60,7 @@ describe("Keyboard resize of a maximized window", () => {
 
   it("leaves a window that has not drawn its first frame to its first render", () => {
     win1.maximize();
-    win1.forgeAwaitingFirstFrame = true;
+    windowState(win1).awaitingFirstFrame = true;
     vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
 
     ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_N, 15);

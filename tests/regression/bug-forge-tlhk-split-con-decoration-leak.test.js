@@ -6,30 +6,24 @@ import {
   createTreeFixture,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  stripOf,
 } from "../mocks/helpers/index.js";
 import { Bin } from "../mocks/gnome/St.js";
 
 /**
- * Bug forge-tlhk: every CON creates its decoration St.BoxLayout in
- * global.window_group, but removeChild only destroys it for a stacked/tabbed CON.
- * cleanTree's flatten and toggleWorkspaceMonocle's prune drop split CONs from the
- * tree for good with a raw removeChild, so their decorations stayed in
- * window_group until reload/disable.
- *
- * Fix: both paths tear the removed CON down via _forgetRemoved.
+ * Bug forge-tlhk: every CON created a decoration St.BoxLayout in
+ * global.window_group, and the ones of split CONs that a flatten or
+ * toggleWorkspaceMonocle dropped from the tree stayed there until reload/disable.
+ * Only a stacked or tabbed CON has a strip, and a CON that leaves the tree or
+ * turns into a split loses it.
  */
-describe("Bug forge-tlhk: removed split containers release their decorations", () => {
+describe("Bug forge-tlhk: split containers leave no strip in window_group", () => {
   let ctx;
 
   afterEach(() => ctx.cleanup());
 
   const decorations = () =>
-    global.window_group.get_children().filter((a) => a.type === "forge-deco");
-
-  const expectNoLeak = (tree, gone) => {
-    expect(decorations()).toHaveLength(tree.getNodeByType(NODE_TYPES.CON).length);
-    expect(global.window_group.contains(gone)).toBe(false);
-  };
+    global.window_group.get_children().filter((a) => a.style_class === "window-tabbed-bg");
 
   function tileWin(id) {
     const node = new Node(
@@ -48,7 +42,7 @@ describe("Bug forge-tlhk: removed split containers release their decorations", (
     return node;
   }
 
-  it("cleanTree flatten destroys the flattened container's decoration", () => {
+  it("a close's flatten of a split leaves none", () => {
     ctx = createTreeFixture({ fullExtWm: true });
     const { monitor } = getWorkspaceAndMonitor(ctx);
 
@@ -61,18 +55,17 @@ describe("Bug forge-tlhk: removed split containers release their decorations", (
     a.appendChild(b);
     b.appendChild(tileWin(7102));
     b.appendChild(tileWin(7103));
-    const bDecoration = b.decoration;
-    expect(global.window_group.contains(bDecoration)).toBe(true);
+    ctx.tree.processNode(ctx.tree);
+    expect(decorations()).toEqual([]);
 
     ctx.tree.removeNode(w1);
-    ctx.tree.cleanTree();
 
     expect(a.childNodes.every((c) => c.isWindow())).toBe(true);
-    expect(b.decoration).toBeNull();
-    expectNoLeak(ctx.tree, bDecoration);
+    ctx.tree.processNode(ctx.tree);
+    expect(decorations()).toEqual([]);
   });
 
-  it("toggleWorkspaceMonocle prune destroys the emptied container's decoration", () => {
+  it("toggleWorkspaceMonocle's prune of a group leaves only the monocle's", () => {
     ctx = createWindowManagerFixture({ settings: { "tiling-mode-enabled": true } });
     const { monitor } = getWorkspaceAndMonitor(ctx);
     monitor.layout = LAYOUT_TYPES.HSPLIT;
@@ -81,15 +74,17 @@ describe("Bug forge-tlhk: removed split containers release their decorations", (
     const target = con(LAYOUT_TYPES.VSPLIT);
     monitor.appendChild(target);
     target.appendChild(tileWin(7201));
-    const pruned = con(LAYOUT_TYPES.VSPLIT);
+    const pruned = con(LAYOUT_TYPES.TABBED);
     monitor.appendChild(pruned);
     pruned.appendChild(tileWin(7202));
-    const prunedDecoration = pruned.decoration;
+    ctx.tree.processNode(ctx.tree);
+    const prunedStrip = stripOf(ctx.tree, pruned);
+    expect(decorations()).toEqual([prunedStrip]);
 
     ctx.windowManager.toggleWorkspaceMonocle();
 
     expect(monitor.getNodeByType(NODE_TYPES.CON)).toEqual([target]);
-    expect(pruned.decoration).toBeNull();
-    expectNoLeak(ctx.tree, prunedDecoration);
+    expect(decorations()).toEqual([stripOf(ctx.tree, target)]);
+    expect(decorations()).not.toContain(prunedStrip);
   });
 });

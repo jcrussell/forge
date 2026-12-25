@@ -4,6 +4,7 @@ import {
   getWorkspaceAndMonitor,
   createHorizontalLayout,
 } from "../mocks/helpers/index.js";
+import { peekWindowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-us1s: turning window-maximize-on-single off left the lone window it had
@@ -32,7 +33,7 @@ describe("Bug forge-us1s: window-maximize-on-single off", () => {
     ctx.tree.render();
 
     expect(only.metaWindow.is_maximized()).toBe(false);
-    expect(only.metaWindow.forgeMaximizedOnSingle).toBe(false);
+    expect(peekWindowState(only.metaWindow).maximizedOnSingle).toBe(false);
     const { x, y, width, height } = only.metaWindow.get_frame_rect();
     expect({ x, y, width, height }).toEqual(only.nodeWindow.renderRect);
   });

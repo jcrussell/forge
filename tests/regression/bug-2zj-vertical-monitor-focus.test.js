@@ -52,7 +52,11 @@ describe("Bug #379: vertically-stacked monitor focus", () => {
     ctx = makeFixture(VERTICAL_STACK);
     const node = windowNodeOnMonitor(ctx, 0);
 
-    const target = ctx.tree.nextMonitor(node, POSITION.AFTER, ORIENTATION_TYPES.VERTICAL);
+    const target = ctx.tree.nextMonitor(
+      node.parentNode,
+      POSITION.AFTER,
+      ORIENTATION_TYPES.VERTICAL
+    );
 
     const { monitor: mon1 } = getWorkspaceAndMonitor(ctx, 0, 1);
     expect(target).toBe(mon1);
@@ -62,7 +66,11 @@ describe("Bug #379: vertically-stacked monitor focus", () => {
     ctx = makeFixture(VERTICAL_STACK);
     const node = windowNodeOnMonitor(ctx, 1);
 
-    const target = ctx.tree.nextMonitor(node, POSITION.BEFORE, ORIENTATION_TYPES.VERTICAL);
+    const target = ctx.tree.nextMonitor(
+      node.parentNode,
+      POSITION.BEFORE,
+      ORIENTATION_TYPES.VERTICAL
+    );
 
     const { monitor: mon0 } = getWorkspaceAndMonitor(ctx, 0, 0);
     expect(target).toBe(mon0);
@@ -72,7 +80,11 @@ describe("Bug #379: vertically-stacked monitor focus", () => {
     ctx = makeFixture(HORIZONTAL_SIDE_BY_SIDE);
     const node = windowNodeOnMonitor(ctx, 0);
 
-    expect(ctx.tree.nextMonitor(node, POSITION.AFTER, ORIENTATION_TYPES.VERTICAL)).toBe(-1);
-    expect(ctx.tree.nextMonitor(node, POSITION.BEFORE, ORIENTATION_TYPES.VERTICAL)).toBe(-1);
+    expect(ctx.tree.nextMonitor(node.parentNode, POSITION.AFTER, ORIENTATION_TYPES.VERTICAL)).toBe(
+      -1
+    );
+    expect(ctx.tree.nextMonitor(node.parentNode, POSITION.BEFORE, ORIENTATION_TYPES.VERTICAL)).toBe(
+      -1
+    );
   });
 });

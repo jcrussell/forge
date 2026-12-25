@@ -8,6 +8,7 @@ import {
   getWorkspaceAndMonitor,
   createWindowNode,
   createContainerNode,
+  stripOf,
 } from "../mocks/helpers/index.js";
 
 /**
@@ -39,9 +40,11 @@ describe("Bug forge-e5mh: updateDecorationLayout skips finalized windows", () =>
 
     // A tabbed container with two live tiled windows (so decorations should show).
     const con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
-    con.decoration = { show: vi.fn(), hide: vi.fn() };
     createWindowNode(ctx.tree, con, { windowOverrides: { id: "tab-a" } });
     createWindowNode(ctx.tree, con, { windowOverrides: { id: "tab-b" } });
+    ctx.tree.processNode(ctx.tree);
+    const strip = stripOf(ctx.tree, con);
+    strip.hide();
 
     // A window that closed mid-relayout: its wrapper is finalized.
     const dead = createMockWindow({ id: 9501, workspace: ctx.workspaces[0] });
@@ -50,6 +53,23 @@ describe("Bug forge-e5mh: updateDecorationLayout skips finalized windows", () =>
     finalizeWindow(dead);
 
     expect(() => ctx.windowManager.updateDecorationLayout()).not.toThrow();
-    expect(con.decoration.show).toHaveBeenCalled();
+    expect(strip.visible).toBe(true);
   });
+
+  it.each(["in a group", "in a split inside a group"])(
+    "does not throw when the finalized window is %s",
+    (where) => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const con = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
+      const split = createContainerNode(con, LAYOUT_TYPES.HSPLIT);
+      const parent = where === "in a group" ? con : split;
+      const { metaWindow: dead } = createWindowNode(ctx.tree, parent);
+      createWindowNode(ctx.tree, split);
+      createWindowNode(ctx.tree, con);
+      ctx.windowManager.renderTree("build the title bars");
+      finalizeWindow(dead);
+
+      expect(() => ctx.windowManager.updateDecorationLayout()).not.toThrow();
+    }
+  );
 });

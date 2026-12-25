@@ -1,7 +1,19 @@
 // Mock St (Shell Toolkit) namespace
 import { withSignals } from "../helpers/signalMixin.js";
+import { finalizeActor } from "../helpers/finalizeActor.js";
 
-export class Widget extends withSignals(class {}, { destroySignal: true }) {
+/**
+ * Clutter refuses to add a child that has a parent (a critical, and the child
+ * stays where it was): the double-parent bug (forge-bomy).
+ */
+export function _parentActor(child, parent) {
+  if (child?._parent) {
+    throw new Error("clutter_actor_add_child: assertion 'child->priv->parent == NULL' failed");
+  }
+  if (child) child._parent = parent;
+}
+
+export class Widget extends withSignals(class {}, { destroySignal: true, kind: "St.Widget" }) {
   constructor(params = {}) {
     super();
     this.name = params.name || "";
@@ -39,8 +51,13 @@ export class Widget extends withSignals(class {}, { destroySignal: true }) {
     this.visible = false;
   }
 
+  // Clutter: emit `destroy` while the actor still works, destroy the children,
+  // leave the parent. After that every method throws.
   destroy() {
     this.emit("destroy", this);
+    for (const child of [...(this.children ?? [])]) child.destroy?.();
+    this._parent?.remove_child(this);
+    finalizeActor(this, `St.${this.constructor.name}`);
   }
 
   grab_key_focus() {
@@ -123,6 +140,7 @@ export class Bin extends Widget {
   }
 
   add_child(child) {
+    _parentActor(child, this);
     this.children.push(child);
   }
 
@@ -130,6 +148,7 @@ export class Bin extends Widget {
     const index = this.children.indexOf(child);
     if (index !== -1) {
       this.children.splice(index, 1);
+      child._parent = null;
     }
   }
 
@@ -173,6 +192,7 @@ export class BoxLayout extends Widget {
   }
 
   add_child(child) {
+    _parentActor(child, this);
     this.children.push(child);
   }
 
@@ -180,6 +200,7 @@ export class BoxLayout extends Widget {
     const index = this.children.indexOf(child);
     if (index !== -1) {
       this.children.splice(index, 1);
+      child._parent = null;
     }
   }
 
@@ -197,8 +218,10 @@ export class BoxLayout extends Widget {
 
   destroy_all_children() {
     // Mirror Clutter: destroy and detach every child.
-    const kids = this.children.splice(0);
-    kids.forEach((c) => c.destroy && c.destroy());
+    for (const child of [...this.children]) {
+      child.destroy?.();
+      this.remove_child(child);
+    }
   }
 }
 
@@ -221,6 +244,7 @@ export class Label extends Widget {
 export class Button extends Widget {
   constructor(params = {}) {
     super(params);
+    this._signalKind = "St.Button";
     this.label = params.label || "";
   }
 }

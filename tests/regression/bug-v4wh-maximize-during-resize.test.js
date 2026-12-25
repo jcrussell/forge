@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { WINDOW_MODES, GRAB_TYPES } from "../../lib/extension/window.js";
+import { WINDOW_MODES } from "../../lib/extension/window.js";
+import { GRAB_STATES } from "../../lib/extension/grab.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createMockWindow,
@@ -7,19 +8,20 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { Rectangle, GrabOp } from "../mocks/gnome/Meta.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * forge-v4wh: a maximize/fullscreen landing inside the 120ms keyboard-resize
  * debounce was consumed as a resize delta, permanently skewing split percents.
  *
- * resize() synthesizes a grab (grabMode=RESIZING + a debounced end). If the
+ * resize() synthesizes a grab (KEY_RESIZE + a debounced end). If the
  * window is maximized within that window, the size-changed hits
- * updateMetaPositionSize's grabMode branch and routed to _handleResizing —
+ * updateMetaPositionSize's grab branch and routed to _handleResizing —
  * bypassing _shouldRejectExternalMaximize — so changePx = maximizedFrame -
  * initRect (~half the monitor) drove focus percent toward 1.0 and normalization
  * baked in a ~0.67/0.33 skew that nothing restored on unmaximize.
  *
- * Fix: the grabMode branch rejects a maximize (unmaximize + re-render, ending the
+ * Fix: the grab branch rejects a maximize (unmaximize + re-render, ending the
  * synthesized grab) instead of resizing, and never feeds a maximized/fullscreen
  * frame to _handleResizing.
  */
@@ -63,8 +65,8 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
     // The keyboard resize's grab, begun as resize() begins it.
     global.display.get_focus_window.mockReturnValue(metaWindow1);
     ctx.windowManager._handleGrabOpBegin(global.display, metaWindow1, GrabOp.KEYBOARD_RESIZING_E);
-    expect(node1.grabMode).toBe(GRAB_TYPES.RESIZING);
-    expect(ctx.windowManager._draggedNodeWindow).toBe(node1);
+    expect(ctx.windowManager.grab.state).toBe(GRAB_STATES.RESIZE);
+    expect(ctx.windowManager.grab.node).toBe(node1);
 
     return { metaWindow1, node1, node2 };
   }
@@ -84,7 +86,7 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
     // A full maximize of the focused window is kept (maximize in tile) and the
     // synthesized grab ended.
     expect(metaWindow1.is_maximized()).toBe(true);
-    expect(node1.grabMode).toBeNull();
+    expect(ctx.windowManager.grab.holds(node1)).toBe(false);
   });
 
   it("rejects an edge-snap instead of skewing the split", () => {
@@ -98,7 +100,7 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
     expect(node1.percent).toBeCloseTo(0.5, 5);
     expect(node2.percent).toBeCloseTo(0.5, 5);
     expect(metaWindow1.maximized_vertically).toBe(false);
-    expect(node1.grabMode).toBeNull();
+    expect(ctx.windowManager.grab.holds(node1)).toBe(false);
   });
 
   it("lets go of the window whose edge-snap it rejects, so the render places it", () => {
@@ -108,9 +110,9 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
     metaWindow1.move_resize_frame(false, 0, 0, 960, 1000);
     ctx.windowManager.updateMetaPositionSize(metaWindow1, "size-changed");
 
-    expect(node1.grabMode).toBeNull();
-    expect(ctx.windowManager._draggedNodeWindow).toBeNull();
-    expect(ctx.windowManager.grabOp).toBeNull();
+    expect(ctx.windowManager.grab.holds(node1)).toBe(false);
+    expect(ctx.windowManager.grab.node).toBeNull();
+    expect(ctx.windowManager.grab.op).toBeNull();
     ctx.windowManager.move(metaWindow1, { x: 0, y: 0, width: 960, height: 1080 });
     expect(metaWindow1.get_frame_rect().height).toBe(1080);
   });
@@ -118,13 +120,13 @@ describe("forge-v4wh: maximize during keyboard-resize debounce keeps percents", 
   it("ends the grab without unmaximizing a window still awaiting its first frame", () => {
     const { metaWindow1, node1 } = buildResizingSplit();
 
-    metaWindow1.forgeAwaitingFirstFrame = true;
+    windowState(metaWindow1).awaitingFirstFrame = true;
     metaWindow1.maximized_vertically = true;
 
     ctx.windowManager.updateMetaPositionSize(metaWindow1, "size-changed");
 
     expect(metaWindow1.maximized_vertically).toBe(true);
-    expect(node1.grabMode).toBeNull();
+    expect(ctx.windowManager.grab.holds(node1)).toBe(false);
   });
 
   it("still resizes normally when the window is not maximized", () => {

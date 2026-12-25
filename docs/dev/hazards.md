@@ -1,161 +1,314 @@
 # Bug-class hazard catalog
 
 Forge runs inside the GNOME Shell process against Mutter's introspected APIs, so its
-bugs cluster into a few **classes**. This is the map of class → guardrail → known gap.
+bugs cluster into a few **classes**. For each class this page says what goes wrong,
+what guards against it and what still gets through. How the code itself works is in
+[architecture.md](architecture.md) and [rendering.md](rendering.md).
 
-Each guardrail is either **blocking** (fails CI / pre-commit) or **advisory /
-runtime** (surfaces the defect but does not gate a merge). Prefer adding to a
-blocking layer when a class can be caught statically.
+A guardrail is **blocking** when it fails `make check` or CI, and **runtime** when it
+protects or reports in a running shell without gating a merge. Prefer a blocking one when
+a class can be caught statically.
+
+The class numbers are cited in the code. Don't renumber them.
 
 ## The classes
 
 ### 1. Chained nullable-getter deref
-`metaWindow.get_workspace().index()` / `get_monitor()` fed straight into a
-consumer. On an **unmanaged** window `get_workspace()` returns null and
-`get_monitor()` returns `-1`, so the immediate deref throws / misbehaves ("window
-died between the signal and the handler").
 
-- **Guardrail (blocking):** `local/no-unguarded-window-deref` (`eslint-rules/`)
-  flags the immediate-chain shape and forces the idiomatic **capture-then-guard**
-  form: `const ws = win.get_workspace(); if (!ws) return;`.
-- **Note on shims:** we deliberately do *not* wrap these getters. A safe-shim
-  wrapper is reserved for calls that **abort the shell** and thus can't be guarded
-  after the fact — see `Utils.getWorkAreaSafe` (`get_work_area_current_monitor()`
-  `g_assert`s on monitor `-1`) and `Utils.getMonitorGeometrySafe`.
+On an **unmanaged** window `get_workspace()` returns null and `get_monitor()` returns
+`-1`. A chain such as `metaWindow.get_workspace().index()` then throws, typically because
+the window died between the signal and the handler.
+
+- **Blocking:** `local/no-unguarded-window-deref` flags the immediate chain and asks for
+  capture-then-guard: `const ws = win.get_workspace(); if (!ws) return;`.
+- **Shims:** these getters are deliberately not wrapped. A safe wrapper is reserved for
+  calls that **abort the shell**, which can't be guarded afterwards:
+  `Utils.getWorkAreaSafe` (`get_work_area_current_monitor()` asserts on monitor `-1`) and
+  `Utils.getMonitorGeometrySafe`.
 
 ### 2. Finalized GObject wrapper throws on *any* method
-A disposed-but-not-yet-finalized `Meta.Window` wrapper throws on **every**
-accessor, not only on a null return. A live-looking reference obtained
-before an async hop may be dead by the time the handler runs.
 
-- **Guardrail (runtime):** `Utils.isWindowAlive()` probes with a `try/catch`
-  around `get_id()`; call it before touching a window whose liveness isn't
-  guaranteed by the immediate caller. `disconnectSignals()` wraps each
-  `disconnect()` in `try/catch` for the same reason.
-- **Guardrail (runtime):** the e2e fuzzer's log scan treats `finalized` /
-  `deallocated` / `Gjs-CRITICAL` frames as failures.
-- **Guardrail (blocking):** `local/no-unguarded-window-deref` flags a
-  `.minimized` read on a node's wrapper (`X.nodeValue.minimized`,
-  `X._data.minimized`) unless `Utils.isWindowAlive()` on that receiver guards
-  it in the same `&&`/`||` chain, an enclosing `if`, or an earlier early return.
-  It cannot see a captured local (`const w = node.nodeValue; … w.minimized`) or
-  a bare `metaWindow.minimized`.
-- **Gap:** no static rule for other accessors — many raw getters
-  (`get_frame_rect`, `get_title`, …) rely on the caller's context being "known
-  live". Hard to prove statically.
+A disposed `Meta.Window` wrapper throws on **every** accessor. A reference taken before an
+async hop may be dead by the time the handler runs.
+
+- **Runtime:** `Utils.isWindowAlive()` probes with a `try/catch` around `get_id()`. Call it
+  unless the immediate caller guarantees the window is live. `disconnectSignals()` wraps
+  each `disconnect()` for the same reason.
+- **Runtime:** the fuzzer's log scan fails on `finalized`, `deallocated` and
+  `Gjs-CRITICAL` lines, unless their stack has no Forge frame.
+- **Blocking:** `local/no-unguarded-window-deref` flags a `.minimized` read on a node's
+  wrapper (`X.nodeValue.minimized`, `X._data.minimized`) that no `isWindowAlive()` on the
+  same receiver guards.
+- **Gap:** that rule can't see a captured local or a bare `metaWindow.minimized`, and no
+  rule covers the other accessors (`get_frame_rect`, `get_title`, …).
 
 ### 2a. Unmanaged but not finalized window
-Between Mutter's `unmanaged` and the actor's `destroy` (the close animation), the
-tree still holds the window and its wrapper is alive, so `isWindowAlive()`
-passes. `raise()`/`focus()`/`activate()` on it fail Mutter assertions
-(`meta_window_set_stack_position_no_sync: 'window->stack_position >= 0'`,
-forge-ext/forge#524) on close, alt-tab and swap.
 
-- **Guardrail (runtime):** `Utils.isWindowManaged()` also requires a compositor
-  actor; `Utils.safeRaise` / `safeFocus` / `safeActivate` check it first, and
-  `processFloats` leaves such a window's mode alone (its workspace is null,
-  which reads as one that tiles; forge-580l).
-- **Guardrail (blocking):** `local/no-raw-window-activation` bans the raw calls
-  in `lib/extension/` outside `utils.js` (calls with two or more arguments, such
-  as `Tree.focus(node, direction)`, aren't the window API and pass).
+Between Mutter's `unmanaged` and the actor's `destroy` (the close animation), the tree
+still holds the window and `isWindowAlive()` passes. `raise()`, `focus()` and `activate()`
+on it fail Mutter assertions, and its null workspace reads as one that tiles.
+
+- **Runtime:** `Utils.isWindowManaged()` also requires a compositor actor.
+  `Utils.safeRaise`, `safeFocus` and `safeActivate` check it first, and `processFloats`
+  leaves such a window's mode alone.
+- **Blocking:** `local/no-raw-window-activation` bans the raw calls in `lib/extension/`
+  outside `utils.js`. Calls with two or more arguments, such as
+  `Tree.focus(node, direction)`, aren't the window API and pass.
 
 ### 3. Signal connect/disconnect discipline
-A handler connected to a **long-lived external** object (`global.display`,
-settings, a shared actor) whose id is discarded outlives Forge's teardown and
-fires after `disable()` — the classic extension leak.
 
-- **Guardrail (blocking):** `local/no-untracked-connect` fails on a discarded
-  `.connect()` id. Exempt shapes: `connectObject(..., owner)` (auto-tracked),
-  `this.connect(...)` (self-connect — freed with the instance), and
-  actor-lifetime-bound connects carrying a scoped `eslint-disable` with the reason
-  (a destroyed actor auto-disconnects its own handlers). **Prefs** sources are
-  exempt by file scope — the prefs GTK4 process is torn down wholesale on close.
-- **Guardrail (blocking):** the same rule fails on a `connectObject(...)` with no
-  owner as its last argument. The shell then tracks the handlers under
-  `globalThis`, which is never destroyed. `connectObject` frees handlers only
-  through `disconnectObject(owner)` or a `destroy` signal on an actor emitter or
-  owner, never on finalization, and `disconnectObject` on a finalized window
-  throws like `disconnect()`.
-- **Guardrail (blocking):** neither method exists in the prefs process, and their
-  `GObject.Object` typing (`types/signal-tracker.d.mts`) can't tell the processes
-  apart, so `no-restricted-syntax` (in `eslint.config.js`) bans both in
-  `lib/prefs/`, `prefs.js` and `lib/shared/` (which prefs also loads).
-- **Which idiom where:**
-  - `connectObject` for the shell's process-wide sources (`global.display`,
-    `global.window_manager`, `global.workspace_manager`, `Main.overview`,
-    `Main.layoutManager`, `Main.sessionMode`, the extension's settings). The owner
-    is the subsystem, which drops them with `disconnectObject(this)` on teardown,
-    or an actor whose `destroy` should end them (the cheatsheet backdrop's
-    `monitors-changed`).
-  - Explicit ids for `Meta.Window` and `Meta.Workspace` (`windowSignals`, which
-    also marks a window as bound, and `WorkspaceManager._workspaceSignals`). The
-    shell keeps a strong map entry per emitter until `disconnectObject`, so a
-    window or workspace that goes away first would stay pinned in it, and
-    `disconnectObject` on a finalized wrapper throws just like `disconnect()`.
-    `disconnectSignals`' per-id try/catch (Bug #328) stays for that case. The
-    window actor's handlers (`actorSignals`, the first-frame handler) are kept and
-    released with the window's in `_releaseWindow`. A window in its close animation
-    (2a) no longer returns its actor, so `_releaseWindow` takes it from the tree node.
-  - Explicit ids in `lib/shared/` (`config-sync.js`), which prefs also loads.
-  - Plain `connect()` for an actor's handlers on itself or its children (the
-    `tree.js` tab buttons), with a scoped `eslint-disable` and the reason: they
-    are freed with the actor.
+A handler on a **long-lived external** object (`global.display`, settings, a shared actor)
+whose id is discarded outlives Forge's teardown and fires after `disable()`. GNOME Shell
+reloads extensions in-process, so nothing else cleans it up.
+
+Which idiom to use:
+
+| Source | Idiom |
+| --- | --- |
+| Process-wide shell objects (`global.display`, `global.workspace_manager`, `Main.*`, the extension's settings) | `connectObject(…, owner)`. The owner is the subsystem, which calls `disconnectObject(this)` on teardown, or an actor whose `destroy` should end the handlers. |
+| `Meta.Window` and its actor, `Meta.Workspace` | Explicit ids (`windowSignals`, `actorSignals`, `WorkspaceManager._workspaceSignals`). |
+| Anything in `lib/shared/` | Explicit ids: Preferences loads it too, and has no `connectObject`. |
+| An actor's handlers on itself or its children | Plain `connect()` with a scoped `eslint-disable` and the reason: they are freed with the actor. |
+
+Windows and workspaces don't use `connectObject` because the shell keeps a strong map entry
+per emitter until `disconnectObject`. One that goes away first would stay pinned there, and
+`disconnectObject` on a finalized wrapper throws as `disconnect()` does. A window in its
+close animation ([2a](#2a-unmanaged-but-not-finalized-window)) no longer returns its actor,
+so `_releaseWindow` takes the actor from the tree node.
+
+- **Blocking:** `local/no-untracked-connect` fails on a discarded `.connect()` id, and on a
+  `connectObject(…)` with no owner as its last argument, which the shell would track under
+  `globalThis` forever. Self-connects (`this.connect(…)`) are exempt, and so are the prefs
+  sources, whose process is torn down whole.
+- **Blocking:** `no-restricted-syntax` bans `connectObject` and `disconnectObject` in
+  `lib/prefs/`, `prefs.js` and `lib/shared/`. Their typing (`types/signal-tracker.d.mts`)
+  can't tell the two processes apart.
 
 ### 4. Actor use-after-destroy
-Touching a Clutter/St actor (or a window's `get_compositor_private()`) after it
-has been destroyed or reparented, e.g. tab teardown racing a render ("St.BoxLayout
+
+Touching a Clutter or St actor, or a window's `get_compositor_private()`, after it has been
+destroyed or reparented. Tab teardown racing a render is the usual case ("St.BoxLayout
 already disposed").
 
-- **Guardrail (in-code):** null-check `get_compositor_private()` and gate
-  reparenting on `global.window_group.contains(actor)` (see `decoration.js`);
-  null a dangling actor ref from the actor's own `destroy` handler.
-- **Guardrail (runtime):** e2e fuzzer hazard sequences (spawn/drag/close
-  adjacency) + the "already disposed" log markers.
+- **In code:** null-check `get_compositor_private()`. A tab, a strip or a border has one
+  owner, which forgets it before destroying it ([class 16](#16-title-bar-actors-kept-on-tree-nodes)).
+- **Blocking:** the St mocks finalize an actor and its children on `destroy()`, so any later
+  call throws, and refuse a child that already has a parent.
+- **Runtime:** the fuzzer's hazard sequences (spawn, drag and close back to back) and its
+  scan for "already disposed".
 
 ### 5. Mutter version drift
-A `Meta.Window` API whose signature/availability changed across releases (most at
-Mutter 49) called directly, so it crashes on the other version.
 
-- **Guardrail (blocking):** `local/no-raw-maximize-api` bans the raw
-  maximize/unmaximize APIs everywhere except `lib/extension/compat.js`, forcing
-  all callers through the version-dispatch shims. Full drift map + recipe:
-  [compat.md](compat.md). `no-restricted-syntax` (in `eslint.config.js`) likewise
-  bans the APIs GNOME 51 removed — St `vertical` and `Clutter.get_default_backend()`
-  — outside `compat.js` (`Compat.stBoxOrientation` / `Compat.getClutterBackend`).
-- **Gap:** a few drifting calls don't yet route through `compat.js` (e.g. some
-  `get_active_workspace*` sites). Candidates for a future rule/shim.
+A `Meta.Window` API whose signature or availability changed between releases, called
+directly, breaks on the other version.
+
+- **Blocking:** `local/no-raw-maximize-api` bans the raw maximize and unmaximize APIs outside
+  `lib/extension/compat.js`. `no-restricted-syntax` does the same for the APIs GNOME 51
+  removed (St `vertical`, `Clutter.get_default_backend()`).
+- **Gap:** each drifted API needs its own rule. [compat.md](compat.md) has the drift map and
+  the recipe for a shim.
 
 ### 6. GLib source-id leaks
-A `GLib.timeout_add` / `idle_add` whose id is not removed on the owning object's
-teardown keeps firing against a dead object.
 
-- **Guardrail (partial):** each owner stores its source id and removes it on
-  teardown (`config-sync.js`, `focus.js`, `window.js`), but there is no shared
-  helper and no static rule.
-- **Gap:** no `no-untracked-timeout` rule and no central register/clear helper —
-  the next site can silently reintroduce the leak. Future work.
+A timeout or idle that isn't removed on its owner's teardown keeps firing against a dead
+object. A related failure: an owner that guards "already scheduled" on a stored id never
+schedules again if a throwing callback skips the reset.
+
+- **In code:** `Timers` (`lib/shared/timers.js`) holds an owner's sources by key. It releases
+  a key when the callback returns or throws, and the owner's teardown calls `clearAll()`.
+  Per-window work has a key with the window's id, dropped when the window is released.
+- **Blocking:** `local/no-untracked-timeout` bans the raw GLib source calls and
+  `setTimeout`/`setInterval` everywhere under `lib/`, except in `timers.js`.
+
+### 7. Loose per-window state
+
+A field set directly on a `Meta.Window` is cleared on some paths and left on others, so a
+window Forge lets go of (disable, a type change, unmanage) carries a stale value into the
+next track.
+
+Everything Forge keeps about a window is one record, `_forge`: written through
+`Utils.windowState()`, read through `Utils.peekWindowState()` and forgotten in one call,
+`Utils.resetWindowState()`. Reads use `peekWindowState` because `windowState` adds a record
+to a window that has none, and setting a property on a finalized wrapper logs a critical.
+
+The reset keeps three things on purpose: the pin state, which `disable()` lifts after it
+releases the windows; the focus time, which orders focus across a re-enable; and
+`maximizedOnSingle`, because `disable()` leaves Forge's maximize in place.
+
+- **Blocking:** `no-restricted-syntax` bans any `_forge*` or `forge*` member outside
+  `utils.js`, and a read through `windowState(w).field`.
+- **Gap:** `windowSignals` and `firstRender` are still loose.
+
+### 8. Always-on-top pin flags out of step
+
+With the pin spread over several flags, each path that pins, demotes or lifts a window has
+to keep all of them in step, and one that misses a flag leaves a window pinned or unpinned
+for good.
+
+- **Blocking:** the pin is one value, `windowState(w).pin`, moved only by a `PIN_TABLE` event
+  through `Utils.setPin` ([rendering.md](rendering.md#always-on-top)).
+  `tests/unit/pin/pin.test.js` asserts every (state, event) cell.
+
+### 9. Float decision spread across the window manager
+
+When several methods read the window to decide whether it floats, a new reason to float
+lands wherever the window happens to be read, and the precedence between the steps breaks.
+The whole decision is `floatDecision` in `rules.js`
+([rendering.md](rendering.md#deciding-what-floats)).
+
+- **Blocking:** `no-restricted-syntax` bans comparing a rule's `mode` with `"float"` or
+  `"tile"` in the shell's code outside `rules.js`. `rules.js` may not import or use shell
+  globals. The precedence is a table in `tests/unit/extension/rules.test.js`.
+- **Gap:** the lint catches rule matching, not a window test added next to the decision,
+  for example in `processFloats`. Review catches that.
+
+### 10. A unit-test mock kinder than the shell
+
+A mock with a method, property or signal the real object lacks lets code pass every unit
+test, then throw or silently never run in the shell.
+[testing.md](testing.md#mocks) has the rules for mocks.
+
+- **Blocking:** `connect`, `connectObject` and `emit` on a mock throw for a signal its kind
+  doesn't have, and `tests/setup.js` installs no ambient shell objects.
+- **E2e:** `test_mock_contract.py` looks up every mocked member and signal on the real
+  objects of each GNOME version.
+- **Gap:** the contract checks names, not arguments, return values or the order Mutter emits
+  signals in. Test files that write their own `connect` take any name.
+
+### 11. Workspace index used as identity
+
+Mutter renumbers workspaces when one is removed or reordered, with no per-window
+`workspace-changed`, and `workspaces-reordered` carries no arguments. Anything keyed by an
+index then names the wrong workspace. By the time `workspace-removed` is emitted the
+workspace is out of Mutter's list, and its `index()` returns -1 with a critical.
+
+Key by the `Meta.Workspace` instead ([architecture.md](architecture.md#workspaces-and-monitors)).
+
+- **Blocking:** `no-restricted-syntax` fails on a `ws${…}` or `mo${…}ws${…}` template, on
+  `findNode`/`getNodeByValue` with a string key, and on a map keyed by `.index()` or
+  `get_active_workspace_index()`.
+- **Blocking:** the mock `Workspace.index()` throws for a removed workspace, and seeded
+  sessions add, remove and reorder workspaces through the real handlers
+  (`WindowManager-workspace-identity-fuzz.test.js`).
+- **Runtime:** `verifyIntegrity` reports `workspace-sync` and `monitor-children`.
+- **Gap:** `workspace-skip-tile` marks name positions, so a workspace GNOME inserts
+  mid-list shifts which one a mark covers (forge-6hzt).
+
+### 12. Tree surgery outside the tree
+
+A path that moves a node by itself has to repeat the clean-up after it: remove emptied
+containers, settle shares, turn a group of one tab into a split, flatten a chain. Each path
+that does part of it leaves a different kind of broken tree. An anchor read before the node
+leaves can also end up in a container that the clean-up removes.
+
+Nodes move through `Tree.detach` and `Tree.attach`
+([architecture.md](architecture.md#moving-a-node)).
+
+- **Blocking:** outside `tree.js`, `no-restricted-syntax` fails on `removeChild`,
+  `appendChild` and `insertBefore`, on a write to `parentNode` or `childNodes`, and on
+  `childNodes` held in a variable, where a mutating call would pass unseen.
+- **Blocking:** `appendChild` and `insertBefore` log an error for a node still in a
+  container, which fails the test that does it. The seeded property test
+  (`Tree-operations-property.test.js`) runs the commands, drops, floats and minimizes, and
+  checks `verifyIntegrity` after each step.
+- **Runtime:** `verifyIntegrity` reports `empty-con`, `con-chain` and `monitor-children`.
+- **Gap:** the lint misses an alias passed as an argument, destructured or picked by a
+  ternary.
+
+### 13. Grab state spread over the window manager and the nodes
+
+A grab ends in many ways: the button is released, focus is lost, the window closes, tiling
+is turned off, the tree reloads. State kept in several places is cleared on the paths
+someone thought of, which strands a frozen render, a stale operation or a leftover preview.
+
+A grab is one record with one way out ([rendering.md](rendering.md#grabs--grabjs)).
+
+- **Blocking:** `no-restricted-syntax` fails on a write to a field of `grab`, to `dragged`,
+  or to an `initRect`/`pairInitRects` outside `grab.js`.
+- **Blocking:** `tests/unit/grab/grab.test.js` names the state each event leads to from each
+  state. `WindowManager-grab-fuzz.test.js` replays events through the real handlers and
+  checks that nothing is held once Mutter lets go.
+- **Gap:** a write through `Object.assign`, or through an alias not named `grab`, passes the
+  lint. Escape is told from a drop by the frame alone, which a Wayland window that Mutter
+  must reconfigure has not reached yet (forge-ceqh).
+
+### 14. Shares settled piecemeal
+
+A node's `percent` is its share of its split. If each operation adjusts shares in its own
+way, a container ends up with a stale share, or with a tile that has none beside one that
+holds everything.
+
+There is one rule and one normalizer, `Tree.settle`
+([architecture.md](architecture.md#shares)).
+
+- **Blocking:** `no-restricted-syntax` fails on a write to `percent`, `mode`, `float` or
+  `tile` in the shell's code outside `tree.js`.
+- **Blocking and runtime:** `verifyIntegrity`'s `share-sum` rule, checked by the seeded
+  property test after every step and by the fuzzer in a real shell.
+- **Gap:** a share written through `Object.assign` or a computed key passes the lint. Shares
+  within 1e-3 of 1 count as whole.
+
+### 15. Layout arithmetic inside the tree and the window manager
+
+Arithmetic mixed in with settings reads and actor calls can only be tested by rendering a
+tree and pinning pixels. Rounding errors in the cases nobody pinned go unseen: a pointer on
+a tile's far edge drops nothing, or equal tiles differ by several pixels.
+
+`arrange.js` holds the arithmetic, numbers and rects in and out. The tree and the window
+manager gather its inputs and apply its results.
+
+- **Blocking:** `no-restricted-syntax` fails on an import in `arrange.js`, and on
+  `Math.floor`, `round`, `ceil` or `trunc` in `tree.js` and `window.js`.
+- **Blocking:** seeded property tests check each function over random input
+  (`tests/unit/extension/arrange.test.js`). A check that fails for an open bug is listed in
+  `TOLERATED` under its bead, and must keep failing there until the fix deletes the entry.
+- **Gap:** arithmetic without a rounding still passes the lint. Review catches that.
+
+### 16. Title bar actors kept on tree nodes
+
+An actor stored on a node has two owners. Destroying a strip kills tabs that nodes still
+refer to, and a node that moves keeps a tab on another container's strip. The next render
+then throws, or a strip stays on screen.
+
+`TitleBars` owns every strip and tab, and `DecorationManager` every border
+([rendering.md](rendering.md#title-bars-and-borders)).
+
+- **Blocking:** `no-restricted-syntax` fails on a `tab` or `decoration` member outside
+  `title-bars.js`, on an actor from `tabOf` or `stripOf` stored on an object, on any actor
+  `tree.js` builds other than its scaffold `St.Bin`s, and on a `border` or `splitBorder`
+  member outside `decoration.js`.
+- **Blocking:** `WindowManager-titlebars-fuzz.test.js` runs seeded sessions and checks that
+  no actor in reach is destroyed and that each strip, tab and border has its owner.
+- **Runtime:** the fuzzer's `orphan-decoration` rule checks the same in a real shell.
 
 ## Cross-cutting guardrails
 
-- **`tsc --checkJs` + `strictNullChecks`** (blocking) — null-safety on typed GNOME
-  returns; catches class 1 at the type layer where the return is annotated. Needs
-  the `@girs/*` ambient types (`types/ambient.d.ts`).
-- **`tree.verifyIntegrity()`** (dev builds) — parent-ref / cycle / duplicate /
-  empty-container invariants after tree mutations; the same rule family the e2e
-  fuzzer checks, run inline on every dev render (log-and-continue).
-- **Seeded e2e fuzzer** (`tests/e2e/fuzz/`) — stateless step executor with an
-  oracle bundle (liveness eval, `fuzzCheckInvariants`, log scan) after every step;
-  ddmin shrinker for repros. Invariant list: `tests/e2e/README.md`.
-- **Coverage ratchet** — see [tests/README.md](../../tests/README.md#coverage).
-- **CSS property round-trip tests** (`tests/unit/css/roundtrip.test.js`) — seeded
-  in-grammar stylesheets assert `stringify(parse(x))` is a fixed point.
-- **Regression corpus** (`tests/regression/bug-*.test.js`) — one pinned test per
-  historical defect.
+- **`tsc --checkJs` with `strictNullChecks`** (blocking): null-safety where the GNOME return
+  type is annotated, from the `@girs/*` types (`types/ambient.d.ts`).
+- **`Tree.verifyIntegrity()`** (runtime): the structural rules of the tree, listed in its doc
+  comment. Debug builds run it on every render and log what it finds; the property tests
+  and the fuzzer fail on it.
+- **[The fuzzer](fuzzing.md)** (runtime): random action sequences in a real shell, with
+  invariants checked after every step.
+- **Logged errors** (blocking): an error Forge catches and does not expect is logged with
+  `logError(e, "Forge: <where>")`, which fails the unit test or fuzz session that led to it
+  ([testing.md](testing.md#logged-errors)).
+- **`SETTING_EFFECTS`** (blocking): a unit test fails until a new settings key says what
+  changing it does ([config.md](config.md#sources)).
+- **CSS round trip** (blocking): seeded stylesheets assert that `stringify(parse(x))` is a
+  fixed point (`tests/unit/css/roundtrip.test.js`).
 
 ## Adding a guardrail
 
-When a *new* class emerges (two or more fixes sharing a shape), prefer the
-cheapest blocking layer that can catch it: a `tsc` annotation, then a repo-local
-ESLint rule (`eslint-rules/` + a test in `tests/unit/eslint-rules/`), then a
-runtime invariant in `verifyIntegrity`/the fuzzer. Land new rules as `warn` while
-burning down the existing violations, then promote them to `error`.
+When a *new* class emerges (two or more fixes sharing a shape), prefer the cheapest blocking
+layer that can catch it: a `tsc` annotation, then a repo-local ESLint rule (`eslint-rules/`
+plus a test in `tests/unit/eslint-rules/`), then a runtime invariant in `verifyIntegrity` or
+the fuzzer. Land a new rule as `warn` while you fix the existing violations, then promote it
+to `error`.
+
+A `no-restricted-syntax` guard is a list of selectors and one entry in `shellGuards`
+(`eslint.config.js`). Every config block that sets the rule must build it with
+`restrictedSyntax({ exempt, extra })`, which applies all the guards except those of the class
+the files own. A block that sets the rule by hand replaces the earlier block's list and drops
+any guard it forgot. `tests/unit/eslint-rules/shell-guards.test.js` is the matrix of which
+guard fires in which file; add a row for a new one.

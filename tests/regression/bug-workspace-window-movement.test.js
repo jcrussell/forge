@@ -7,7 +7,6 @@ import {
   getWorkspaceAndMonitor,
   createHorizontalLayout,
 } from "../mocks/helpers/index.js";
-import * as Utils from "../../lib/extension/utils.js";
 
 /**
  * Bug: Workspace Window Movement - Remaining windows don't expand / preserve proportions
@@ -18,7 +17,7 @@ import * as Utils from "../../lib/extension/utils.js";
  * 1. Expand to fill the gap left by the moved window
  * 2. Preserve their relative proportions (not reset to equal sizes)
  *
- * Solution: redistributeSiblingPercent() scales remaining children proportionally
+ * Solution: Tree.settle() scales remaining children proportionally
  * instead of resetting to 0.0 (equal distribution).
  *
  * Example:
@@ -52,8 +51,6 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
     monitor0Ws1 = mon0Ws1;
     monitor0Ws1.layout = LAYOUT_TYPES.HSPLIT;
     monitor0Ws1.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-
-    ctx.extWm.currentMonWsNode = monitor0Ws0;
   });
 
   afterEach(() => {
@@ -114,8 +111,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
 
       // 2. Store parent reference, move node, then redistribute (this is what updateMetaWorkspaceMonitor does)
       const existParent = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
-      tree.redistributeSiblingPercent(existParent);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParent);
 
       // Verify window was moved
       expect(monitor0Ws0.childNodes.length).toBe(2);
@@ -173,8 +170,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move A first
       windowA._workspace = ctx.workspaces[1];
       const existParentA = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
-      tree.redistributeSiblingPercent(existParentA);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParentA);
 
       // After moving A: B=50%/75%=66.7%, C=25%/75%=33.3%
       expect(nodeB.percent).toBeCloseTo(0.6667, 3);
@@ -183,8 +180,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move B second
       windowB._workspace = ctx.workspaces[1];
       const existParentB = nodeB.parentNode;
-      monitor0Ws1.appendChild(nodeB);
-      tree.redistributeSiblingPercent(existParentB);
+      tree.rehome([nodeB], monitor0Ws1);
+      tree.settle(existParentB);
 
       // After moving B: C becomes 100% (only child, scaled from 33.3%/33.3%)
       expect(nodeC.percent).toBeCloseTo(1.0, 3);
@@ -245,8 +242,8 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move window A to workspace 1
       windowA._workspace = ctx.workspaces[1];
       const existParent = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
-      tree.redistributeSiblingPercent(existParent);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParent);
 
       // After moving A: B=60%/80%=75%, C=20%/80%=25%
       expect(nodeB.percent).toBeCloseTo(0.75, 3);
@@ -292,12 +289,12 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       // Move window A to workspace 1
       windowA._workspace = ctx.workspaces[1];
       const existParent = nodeA.parentNode;
-      monitor0Ws1.appendChild(nodeA);
-      tree.redistributeSiblingPercent(existParent);
+      tree.rehome([nodeA], monitor0Ws1);
+      tree.settle(existParent);
 
-      // With no percentages set, should fallback to equal distribution
-      expect(nodeB.percent).toBeCloseTo(0.5, 3);
-      expect(nodeC.percent).toBeCloseTo(0.5, 3);
+      // With no percentages set, they stay unset: an equal split
+      expect(nodeB.percent).toBe(0);
+      expect(nodeC.percent).toBe(0);
 
       // Process tree
       tree.processNode(tree);
@@ -310,24 +307,6 @@ describe("Bug: Workspace window movement - remaining windows should expand", () 
       expect(afterSizes.length).toBe(2);
       expect(afterSizes[0]).toBe(960);
       expect(afterSizes[1]).toBe(960);
-    });
-  });
-
-  describe("workspaceIndex utility", () => {
-    it("should extract workspace index from nodeValue", () => {
-      // nodeValue format is "mo{monitorIndex}ws{workspaceIndex}"
-      expect(Utils.workspaceIndex("mo0ws0")).toBe(0);
-      expect(Utils.workspaceIndex("mo0ws1")).toBe(1);
-      expect(Utils.workspaceIndex("mo1ws0")).toBe(0);
-      expect(Utils.workspaceIndex("mo1ws5")).toBe(5);
-      expect(Utils.workspaceIndex("mo2ws10")).toBe(10);
-    });
-
-    it("should return -1 for invalid input", () => {
-      expect(Utils.workspaceIndex(null)).toBe(-1);
-      expect(Utils.workspaceIndex(undefined)).toBe(-1);
-      expect(Utils.workspaceIndex("")).toBe(-1);
-      expect(Utils.workspaceIndex("invalid")).toBe(-1);
     });
   });
 });

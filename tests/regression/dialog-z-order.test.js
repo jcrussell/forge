@@ -4,9 +4,12 @@ import { NODE_TYPES } from "../../lib/extension/tree.js";
 import { WindowType } from "../mocks/gnome/Meta.js";
 import {
   createMockWindow,
+  captureTimeouts,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * Dialog/popup z-order: a focused float (dialog included) is raised above the
@@ -50,7 +53,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(dialog.is_above()).toBe(false);
-      expect(nodeWindow.nodeValue._forgeSetAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("does not make_above() a MODAL_DIALOG window", () => {
@@ -66,7 +69,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(modal.is_above()).toBe(false);
-      expect(nodeWindow.nodeValue._forgeSetAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("does not make_above() a transient window", () => {
@@ -84,7 +87,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(transient.is_above()).toBe(false);
-      expect(nodeWindow.nodeValue._forgeSetAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
 
     it("does not make_above() a normal window", () => {
@@ -100,7 +103,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(normal.is_above()).toBe(false);
-      expect(nodeWindow.nodeValue._forgeSetAbove).toBeFalsy();
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.NONE);
     });
   });
 
@@ -120,7 +123,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       nodeWindow.float = true;
 
       expect(normal.is_above()).toBe(true);
-      expect(nodeWindow.nodeValue._forgeSetAbove).toBe(true);
+      expect(windowState(nodeWindow.nodeValue).pin).toBe(PIN.FORGE);
     });
   });
 
@@ -128,11 +131,10 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
     // The metaWindow "focus" signal queues a "raise-float" event; GLib timeouts
     // don't run under test, so capture and invoke the callback directly.
     function fireFocusAndGetRaiseFloat(metaWindow) {
-      const captured = [];
-      vi.spyOn(wm(), "queueEvent").mockImplementation((eventObj) => captured.push(eventObj));
+      const captured = captureTimeouts(wm());
       ctx.display.get_focus_window.mockReturnValue(metaWindow);
       metaWindow.emit("focus", metaWindow);
-      return captured.find((e) => e.name === "raise-float");
+      return captured.get("raise-float");
     }
 
     it("raises a focused floating window instead of pinning it always-on-top", () => {
@@ -151,7 +153,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
 
       const evt = fireFocusAndGetRaiseFloat(popup);
       expect(evt).toBeDefined();
-      evt.callback();
+      evt();
 
       // Focused popup is raised above the tiled grid, never globally pinned.
       expect(raiseSpy).toHaveBeenCalled();
@@ -173,7 +175,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
 
       // Simulate Forge having pinned the dialog (always-on-top was on).
       dialog.make_above();
-      dialog._forgeSetAbove = true;
+      windowState(dialog).pin = PIN.FORGE;
       nodeWindow.mode = WINDOW_MODES.FLOAT;
       expect(dialog.is_above()).toBe(true);
 
@@ -192,7 +194,7 @@ describe("Dialog z-order: focused float raises, no permanent always-on-top pin",
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, normal);
 
       normal.make_above();
-      normal._forgeSetAbove = true;
+      windowState(normal).pin = PIN.FORGE;
       nodeWindow.mode = WINDOW_MODES.FLOAT;
       expect(normal.is_above()).toBe(true);
 

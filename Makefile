@@ -28,7 +28,7 @@ HAS_MSGFMT := $(shell command -v msgfmt &>/dev/null && echo yes || echo no)
 	dev prod build metadata compilemsgs update-pot update-po dist purge restart test test-x test-open \
 	format lint check unit-test unit-test-watch unit-test-coverage \
 	docker-test-build unit-test-docker unit-test-docker-watch unit-test-docker-coverage \
-	e2e-test e2e-test-fast e2e-fuzz e2e-test-all e2e-test-multimonitor e2e-test-record e2e-coverage e2e-debug e2e-clean e2e-build e2e-versions \
+	e2e-test e2e-test-fast e2e-fuzz e2e-test-all e2e-test-multimonitor e2e-test-record e2e-coverage e2e-debug e2e-clean e2e-build e2e-contract e2e-versions \
 	horizontal-line journal help
 
 all: build
@@ -344,12 +344,12 @@ RECORD_ENV = $(if $(RECORD),-e FORGE_E2E_RECORD=1 $(if $(FORGE_E2E_RECORD_ROUTE)
 # `make e2e-test PYTEST_MARKER=workflow` runs only the matching lane; empty = full suite.
 # Single-word markers only at this layer (it expands unquoted into the docker exec
 # line); for a multi-word expression like "not workflow" use pytest directly inside
-# the container (`pytest -m "not workflow"`), as documented in tests/e2e/README.md.
+# the container (`pytest -m "not workflow"`).
 MARKER_ENV = $(if $(PYTEST_MARKER),-e PYTEST_MARKER=$(PYTEST_MARKER),)
 
 # Live-fuzzer knobs (forge-cnrc), forwarded into the test-running docker exec only
 # when set, so non-fuzz lanes are byte-identical. See `make e2e-fuzz` and
-# tests/e2e/README.md ("Fuzzing").
+# docs/dev/fuzzing.md.
 FUZZ_ENV = \
 	$(if $(FORGE_FUZZ_SEED),-e FORGE_FUZZ_SEED=$(FORGE_FUZZ_SEED),) \
 	$(if $(FORGE_FUZZ_SESSIONS),-e FORGE_FUZZ_SESSIONS=$(FORGE_FUZZ_SESSIONS),) \
@@ -367,7 +367,13 @@ FUZZ_ENV = \
 # COVERAGE=1 counts what the tests run of Forge. See `make e2e-coverage`.
 COVERAGE_ENV = $(if $(COVERAGE),-e FORGE_E2E_COVERAGE=1,)
 
-e2e-build: build
+# What the unit-test mocks define, for tests/e2e/tests/test_mock_contract.py. The mocks
+# load only under vitest, so the unit test of the contract writes the file.
+e2e-contract:
+	FORGE_CONTRACT_OUT=$(CURDIR)/tests/e2e/framework/mock-contract.json \
+		npx vitest run tests/unit/mocks/shellContract.test.js
+
+e2e-build: build e2e-contract
 	$(if $(COVERAGE),npm install --no-save istanbul-lib-instrument@6.0.3 && node tests/e2e/framework/instrument.mjs temp)
 	docker build -f docker/Dockerfile.e2e -t $(E2E_IMAGE) \
 		--build-arg FEDORA_VERSION=$(FEDORA_VERSION) \
@@ -407,7 +413,7 @@ e2e-test-fast:
 # Run the live fuzzer lane (forge-cnrc): seeded random action sequences against a real
 # headless GNOME Shell, checking tree invariants + geometry + the shell log after every
 # step. Opt-in (excluded from the default suite). Tune via FORGE_FUZZ_* (see
-# tests/e2e/README.md), e.g.:
+# docs/dev/fuzzing.md), e.g.:
 #   make e2e-fuzz FORGE_FUZZ_SESSIONS=2 FORGE_FUZZ_STEPS=40
 #   make e2e-fuzz FORGE_FUZZ_SEED=12345            # reproduce a specific session
 #   make e2e-fuzz FORGE_FUZZ_REPLAY=/app/e2e-results/fuzz/repro-5.min.json
@@ -415,8 +421,8 @@ e2e-fuzz:
 	@$(MAKE) e2e-test PYTEST_MARKER=fuzz
 
 # Run E2E tests with two virtual monitors (forge-a34.1, headless Wayland only).
-# Boots the session with a second 1920x1080 output so test_multi_monitor runs;
-# every other test is unaffected by the extra monitor.
+# Boots the session with a second 1920x1080 output. CI adds PYTEST_MARKER=multimonitor:
+# a few of the other tests expect a single monitor (forge-dvg5).
 e2e-test-multimonitor:
 	@$(MAKE) e2e-test MULTIMONITOR=1
 

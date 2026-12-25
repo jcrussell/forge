@@ -52,7 +52,7 @@ describe("forge-5u2u: a swap drop keeps focus on the dragged window", () => {
     setPointer(1440, 540);
     a.nodeValue.move_frame(true, 960, 0);
     wm.updateMetaPositionSize(a.nodeValue, "position-changed");
-    expect(wm.nodeWinAtPointer).toBe(b);
+    expect(wm.grab.target).toBe(b);
     wm._handleGrabOpEnd(ctx.display, a.nodeValue, GrabOp.MOVING_UNCONSTRAINED);
 
     expect(monitor.childNodes).toEqual([b, a]);

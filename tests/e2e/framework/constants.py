@@ -18,28 +18,21 @@ class Timing:
     # Window operations
     WINDOW_SETTLE = 0.5  # Time for window layout to stabilize
     WINDOW_LAUNCH = 10.0  # Max time to wait for window to appear
-    WINDOW_CLOSE = 0.3  # Time after closing a window
 
     # Keyboard/input
     KEY_DELAY_MS = 50  # Delay between key presses (milliseconds)
-    KEYBIND_RESPONSE = 0.3  # Time for keybinding to take effect
     KEY_AFTER_PRESS = 0.1  # Brief pause after key press
 
     # Layout changes
     LAYOUT_CHANGE = 0.5  # Time for layout change to complete
-    FOCUS_CHANGE = 0.2  # Time for focus change
 
     # Settings and resize
     SETTINGS_SETTLE = 0.8  # Time for GSettings changes to propagate
     RESIZE_SETTLE = 0.3  # Time for resize keybinding to take effect
-    WORKSPACE_SWITCH = 0.5  # Time for workspace switch animation
 
     # Polling
     POLL_INTERVAL = 0.02  # A read of the shell takes under a millisecond
 
-    # Shell startup
-    SHELL_READY_TIMEOUT = 60  # Max time to wait for GNOME Shell
-    EXTENSION_INIT = 5  # Time for extensions to initialize
     STABILITY_TIME = 0.5  # Time value must be stable
 
 
@@ -68,8 +61,6 @@ class Timeout:
 class RetryConfig:
     """Retry configuration for flaky operations."""
 
-    MAX_ATTEMPTS = 3
-    DELAY = 0.5
     WINDOW_CLOSE_ATTEMPTS = 10
 
 

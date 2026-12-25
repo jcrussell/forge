@@ -46,7 +46,18 @@ export class Rectangle {
   }
 }
 
-export class Window extends withSignals() {
+// A window's actor. Mutter destroys it when the window closes (the model
+// Mutter emits its `destroy`); Forge only listens to it.
+export class WindowActor extends withSignals(class {}, {
+  destroySignal: true,
+  kind: "Meta.WindowActor",
+}) {
+  remove_all_transitions() {
+    // Mock method for removing window transitions
+  }
+}
+
+export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   constructor(params = {}) {
     super();
     this.id = params.id ?? Math.random();
@@ -131,6 +142,12 @@ export class Window extends withSignals() {
 
   get_title() {
     return this.title;
+  }
+
+  // Test helper: the app sets a new parent. Forge does not listen for
+  // notify::transient-for, so a test renders after it.
+  set_transient_for(parent) {
+    this._transient_for = parent;
   }
 
   // Mirrors meta_window_get_workspace(): a sticky window reports the active
@@ -230,22 +247,35 @@ export class Window extends withSignals() {
     return this.above || false;
   }
 
+  // MetaStackLayer: META_LAYER_TOP for an Always on Top window that is not maximized
+  get_layer() {
+    return this.is_above() && !this.is_maximized() ? 4 : 2;
+  }
+
+  // meta_window_set_above: no change, no notify::above
   make_above() {
+    if (this.above) return;
     this.above = true;
     this.emit("notify::above");
   }
 
   unmake_above() {
+    if (!this.above) return;
     this.above = false;
     this.emit("notify::above");
   }
 
+  // Mutter notifies minimized on every change, animated or not
   minimize() {
+    if (this.minimized) return;
     this.minimized = true;
+    this.emit("notify::minimized", this);
   }
 
   unminimize() {
+    if (!this.minimized) return;
     this.minimized = false;
+    this.emit("notify::minimized", this);
   }
 
   raise() {
@@ -284,8 +314,8 @@ export class Window extends withSignals() {
     return this._window_type;
   }
 
-  // Mirrors meta_window_set_type() (public since Mutter 49), which emits
-  // notify::window-type. forge-e85.
+  // Test helper: the window's type changes; Mutter notifies window-type
+  // (meta_window_set_type, which is Meta.Window.set_type from Mutter 49). forge-e85.
   set_window_type(type) {
     this._window_type = type;
     this.emit("notify::window-type", this);
@@ -293,6 +323,12 @@ export class Window extends withSignals() {
 
   get_transient_for() {
     return this._transient_for;
+  }
+
+  find_root_ancestor() {
+    let root = this;
+    for (let p = this.get_transient_for(); p; p = p.get_transient_for()) root = p;
+    return root;
   }
 
   get_id() {
@@ -310,7 +346,10 @@ export class Window extends withSignals() {
   move_to_monitor(monitorIndex) {
     // Mutter reads window->monitor unchecked here; without one the shell crashes.
     if (this._monitor < 0) throw new Error("libmutter crash: move_to_monitor without a monitor");
+    if (monitorIndex === this._monitor) return;
     this._monitor = monitorIndex;
+    // meta_window_main_monitor_changed: the display tells, from inside the move
+    global.display?.emit?.("window-entered-monitor", global.display, monitorIndex, this);
   }
 
   appears_focused() {
@@ -322,24 +361,7 @@ export class Window extends withSignals() {
   }
 
   get_compositor_private() {
-    // Return a mock actor object
-    if (!this._actor) {
-      this._actor = {
-        border: null,
-        splitBorder: null,
-        actorSignals: null,
-        remove_all_transitions: () => {
-          // Mock method for removing window transitions
-        },
-        connect: (signal, callback) => {
-          // Mock signal connection
-          return Math.random();
-        },
-        disconnect: (id) => {
-          // Mock signal disconnection
-        },
-      };
-    }
+    this._actor ??= new WindowActor();
     return this._actor;
   }
 
@@ -365,15 +387,21 @@ export class Window extends withSignals() {
   }
 }
 
-export class Workspace extends withSignals() {
+export class Workspace extends withSignals(class {}, { kind: "Meta.Workspace" }) {
   constructor(params = {}) {
     super();
     this._index = params.index || 0;
     this._windows = [];
   }
 
+  // A workspace of a mock workspace manager has its position in the manager's
+  // list (_list), as meta_workspace_index() does. Mutter fails an assertion and
+  // returns -1 for a workspace no longer listed (a removed one); this throws.
   index() {
-    return this._index;
+    if (!this._list) return this._index;
+    const index = this._list.indexOf(this);
+    if (index < 0) throw new Error("meta_workspace_index: assertion 'ret >= 0' failed");
+    return index;
   }
 
   list_windows() {
@@ -387,21 +415,6 @@ export class Workspace extends withSignals() {
 
   activate_with_focus(window, timestamp) {
     // Mock activation
-  }
-}
-
-export class Display extends withSignals() {
-  constructor() {
-    super();
-    this._workspaces = [];
-  }
-
-  get_workspace_manager() {
-    return {
-      get_n_workspaces: () => this._workspaces.length,
-      get_workspace_by_index: (index) => this._workspaces[index] || null,
-      get_workspaces: () => this._workspaces,
-    };
   }
 }
 
@@ -483,10 +496,9 @@ export const GrabOp = {
   KEYBOARD_RESIZING_NE: 16,
   KEYBOARD_RESIZING_SE: 17,
   KEYBOARD_RESIZING_SW: 18,
-  // Distinct non-colliding sentinels (real Mutter uses bitfield values; tests only
-  // need identity). WINDOW_BASE = window-decoration drag, COMPOSITOR = shell grab.
+  // A distinct value (real Mutter uses bitfield values; tests only need
+  // identity). WINDOW_BASE = window-decoration drag.
   WINDOW_BASE: 1024,
-  COMPOSITOR: 2048,
 };
 
 export const TabList = {
@@ -499,7 +511,6 @@ export const TabList = {
 export const KeyBindingFlags = {
   NONE: 0,
   IS_REVERSED: 1,
-  IS_BUILTIN: 2,
   PER_WINDOW: 4,
 };
 
@@ -525,8 +536,8 @@ export default {
   WindowClientType,
   Rectangle,
   Window,
+  WindowActor,
   Workspace,
-  Display,
   WindowType,
   DisplayDirection,
   MotionDirection,

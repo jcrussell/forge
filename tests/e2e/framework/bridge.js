@@ -2,7 +2,7 @@
 //
 // Installed ONCE per ShellProxy connection into gnome-shell's persistent Eval global as
 // `globalThis._forgeTestBridge`, then invoked by thin Python call sites in shell_proxy.py
-// (e.g. `globalThis._forgeTestBridge.getTreeStructure()`). Centralizes the three things that
+// (e.g. `globalThis._forgeTestBridge.getForgeTree()`). Centralizes the three things that
 // were copy-pasted across ~15 tree-query Shell.Eval snippets: Forge root resolution, the
 // {x,y,width,height} rect projection, and the recursive tree walk (as a few small combinators,
 // NOT one universal walker).
@@ -32,100 +32,43 @@
   const POINTER_FOCUS_POLL = "pointer-focus";
 
   // --- Forge's internals ------------------------------------------------------------------------
-  // The one place the suite reads them, so the same tests run against releases that keep them
-  // elsewhere: up to v2026.12, GLib source ids and the grab on the WindowManager, actors on tree
-  // nodes and window actors, and flags on Meta.Window. Tests reach it as
-  // globalThis._forgeTestBridge.internals. A test asserts what a user can see; what it has to
-  // ask of Forge itself goes through here.
-  const OLD_TIMER_IDS = {
-    _renderTreeSrcId: "render",
-    _reloadTreeSrcId: "reload",
-    _wsWindowAddSrcId: "window-added",
-    _windowHomeReconcileSrcId: "window-home-reconcile",
-    _queueSourceId: "event-queue",
-    _manualResizeEndId: "manual-resize-end",
-    _workspaceChangingTimeoutId: "workspace-changing",
-    _pointerFocusTimeoutId: POINTER_FOCUS_POLL,
-  };
+  // The one place the suite reads them, so a change to where Forge keeps something is a change
+  // here. Tests reach it as globalThis._forgeTestBridge.internals. A test asserts what a user
+  // can see; what it has to ask of Forge itself goes through here.
   const internals = {
     /** The names of the timeouts and idles the WindowManager has scheduled. */
     timerKeys(wm) {
-      if (wm.timers) return wm.timers.keys().map((key) => (typeof key === "string" ? key : "pin"));
-      const pins = global
-        .get_window_actors()
-        .filter((actor) => actor.meta_window?._forgeStackTimeoutId)
-        .map(() => "pin");
-      const ids = Object.keys(OLD_TIMER_IDS).filter((id) => wm[id]);
-      return [...ids.map((id) => OLD_TIMER_IDS[id]), ...pins];
+      return wm.timers.keys();
     },
 
-    /** What Forge has noted on a window: {awaitingFirstFrame, requestedRect}. */
+    /** What Forge has noted on a window (Utils.windowState), or nothing yet. */
     record(metaWindow) {
-      return (
-        metaWindow._forge ?? {
-          awaitingFirstFrame: metaWindow.forgeAwaitingFirstFrame,
-          requestedRect: metaWindow._forgeRequestedRect,
-        }
-      );
+      return metaWindow._forge ?? {};
     },
 
-    /** The grab in progress: {node, window, target, preview, state, holds(node), motion()}. */
+    /** The grab in progress (grab.js). */
     grab(wm) {
-      if (wm.grab) return wm.grab;
-      const held = () =>
-        reduceTree(
-          wm.tree,
-          (acc, n) => ({ acc: acc ?? (n.previewHint || n.grabMode ? n : null) }),
-          null
-        );
-      return {
-        get node() {
-          return wm._draggedNodeWindow ?? held();
-        },
-        get window() {
-          return this.node?.nodeValue ?? null;
-        },
-        get target() {
-          return wm.nodeWinAtPointer ?? null;
-        },
-        set target(node) {
-          wm.nodeWinAtPointer = node;
-        },
-        get preview() {
-          return held()?.previewHint ?? null;
-        },
-        get state() {
-          return this.node?.grabMode ?? null;
-        },
-        holds(node) {
-          return !!node && (node === wm._draggedNodeWindow || !!node.grabMode);
-        },
-        motion() {
-          wm._handleMoving(this.node);
-        },
-      };
+      return wm.grab;
     },
 
     /** The index of the workspace a WORKSPACE node stands for. */
     workspaceIndex(node) {
-      const { nodeValue } = node;
-      return typeof nodeValue === "string" ? Number(nodeValue.slice(2)) : nodeValue.index();
+      return node.nodeValue.index();
     },
 
     /** The title bar strip of a stacked or tabbed container, or null. */
     stripOf(tree, con) {
-      return (tree.titleBars ? tree.titleBars.stripOf(con) : con.decoration) ?? null;
+      return tree.titleBars.stripOf(con) ?? null;
     },
 
     /** The tab of a child of such a container, or null. */
     tabOf(tree, node) {
-      return (tree.titleBars ? tree.titleBars.tabOf(node) : node.tab) ?? null;
+      return tree.titleBars.tabOf(node) ?? null;
     },
 
     /** The focus and split borders of a window actor: {focus, split}. */
     bordersOf(wm, actor) {
-      if (wm.decorationManager.bordersOf) return wm.decorationManager.bordersOf(actor);
-      return { focus: actor.border ?? null, split: actor.splitBorder ?? null };
+      return wm.decorationManager.bordersOf(actor);
     },
   };
 
@@ -227,18 +170,6 @@
     return actor instanceof St.BoxLayout && actor.get_style_class_name() === "window-tabbed-bg";
   }
 
-  /**
-   * Up to v2026.12 a grab acts on the focused window, and focus() lands on a later main-loop
-   * turn: there, answer `metaWindow` as the focus until the returned function is called.
-   */
-  function holdFocusFor(wm, metaWindow) {
-    if (wm.grab) return () => {};
-    const { display } = global;
-    const original = display.get_focus_window;
-    display.get_focus_window = () => metaWindow;
-    return () => (display.get_focus_window = original);
-  }
-
   function bordersOwnedBy(actor) {
     const wm = forgeExt()?.extWm;
     return wm ? internals.bordersOf(wm, actor) : null;
@@ -257,14 +188,10 @@
   }
 
   // Nested-object build. project(node, mappedChildren) -> object. Children are mapped first
-  // (depth-first). maxDepth null = unbounded (get_forge_tree); a number caps depth, returning
-  // null past it (get_tree_structure uses 10) — the null lands in the parent's children array,
-  // matching the original serializeNode behavior. Absorbs the two divergent serializeNodes.
-  function mapTree(node, project, maxDepth, depth) {
-    depth = depth || 0;
+  // (depth-first).
+  function mapTree(node, project) {
     if (!node) return null;
-    if (maxDepth != null && depth > maxDepth) return null;
-    const children = (node.childNodes || []).map((c) => mapTree(c, project, maxDepth, depth + 1));
+    const children = (node.childNodes || []).map((c) => mapTree(c, project));
     return project(node, children);
   }
 
@@ -285,24 +212,6 @@
     mapTree,
 
     // === POC methods (Phase 2) — one per combinator. Byte-identical to their old inline bodies. ===
-
-    // firstMatch — was get_forge_node_for_window (shell_proxy.py:362)
-    getForgeNodeForWindow(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const node = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!node) return JSON.stringify(null);
-        return JSON.stringify({
-          nodeType: node.nodeType,
-          layout: node.layout,
-          parentLayout: node.parentNode?.layout,
-          rect: node.rect, // raw (the original did NOT project here)
-        });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
 
     // forge-kvao/forge-s6g: shadow get_min_size (a client size) on the LEFTMOST window of a
     // class so the min-size redistribution can be exercised deterministically in
@@ -376,25 +285,6 @@
       }
     },
 
-    // mapTree — was get_tree_structure (shell_proxy.py:1109), depth guard 10
-    getTreeStructure() {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const project = (node, children) => ({
-          nodeType: node.nodeType,
-          layout: node.layout,
-          childCount: node.childNodes ? node.childNodes.length : 0,
-          wmClass: node.nodeValue?.get_wm_class?.() || null,
-          title: node.nodeValue?.title || null,
-          children: children,
-        });
-        return JSON.stringify(mapTree(r, project, 10));
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
-
     // reduceTree — was count_tiled_windows_of_class (shell_proxy.py:520). Visits all nodes;
     // counts WINDOW nodes of the class whose mode !== 'FLOAT'.
     countTiledWindowsOfClass(wmClass) {
@@ -431,7 +321,7 @@
           windowTitle: node.nodeValue?.title || null,
           wmClass: node.nodeValue?.get_wm_class ? node.nodeValue.get_wm_class() : null,
         });
-        return JSON.stringify(mapTree(r, project, null));
+        return JSON.stringify(mapTree(r, project));
       } catch (e) {
         return JSON.stringify({ error: e.message });
       }
@@ -507,53 +397,6 @@
       }
     },
 
-    // firstMatch by class + projection — was get_node_for_window (shell_proxy.py:1007)
-    getNodeForWindow(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode) return JSON.stringify({ error: "Window not found in tree" });
-        const parent = windowNode.parentNode;
-        return JSON.stringify({
-          nodeType: windowNode.nodeType,
-          layout: windowNode.layout,
-          parentNodeType: parent?.nodeType || null,
-          parentLayout: parent?.layout || null,
-          siblingCount: parent ? parent.childNodes.length : 0,
-          rect: rect(windowNode.rect),
-        });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
-
-    // firstMatch by class — was get_parent_layout (shell_proxy.py:1049)
-    getParentLayout(wmClass) {
-      try {
-        const r = root();
-        if (!r) return "ERROR";
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode) return "NO_NODE";
-        return windowNode.parentNode.layout || "UNKNOWN";
-      } catch (e) {
-        return "ERROR";
-      }
-    },
-
-    // firstMatch by class — was get_sibling_count (shell_proxy.py:1077)
-    getSiblingCount(wmClass) {
-      try {
-        const r = root();
-        if (!r) return "ERR_NO_ROOT";
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode) return "0";
-        return String(windowNode.parentNode.childNodes.length);
-      } catch (e) {
-        return "0";
-      }
-    },
-
     // bespoke path-threading search (NOT firstMatch) — was get_focused_node_path
     // (shell_proxy.py:1142). Returns the path array from root to the focused window.
     getFocusedNodePath() {
@@ -611,25 +454,6 @@
         }
         metaWindow.activate(global.get_current_time());
         return JSON.stringify({ id: metaWindow.get_id() });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
-
-    // firstMatch by class + sibling projection — was get_window_siblings (shell_proxy.py:1177)
-    getWindowSiblings(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode) return JSON.stringify([]);
-        const siblings = windowNode.parentNode.childNodes.map((sibling) => ({
-          nodeType: sibling.nodeType,
-          wmClass: sibling.nodeValue?.get_wm_class?.() || null,
-          rect: rect(sibling.rect),
-          childCount: sibling.childNodes ? sibling.childNodes.length : 0,
-        }));
-        return JSON.stringify(siblings);
       } catch (e) {
         return JSON.stringify({ error: e.message });
       }
@@ -765,7 +589,7 @@
         // the bare strings below — see NODE_TYPES/LAYOUT_TYPES (tree.js:37,45) and WINDOW_MODES
         // (window.js:60).
         const NODE_TYPES_OK = { ROOT: 1, MONITOR: 1, CON: 1, WINDOW: 1, WORKSPACE: 1 };
-        const LAYOUTS_OK = { STACKED: 1, TABBED: 1, ROOT: 1, HSPLIT: 1, VSPLIT: 1, PRESET: 1 };
+        const LAYOUTS_OK = { STACKED: 1, TABBED: 1, ROOT: 1, HSPLIT: 1, VSPLIT: 1 };
         const SPLITS = { HSPLIT: 1, VSPLIT: 1 };
 
         // m4: a real cycle check (visited-identity Set) replaces the old depth>20 heuristic —
@@ -1051,7 +875,6 @@
       const wm = forgeExt() && forgeExt().extWm;
       if (!wm) return JSON.stringify({ ok: false, reason: "no-wm" });
       const origGetPointer = wm.getPointer;
-      let releaseFocus = () => {};
       try {
         const wins = global.workspace_manager.get_active_workspace().list_windows();
         if (wins.length < 2) return JSON.stringify({ ok: false, reason: "need-2-windows" });
@@ -1098,7 +921,6 @@
         try {
           src.focus(global.get_current_time());
         } catch (e) {}
-        releaseFocus = holdFocusFor(wm, src);
         wm._handleGrabOpBegin(display, src, grabOp); // wm.grab holds SRC in a tile drag
         // Route the drop-ZONE math (Arrange.dropRegions/dropZone via getDragPointer) to the
         // chosen point inside TGT.
@@ -1124,8 +946,6 @@
           wm._handleGrabOpEnd(global.display, null, Meta.GrabOp.MOVING_UNCONSTRAINED);
         } catch (e2) {}
         return JSON.stringify({ ok: false, error: e.message });
-      } finally {
-        releaseFocus();
       }
     },
 
@@ -1150,7 +970,6 @@
       const origFindAtPointer = wm.findNodeWindowAtPointer;
       const origAllow = wm.allowDragDropTile;
       let ended = false;
-      let releaseFocus = () => {};
       try {
         const wins = global.workspace_manager.get_active_workspace().list_windows();
         if (wins.length < 2) return JSON.stringify({ ok: false, reason: "need-2-windows" });
@@ -1208,7 +1027,6 @@
         try {
           src.focus(global.get_current_time());
         } catch (e) {}
-        releaseFocus = holdFocusFor(wm, src);
         wm._handleGrabOpBegin(display, src, grabOp); // a tile drag of SRC; startPointer = real pointer
         const dragged = internals.grab(wm).node || wm.findNodeWindow(src);
 
@@ -1276,7 +1094,6 @@
             wm._handleGrabOpEnd(global.display, null, Meta.GrabOp.MOVING_UNCONSTRAINED);
           } catch (e2) {}
         }
-        releaseFocus();
       }
     },
 
@@ -1316,28 +1133,6 @@
       }
     },
 
-    // firstMatch by class + reduceTree descendant count — was get_container_children_count
-    // (shell_proxy.py:1451). countDescendants(parent) = nodes in parent's subtree, excluding
-    // parent itself; reduceTree counts parent + descendants, so subtract 1.
-    getContainerChildrenCount(wmClass) {
-      try {
-        const r = root();
-        if (!r) return JSON.stringify({ error: "Tree not available" });
-        const windowNode = firstMatch(r, (n) => isWindowOfClass(n, wmClass));
-        if (!windowNode || !windowNode.parentNode)
-          return JSON.stringify({ error: "Window or parent not found" });
-        const parent = windowNode.parentNode;
-        const totalDescendants = reduceTree(parent, (acc) => ({ acc: acc + 1 }), 0) - 1;
-        return JSON.stringify({
-          directChildren: parent.childNodes.length,
-          totalDescendants: totalDescendants,
-          parentLayout: parent.layout,
-          parentNodeType: parent.nodeType,
-        });
-      } catch (e) {
-        return JSON.stringify({ error: e.message });
-      }
-    },
     // === Non-tree query + action methods (widen). Use global.*/forgeExt()/Meta, not the
     // tree. Each byte-identical to its old inline body, including the absence of a try/catch
     // where the original had none. ===
@@ -1536,19 +1331,6 @@
         const wp = ext.extWm.windowProps;
         const ov = wp && wp.overrides ? wp.overrides : [];
         return JSON.stringify(ov.map((o) => o.wmClass));
-      } catch (e) {
-        return "[]";
-      }
-    },
-
-    // was get_float_overrides (configMgr.windowProps, re-parsed each access)
-    getFloatOverrides() {
-      try {
-        const ext = forgeExt();
-        if (!ext || !ext.configMgr) return "[]";
-        const props = ext.configMgr.windowProps;
-        const overrides = props && props.overrides ? props.overrides : [];
-        return JSON.stringify(overrides);
       } catch (e) {
         return "[]";
       }
@@ -2113,9 +1895,6 @@
           if (isStrip(a)) {
             decorations++;
             const con = strips.get(a);
-            // Up to v2026.12 a split keeps the hidden strip of the group it was
-            const spare = con && !r.titleBars && !con.isStackedOrTabbed() && !a.visible;
-            if (spare) continue;
             if (!con || !con.isStackedOrTabbed())
               violations.push({
                 rule: "orphan-decoration",
@@ -2127,7 +1906,7 @@
             else {
               const own = con.childNodes.map((n) => internals.tabOf(r, n)).filter(Boolean);
               const stray = a.get_children().filter((tab) => !own.includes(tab)).length;
-              if (r.titleBars && (stray || new Set(own).size !== own.length))
+              if (stray || new Set(own).size !== own.length)
                 violations.push({
                   rule: "orphan-decoration",
                   detail: `${stray} tab(s) on a strip belong to no child of its container`,
@@ -2235,6 +2014,37 @@
       Main.layoutManager.uiGroup.set_child_above_sibling(o, null);
       o.show();
       return "ok";
+    },
+
+    // Which of the names the unit-test mocks give an object the real one has
+    // (framework/mock-contract.json, built by tests/mocks/helpers/shellContract.js).
+    // A signal is looked up on the object's GType; `name::*` must also take a
+    // detail; `notify::<property>` is checked as the property, since GObject
+    // accepts any detail on notify.
+    mockContractPresence(obj, members, signals) {
+      const GObject = imports.gi.GObject;
+      const hasSignal = (signal) => {
+        const [name, detail] = signal.split("::");
+        if (name === "notify" && detail !== "*") return detail.replace(/-/g, "_") in obj;
+        const id = GObject.signal_lookup(name, obj.constructor.$gtype);
+        if (!id || detail === undefined) return id !== 0;
+        return (GObject.signal_query(id).signal_flags & GObject.SignalFlags.DETAILED) !== 0;
+      };
+      const present = (names, test) => {
+        const result = {};
+        for (const name of names) {
+          try {
+            result[name] = test(name);
+          } catch (e) {
+            result[name] = false;
+          }
+        }
+        return result;
+      };
+      return JSON.stringify({
+        members: present(members, (name) => typeof obj[name] !== "undefined"),
+        signals: present(signals, hasSignal),
+      });
     },
   };
 

@@ -30,7 +30,6 @@ describe("forge-lqe5: directional focus into a stacked container", () => {
     monitorNode = monitor;
     monitorNode.layout = LAYOUT_TYPES.HSPLIT;
     monitorNode.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-    ctx.extWm.currentMonWsNode = monitorNode;
 
     const windowA = createMockWindow({ id: "A" });
     nodeA = ctx.tree.createNode(monitorNode.nodeValue, NODE_TYPES.WINDOW, windowA);

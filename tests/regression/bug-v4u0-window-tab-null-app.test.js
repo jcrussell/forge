@@ -1,23 +1,21 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
   createWindowNode,
+  createContainerNode,
+  stripOf,
+  tabOf,
 } from "../mocks/helpers/index.js";
 
 /**
- * Bug forge-v4u0: _createWindowTab() must not dereference a null app.
- *
- * A WINDOW node's `app` is set from Shell.WindowTracker.get_window_app(), which can
- * return null. _createWindowTab() guarded only on `this.tab || !this.isWindow()`
- * before passing `this.app` to _buildTabBase() -> app.create_icon_texture(), so a
- * null app threw. The sibling _ensureConTab() already guards `!rep.app` and returns
- * early; this test pins the same tolerance for the window-tab path.
- *
- * The default Shell mock's WindowTracker.get_window_app() always returns an App, so
- * no existing test exercises the null path — we force `app = null` directly.
+ * Bug forge-v4u0: a WINDOW node's `app` comes from
+ * Shell.WindowTracker.get_window_app(), which can return null, and building a tab
+ * from it threw. The window gets no tab until its app resolves, alone or as the
+ * window a split's tab stands for.
  */
-describe("Bug forge-v4u0: _createWindowTab tolerates a null app", () => {
+describe("Bug forge-v4u0: title bars tolerate a null app", () => {
   let ctx;
 
   beforeEach(() => {
@@ -31,20 +29,21 @@ describe("Bug forge-v4u0: _createWindowTab tolerates a null app", () => {
     vi.restoreAllMocks();
   });
 
-  it("does not throw and creates no tab when the window has no app", () => {
+  it("does not throw and creates no tab for a window, or a split of one, with no app", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
-    const { nodeWindow } = createWindowNode(ctx.tree, monitor);
-
-    // Simulate WindowTracker returning no app, then re-run tab creation. Clear the
-    // tab built during construction so the icon-building path is actually reached.
-    nodeWindow.tab = null;
+    const group = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
+    const { nodeWindow } = createWindowNode(ctx.tree, group);
+    const split = createContainerNode(group, LAYOUT_TYPES.HSPLIT);
+    createWindowNode(ctx.tree, split);
+    const { nodeWindow: other } = createWindowNode(ctx.tree, group);
     nodeWindow.app = null;
+    split.firstChild.app = null;
 
-    expect(() => nodeWindow._createWindowTab()).not.toThrow();
-    expect(nodeWindow.tab).toBeFalsy();
+    expect(() => ctx.tree.processNode(ctx.tree)).not.toThrow();
 
-    // A tab-less window must still render (and stay a valid tiled window node).
-    expect(() => nodeWindow.render()).not.toThrow();
-    expect(nodeWindow.isWindow()).toBe(true);
+    expect(tabOf(ctx.tree, nodeWindow)).toBeNull();
+    expect(tabOf(ctx.tree, split)).toBeNull();
+    expect(stripOf(ctx.tree, group).get_children()).toEqual([tabOf(ctx.tree, other)]);
+    expect(nodeWindow.renderRect).toBeTruthy();
   });
 });

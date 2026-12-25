@@ -5,6 +5,8 @@ import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  stripOf,
+  tabOf,
 } from "../mocks/helpers/index.js";
 import { Bin } from "../mocks/gnome/St.js";
 
@@ -15,8 +17,7 @@ import { Bin } from "../mocks/gnome/St.js";
  *
  * When parentCon is toggled TABBED/STACKED, the nested split container must be
  * preserved as a single i3-style header item rather than flattened. Previously
- * only WINDOW nodes got a header tab (Node._createWindowTab early-returned for
- * non-windows) and processTabbed's gate (`child.isWindow()`) skipped CON children
+ * only WINDOW nodes got a header tab and the tab strip's gate (`child.isWindow()`) skipped CON children
  * — worse, naively relaxing that gate threw at `child.actor.border.get_theme_node()`
  * because CON actors have no border.
  *
@@ -102,33 +103,30 @@ describe("Bug #57: nested split-con siblings in tabbed/stacked containers", () =
   });
 
   describe("CON header tab", () => {
-    it("_getTitle() borrows the representative window's title for a CON", () => {
-      const { nestedCon } = buildNestedTree();
-      expect(nestedCon._getTitle()).toBe("Window A");
+    const draw = (parentCon) => {
+      parentCon.layout = LAYOUT_TYPES.TABBED;
+      ctx.tree.processNode(ctx.tree);
+    };
+    const title = (node) => tabOf(ctx.tree, node).get_child_at_index(1).label;
+
+    it("builds a header tab with the representative window's title for a CON", () => {
+      const { parentCon, nestedCon } = buildNestedTree();
+      expect(tabOf(ctx.tree, nestedCon)).toBeNull();
+
+      draw(parentCon);
+
+      expect(title(nestedCon)).toBe("Window A");
     });
 
-    it("_ensureConTab() builds a header tab for a CON with windows", () => {
-      const { nestedCon } = buildNestedTree();
-      expect(nestedCon.tab).toBeNull();
-
-      nestedCon._ensureConTab();
-
-      expect(nestedCon.tab).not.toBeNull();
-      // index 1 is the title button (matches the window-tab layout for Node.render())
-      expect(nestedCon.tab.get_child_at_index(1).label).toBe("Window A");
-    });
-
-    it("_ensureConTab() rebuilds when the representative window changes", () => {
-      const { nestedCon, nodeA } = buildNestedTree();
-      nestedCon._ensureConTab();
-      const firstTab = nestedCon.tab;
+    it("shows the next window's title when the representative goes", () => {
+      const { parentCon, nestedCon, nodeA } = buildNestedTree();
+      draw(parentCon);
 
       // Remove A so B becomes the representative window
       ctx.tree.removeNode(nodeA);
-      nestedCon._ensureConTab();
+      draw(parentCon);
 
-      expect(nestedCon.tab).not.toBe(firstTab);
-      expect(nestedCon.tab.get_child_at_index(1).label).toBe("Window B");
+      expect(title(nestedCon)).toBe("Window B");
     });
   });
 
@@ -142,8 +140,9 @@ describe("Bug #57: nested split-con siblings in tabbed/stacked containers", () =
       expect(() => ctx.tree.processNode(parentCon)).not.toThrow();
 
       // The nested CON now has a header tab attached to the parent's decoration.
-      expect(nestedCon.tab).not.toBeNull();
-      expect(parentCon.decoration.contains(nestedCon.tab)).toBe(true);
+      const tab = tabOf(ctx.tree, nestedCon);
+      expect(tab).not.toBeNull();
+      expect(stripOf(ctx.tree, parentCon).contains(tab)).toBe(true);
     });
   });
 });

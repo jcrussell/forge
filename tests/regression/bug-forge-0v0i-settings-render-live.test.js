@@ -34,4 +34,11 @@ describe("a setting the render reads re-renders when it changes", () => {
       expect(renderTree).toHaveBeenCalledWith(key);
     }
   );
+
+  it("focus-border-radius renders, since the split hint's edge is shortened by it", () => {
+    ctx.windowManager.theme = { syncSettingsToCss: vi.fn() };
+    ctx.windowManager._onSettingsChanged("focus-border-radius");
+    expect(ctx.windowManager.theme.syncSettingsToCss).toHaveBeenCalled();
+    expect(renderTree).toHaveBeenCalledWith("focus-border-radius");
+  });
 });

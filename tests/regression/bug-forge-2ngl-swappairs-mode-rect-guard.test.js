@@ -16,8 +16,10 @@ import {
  * treats node.mode as authoritative and nothing re-corrected it.
  *
  * Fix: change modes only AFTER both frame rects validate. Floats are no longer
- * swappable (forge-no5x), so the mode change left is the GRAB_TILE -> TILE
- * normalization (forge-j9fo); an aborted swap must not apply it either.
+ * swappable (forge-no5x), so the mode change left was the GRAB_TILE -> TILE
+ * normalization (forge-j9fo); an aborted swap must not apply it either. A drag
+ * is now the tree's `dragged` node, not a mode, so swapPairs changes no mode at
+ * all; an aborted swap still leaves the pair where and as it was.
  */
 describe("Bug forge-2ngl: swapPairs leaves modes untouched on a null-rect abort", () => {
   let ctx;
@@ -28,7 +30,7 @@ describe("Bug forge-2ngl: swapPairs leaves modes untouched on a null-rect abort"
 
   afterEach(() => ctx.cleanup());
 
-  it("does not swap TILE<->GRAB_TILE modes when a frame rect is null", () => {
+  it("leaves a dragged pair's modes and places alone when a frame rect is null", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const tileWin = createMockWindow({ id: 3001 });
     const grabWin = createMockWindow({ id: 3002 });
@@ -37,17 +39,19 @@ describe("Bug forge-2ngl: swapPairs leaves modes untouched on a null-rect abort"
 
     tileNode.mode = WINDOW_MODES.TILE;
     // A floating partner is rejected up front (forge-no5x); a drag-swap's
-    // GRAB_TILE is the mode that still reaches the exchange.
-    grabNode.mode = WINDOW_MODES.GRAB_TILE;
+    // dragged tile still reaches the exchange.
+    grabNode.mode = WINDOW_MODES.TILE;
+    ctx.tree.dragged = grabNode;
 
     // Bug #354's transient failure: one participant returns a null frame rect.
     tileWin.get_frame_rect = () => null;
 
     ctx.tree.swapPairs(grabNode, tileNode, false);
 
-    // The swap aborted, so both modes must be exactly as they were. Pre-fix the
-    // modes were already exchanged (the TILE node became GRAB_TILE and vice versa).
+    // The swap aborted, so both modes and places must be exactly as they were.
     expect(tileNode.mode).toBe(WINDOW_MODES.TILE);
-    expect(grabNode.mode).toBe(WINDOW_MODES.GRAB_TILE);
+    expect(grabNode.mode).toBe(WINDOW_MODES.TILE);
+    expect(ctx.tree.dragged).toBe(grabNode);
+    expect(monitor.childNodes).toEqual([tileNode, grabNode]);
   });
 });

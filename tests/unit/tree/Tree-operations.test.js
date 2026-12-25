@@ -13,6 +13,8 @@ import {
   createTreeFixture,
   finalizeWindow,
   getWorkspaceAndMonitor,
+  stripOf,
+  tabOf,
 } from "../../mocks/helpers/index.js";
 import { Bin } from "../../mocks/gnome/St.js";
 import { MotionDirection } from "../../mocks/gnome/Meta.js";
@@ -27,8 +29,6 @@ describe("Tree Operations", () => {
 
   beforeEach(() => {
     ctx = createTreeFixture({ fullExtWm: true });
-    // Setup currentMonWsNode for tests
-    ctx.extWm.currentMonWsNode = ctx.tree.nodeWorkpaces[0].getNodeByType(NODE_TYPES.MONITOR)[0];
   });
 
   describe("next", () => {
@@ -201,6 +201,32 @@ describe("Tree Operations", () => {
       const container = node.parentNode;
       expect(container.rect).toEqual({ x: 100, y: 100, width: 500, height: 500 });
       expect(container.percent).toBe(0.6);
+    });
+
+    it("moves the node itself into the new container, in its place", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const group = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      group.layout = LAYOUT_TYPES.TABBED;
+      const [a, node, c] = [1, 2, 3].map((id) =>
+        ctx.tree.createNode(group.nodeValue, NODE_TYPES.WINDOW, createMockWindow({ id }))
+      );
+      [a, node, c].forEach((n) => (n.mode = WINDOW_MODES.TILE));
+      ctx.tree.processNode(ctx.tree);
+
+      const con = ctx.tree.split(node, ORIENTATION_TYPES.HORIZONTAL, true);
+
+      expect(con.childNodes).toHaveLength(1);
+      expect(con.firstChild).toBe(node);
+      expect(node.parentNode).toBe(con);
+      expect(group.childNodes.map((n) => [a, con, c].indexOf(n))).toEqual([0, 1, 2]);
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WINDOW)).toHaveLength(3);
+      // The group shows a tab for the new container in the node's place
+      ctx.tree.processNode(ctx.tree);
+      expect(tabOf(ctx.tree, node)).toBeNull();
+      expect(stripOf(ctx.tree, group).get_children()).toEqual(
+        [a, con, c].map((n) => tabOf(ctx.tree, n))
+      );
+      expect(ctx.tree.verifyIntegrity()).toEqual([]);
     });
 
     it("should set attachNode to new container", () => {

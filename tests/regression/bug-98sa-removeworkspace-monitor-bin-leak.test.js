@@ -26,7 +26,7 @@ describe("Bug forge-98sa: removeWorkspace tears down monitor bins too", () => {
 
   it("removes every monitor bin of the removed workspace from window_group", () => {
     const wg = global.window_group;
-    const ws1 = ctx.tree.findNode("ws1");
+    const ws1 = ctx.tree.workspaceNode(ctx.workspaces[1]);
     expect(ws1).toBeTruthy();
 
     const monitorBins = ws1.getNodeByType(NODE_TYPES.MONITOR).map((m) => m.actorBin);
@@ -36,7 +36,7 @@ describe("Bug forge-98sa: removeWorkspace tears down monitor bins too", () => {
     // All scaffold bins of ws1 are parented in window_group before removal.
     [wsBin, ...monitorBins].forEach((bin) => expect(wg.contains(bin)).toBe(true));
 
-    ctx.tree.removeWorkspace(1);
+    ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
     // None of ws1's bins remain parented — neither the workspace bin nor the
     // monitor bins leak.
@@ -45,10 +45,10 @@ describe("Bug forge-98sa: removeWorkspace tears down monitor bins too", () => {
 
   it("leaves an unrelated workspace's bins intact", () => {
     const wg = global.window_group;
-    const ws0 = ctx.tree.findNode("ws0");
+    const ws0 = ctx.tree.workspaceNode(ctx.workspaces[0]);
     const ws0Bins = [ws0.actorBin, ...ws0.getNodeByType(NODE_TYPES.MONITOR).map((m) => m.actorBin)];
 
-    ctx.tree.removeWorkspace(1);
+    ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ctx.workspaces[1]));
 
     ws0Bins.forEach((bin) => expect(wg.contains(bin)).toBe(true));
   });

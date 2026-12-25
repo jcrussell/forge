@@ -21,3 +21,4 @@ node_modules
 .scratch
 # Verbatim files a Forge release wrote
 tests/e2e/data/profiles/*/forge
+tests/e2e/framework/mock-contract.json

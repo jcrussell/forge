@@ -40,7 +40,7 @@ describe("Layout shares and group minimum sizes", () => {
     b.percent = 0.4;
     c.percent = 0.2;
 
-    expect(ctx.tree.computeSizes(container, [b, c])).toEqual([666, 334]);
+    expect(ctx.tree.computeSizes(container, [b, c])).toEqual([667, 333]);
   });
 
   it("counts a stacked group's title bars in its minimum height", () => {

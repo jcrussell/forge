@@ -12,10 +12,9 @@ import { Rectangle, GrabOp } from "../mocks/gnome/Meta.js";
  * forge-5v6 (#532): holding the keyboard resize shortcut only resized one step.
  *
  * Each key auto-repeat calls resize(), which used to enqueue a one-shot
- * grab-end on the shared event queue. The grab (and its frozen initRect) tore
- * down between repeats, so the resize never accumulated. The fix restarts a
- * single debounced grab-end on each call, keeping the grab open for the whole
- * hold so the resize accumulates and settles once on release.
+ * grab-end on the shared event queue, which tore the grab down between repeats, so
+ * the resize never accumulated. Each call now restarts a single debounced
+ * grab-end and resizes on from where the last one left the window.
  *
  * NOTE: the GLib timeout mock does not fire, so this asserts the debounce
  * MECHANISM (the grab stays open and accumulates across rapid calls). The
@@ -62,21 +61,14 @@ describe("Bug #532: held resize keeps the grab open and accumulates", () => {
     delete global.Meta;
   });
 
-  it("does not end the grab between rapid repeats (single frozen initRect)", () => {
-    const amount = 10;
-    ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_E, amount);
-    const firstInit = node1.initRect;
-    expect(firstInit).toBeTruthy();
-
-    ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_E, amount);
-    ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_E, amount);
-
-    // The grab is still open: initRect is preserved (same object), not reset.
-    expect(node1.initRect).toBe(firstInit);
-    // A single debounced grab-end is pending (the fix), and the shared event
-    // queue is NOT used per-repeat (the old behaviour).
-    expect(ctx.windowManager._manualResizeEndId).toBeTruthy();
-    expect(ctx.windowManager.eventQueue.length).toBe(0);
+  it("holds one grab over rapid repeats, with a single end pending", () => {
+    for (let press = 0; press < 3; press++) {
+      ctx.windowManager.resize(GrabOp.KEYBOARD_RESIZING_E, 10);
+      expect(ctx.windowManager.grab.state).toBe("KEY_RESIZE");
+      expect(ctx.windowManager.grab.window).toBe(win1);
+    }
+    // One debounced end is pending, and nothing else per repeat
+    expect(ctx.windowManager.timers.keys()).toEqual(["manual-resize-end"]);
   });
 
   it("accumulates the resize across repeats instead of one step", () => {

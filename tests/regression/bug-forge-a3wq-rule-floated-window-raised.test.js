@@ -6,6 +6,8 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-a3wq: a tiled window that a rule starts to float keeps its frame, and
@@ -94,7 +96,7 @@ describe("forge-a3wq: a window a rule newly floats is raised above the tiles", (
 
   it("leaves a float demoted under a fullscreen window where it is", () => {
     const { node } = window("App", 2);
-    node._aboveDemotedForFullscreen = true;
+    windowState(node.nodeValue).pin = PIN.DEMOTED;
     floatClass("App");
 
     ctx.windowManager.processFloats();

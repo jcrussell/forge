@@ -5,6 +5,8 @@ import {
   finalizeWindow,
 } from "../mocks/helpers/index.js";
 import { WindowManager } from "../../lib/extension/window.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-74yh: disabling Forge left the floats it pinned always-on-top
@@ -60,7 +62,7 @@ describe("forge-74yh: disable lifts Forge's always-on-top pins", () => {
     wm.disable();
 
     expect(forgeFloat.is_above()).toBe(false);
-    expect(forgeFloat._forgeSetAbove).toBe(false);
+    expect(windowState(forgeFloat).pin).toBe(PIN.NONE);
     expect(userFloat.is_above()).toBe(true);
   });
 
@@ -89,9 +91,9 @@ describe("forge-74yh: disable lifts Forge's always-on-top pins", () => {
     reenable([forgeFloat, userFloat, tile]);
 
     expect(forgeFloat.is_above()).toBe(true);
-    expect(forgeFloat._forgeSetAbove).toBe(true);
+    expect(windowState(forgeFloat).pin).toBe(PIN.FORGE);
     expect(userFloat.is_above()).toBe(true);
-    expect(userFloat._forgeSetAbove).toBeFalsy();
+    expect(windowState(userFloat).pin).toBe(PIN.NONE);
     // A window that floats only because tiling is off gets no pin
     expect(tile.is_above()).toBe(false);
   });
@@ -119,7 +121,7 @@ describe("forge-74yh: disable lifts Forge's always-on-top pins", () => {
     wm.processFloats();
 
     expect(forgeFloat.is_above()).toBe(true);
-    expect(forgeFloat._forgeSetAbove).toBe(true);
+    expect(windowState(forgeFloat).pin).toBe(PIN.FORGE);
     expect(tile.is_above()).toBe(false);
   });
 
@@ -134,7 +136,7 @@ describe("forge-74yh: disable lifts Forge's always-on-top pins", () => {
     wm._onSettingsChanged("float-always-on-top-enabled");
 
     expect(ownFloat.is_above()).toBe(true);
-    expect(ownFloat._forgeSetAbove).toBe(true);
+    expect(windowState(ownFloat).pin).toBe(PIN.FORGE);
     expect(tile.is_above()).toBe(false);
   });
 
@@ -146,7 +148,7 @@ describe("forge-74yh: disable lifts Forge's always-on-top pins", () => {
     late.set_wm_class("Late");
 
     expect(late.is_above()).toBe(false);
-    expect(late._forgeSetAbove).toBe(false);
+    expect(windowState(late).pin).toBe(PIN.NONE);
   });
 
   it("lifts the pin of a window whose title lands late with tiling off, and pins it again", () => {

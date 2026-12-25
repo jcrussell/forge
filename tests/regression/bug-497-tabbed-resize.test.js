@@ -80,9 +80,8 @@ describe("Bug #497: tabbed/stacked container resizes against its sibling", () =>
 
   // Drag WinA's right edge so its frame grows by `growBy` px.
   function dragRight(nodeA, winA, growBy) {
-    nodeA.initRect = { x: 0, y: 0, width: 450, height: 600 };
-    nodeA.initGrabOp = GrabOp.RESIZING_E;
-    ctx.windowManager.grabOp = GrabOp.RESIZING_E;
+    ctx.windowManager.grab.initRect = { x: 0, y: 0, width: 450, height: 600 };
+    ctx.windowManager.grab.op = GrabOp.RESIZING_E;
     winA.get_frame_rect = () => new Rectangle({ x: 0, y: 0, width: 450 + growBy, height: 600 });
     ctx.display.get_focus_window.mockReturnValue(winA);
     ctx.windowManager._handleResizing(nodeA);
@@ -104,6 +103,45 @@ describe("Bug #497: tabbed/stacked container resizes against its sibling", () =>
 
     expect(v.container.percent).toBeCloseTo(0.6, 5);
     expect(v.nodeC.percent).toBeCloseTo(0.4, 5);
+  });
+
+  // forge-r8z8: a child that does not tile has no share, so the group trades
+  // share only with a tile, and only when it tiles itself
+  function floatIn(parent, before) {
+    const holder = new Node(NODE_TYPES.CON, new Bin());
+    holder.settings = ctx.tree.settings;
+    holder.layout = LAYOUT_TYPES.STACKED;
+    parent.insertBefore(holder, before);
+    const float = new Node(NODE_TYPES.WINDOW, createMockWindow({ id: 4004, title: "F" }));
+    float.settings = ctx.tree.settings;
+    float.mode = WINDOW_MODES.FLOAT;
+    holder.appendChild(float);
+    return holder;
+  }
+
+  it("resizes against the tile past a container of floats, which takes no share", () => {
+    const v = buildTabbedNextToWindow(LAYOUT_TYPES.TABBED);
+    const holder = floatIn(v.container.parentNode, v.nodeC);
+    dragRight(v.nodeA, v.winA, 90);
+
+    expect(holder.percent).toBe(0);
+    expect(v.container.percent).toBeCloseTo(0.6, 5);
+    expect(v.nodeC.percent).toBeCloseTo(0.4, 5);
+  });
+
+  it("gives no share to a container whose windows are all minimized", () => {
+    const v = buildTabbedNextToWindow(LAYOUT_TYPES.STACKED);
+    const winD = createMockWindow({ id: 4005, title: "D" });
+    const nodeD = ctx.tree.createNode(v.container.parentNode.nodeValue, NODE_TYPES.WINDOW, winD);
+    nodeD.mode = WINDOW_MODES.TILE;
+    v.container.percent = 0;
+    v.nodeC.percent = 0;
+    v.winA.minimized = true;
+    v.nodeB.nodeValue.minimized = true;
+    dragRight(v.nodeA, v.winA, 90);
+
+    expect(v.container.percent).toBe(0);
+    expect(v.nodeC.percent).toBe(0);
   });
 
   it("the grown percent is honored by the layout pass (does not snap back)", () => {

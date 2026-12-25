@@ -53,12 +53,11 @@ describe("Bug forge-l4pd: layout toggle on a float under the monitor must not st
       focusMetaWindow: focusNodeWindow.nodeValue,
       findNodeWindow: () => focusNodeWindow,
       determineSplitLayout: () => LAYOUT_TYPES.HSPLIT,
-      unfreezeRender: vi.fn(),
       renderTree: vi.fn(),
       tree: {
         // split() returns null for a FLOAT node (tree.js), simulated here.
         split: vi.fn(() => null),
-        resetSiblingPercent: vi.fn(),
+        resetShares: vi.fn(),
         attachNode: null,
       },
     };

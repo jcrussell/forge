@@ -257,6 +257,23 @@ describe("shares", () => {
       screen.command("C", "WindowExpand", { amount: 60 });
       check(`H[A:${THIRD} B:${THIRD - 60} C:${THIRD + 60}]`);
     });
+
+    it("a held expand key stops at the neighbour (forge-n25a)", () => {
+      screen.build("H[A B C]");
+      const { A } = screen.frames();
+      for (let i = 0; i < 12; i++) screen.command("B", "WindowExpand", { amount: 60 });
+      expect(screen.frames().A).toEqual(A);
+    });
+
+    it.each(["minimize", "float"])(
+      "expand beside a window that does not tile trades with the next one (%s, forge-zyqo)",
+      (leave) => {
+        screen.build("H[A B C]");
+        screen[leave]("B");
+        screen.command("A", "WindowExpand", { amount: 80 });
+        check(`H[A:${WIDTH / 2 + 80} C:${WIDTH / 2 - 80}]`);
+      }
+    );
   });
 
   describe("groups", () => {

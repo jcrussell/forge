@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { CommandHandler } from "../../../lib/extension/command.js";
+import { Timers } from "../../../lib/shared/timers.js";
 import { NODE_TYPES, LAYOUT_TYPES, ORIENTATION_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import {
@@ -70,8 +71,6 @@ describe("CommandHandler", () => {
       toggleFloatingMode: vi.fn(),
       move: vi.fn(),
       renderTree: vi.fn(),
-      unfreezeRender: vi.fn(),
-      queueEvent: vi.fn(),
       updateGroupFocus: vi.fn(),
       movePointerWith: vi.fn(),
       sameParentMonitor: vi.fn(() => true),
@@ -90,7 +89,7 @@ describe("CommandHandler", () => {
       shrink: vi.fn(),
       applyGoldenRatio: vi.fn(),
       moveCenter: vi.fn(),
-      eventQueue: [],
+      timers: new Timers(),
     };
   }
 
@@ -100,7 +99,8 @@ describe("CommandHandler", () => {
   function createMockTree(nodeWindow) {
     return {
       getTiledChildren: vi.fn(() => [nodeWindow]),
-      resetSiblingPercent: vi.fn(),
+      resetShares: vi.fn(),
+      flattenChains: vi.fn(),
       move: vi.fn(() => true),
       focus: vi.fn(() => nodeWindow),
       focusSibling: vi.fn(() => nodeWindow),
@@ -157,15 +157,13 @@ describe("CommandHandler", () => {
     it("should reset sibling percentages for parent node", () => {
       commandHandler.execute({ name: "WindowResetSizes" });
 
-      expect(mockTree.resetSiblingPercent).toHaveBeenCalledWith(mockNodeWindow.parentNode);
+      expect(mockTree.resetShares).toHaveBeenCalledWith(mockNodeWindow.parentNode);
     });
 
     it("should reset sibling percentages for grandparent node", () => {
       commandHandler.execute({ name: "WindowResetSizes" });
 
-      expect(mockTree.resetSiblingPercent).toHaveBeenCalledWith(
-        mockNodeWindow.parentNode.parentNode
-      );
+      expect(mockTree.resetShares).toHaveBeenCalledWith(mockNodeWindow.parentNode.parentNode);
     });
 
     it("should render tree after reset", () => {
@@ -179,7 +177,7 @@ describe("CommandHandler", () => {
 
       commandHandler.execute({ name: "WindowResetSizes" });
 
-      expect(mockTree.resetSiblingPercent).not.toHaveBeenCalled();
+      expect(mockTree.resetShares).not.toHaveBeenCalled();
     });
 
     it("should handle missing grandparent gracefully", () => {
@@ -188,7 +186,7 @@ describe("CommandHandler", () => {
       commandHandler.execute({ name: "WindowResetSizes" });
 
       // Should still reset parent
-      expect(mockTree.resetSiblingPercent).toHaveBeenCalledWith(mockNodeWindow.parentNode);
+      expect(mockTree.resetShares).toHaveBeenCalledWith(mockNodeWindow.parentNode);
     });
   });
 
@@ -234,12 +232,6 @@ describe("CommandHandler", () => {
       commandHandler.execute({ name: "LayoutStackedToggle" });
 
       expect(mockWm.updateGroupFocus).toHaveBeenCalledWith(mockNodeWindow);
-    });
-
-    it("should call unfreezeRender", () => {
-      commandHandler.execute({ name: "LayoutStackedToggle" });
-
-      expect(mockWm.unfreezeRender).toHaveBeenCalled();
     });
 
     it("should do nothing if stacked mode disabled", () => {
@@ -420,12 +412,6 @@ describe("CommandHandler", () => {
       expect(mockSettings.set_boolean).toHaveBeenCalledWith("showtab-decoration-enabled", false);
     });
 
-    it("should call unfreezeRender", () => {
-      commandHandler.execute({ name: "ShowTabDecorationToggle" });
-
-      expect(mockWm.unfreezeRender).toHaveBeenCalled();
-    });
-
     it("should do nothing if tabbed mode disabled", () => {
       mockSettings.get_boolean.mockReturnValue(false);
 
@@ -570,10 +556,7 @@ describe("CommandHandler", () => {
         amount: 0.5,
       });
 
-      expect(mockWm.queueEvent).toHaveBeenCalledWith({
-        name: "snap-layout-move",
-        callback: expect.any(Function),
-      });
+      expect(mockWm.timers.has("snap-layout-move")).toBe(true);
     });
 
     it("should not snap if no focus window", () => {

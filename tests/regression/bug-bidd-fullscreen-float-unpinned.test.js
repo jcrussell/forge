@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-bidd (Bug #289): Forge does not pin a fullscreen window always-on-top;
@@ -45,7 +47,7 @@ describe("forge-bidd: a fullscreen float does not hold Forge's pin", () => {
     wm.processFloats();
     wm._reconcileFullscreenFloatDemotion();
     expect(float.is_above()).toBe(false);
-    expect(float._forgeSetAbove).toBe(true);
+    expect(windowState(float).pin).toBe(PIN.DEMOTED);
     // The fullscreen window is not sent below the others.
     expect(lowerSpy).not.toHaveBeenCalled();
 

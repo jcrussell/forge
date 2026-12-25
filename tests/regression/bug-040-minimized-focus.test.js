@@ -32,9 +32,6 @@ describe("Bug #40: Minimized windows in focus navigation", () => {
     monitorNode = monitor;
     monitorNode.layout = LAYOUT_TYPES.HSPLIT;
     monitorNode.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-
-    // Make current monitor node available
-    ctx.extWm.currentMonWsNode = monitorNode;
   });
 
   afterEach(() => {

@@ -40,18 +40,6 @@ Remove it in Preferences → Windows, or let `Super+Shift+c` remove it. Forge re
 under `disabledDefaults` in your file, in the same shape as a rule. Reset in
 Preferences → Windows clears your rules and turns every default back on.
 
-## From windows.json
-
-Before v2026.12 your rules lived in `~/.config/forge/config/windows.json`, a full copy
-of the default rules of the release that created it, with your edits. On the first
-start of a newer Forge it moves to `rules.json`. Forge works out which release the
-copy came from (the one it matches best), so your own rules stay, a default you had
-deleted stays off, and the defaults added since that release apply. The old file is
-renamed `windows.json.migrated`, or `windows.json.bak` if Forge couldn't read it (Forge
-then shows a notification); copy any rules you want from it into `rules.json`. Going
-back to an older Forge starts it from that version's defaults; your rules are in the
-`.migrated` file.
-
 ## Precedence
 
 1. A title or per-window `tile` rule always tiles.

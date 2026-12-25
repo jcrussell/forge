@@ -92,16 +92,16 @@ describe("forge-ajin: a window from a non-tiling workspace takes its share", () 
     const { b, y } = floatedOnWs0(1 / 3);
     // A float rule matches it
     const exempt = wm.isFloatingExempt.bind(wm);
-    vi.spyOn(wm, "isFloatingExempt").mockImplementation(
-      (metaWindow) => metaWindow === b.nodeValue || exempt(metaWindow)
-    );
+    const rule = vi
+      .spyOn(wm, "isFloatingExempt")
+      .mockImplementation((metaWindow) => metaWindow === b.nodeValue || exempt(metaWindow));
 
     moveToWorkspace(b, ctx.workspaces[1]);
 
     expect(b.mode).toBe(WINDOW_MODES.FLOAT);
     expect(y.percent).toBeCloseTo(1.0);
 
-    vi.restoreAllMocks();
+    rule.mockRestore();
     wm.processFloats();
 
     expect(b.percent).toBeCloseTo(0.5);

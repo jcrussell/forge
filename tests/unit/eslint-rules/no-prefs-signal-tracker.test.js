@@ -22,11 +22,6 @@ describe("eslint.config.js: connectObject outside the shell process", () => {
     }
   );
 
-  it("still flags GNOME 51 removed API in those files", async () => {
-    const found = await messages("box.set_vertical(true);\n", "lib/shared/config-sync.js");
-    expect(found).toHaveLength(1);
-  });
-
   it("allows them in the extension's shell-side code", async () => {
     expect(await messages(CALLS, "lib/extension/window.js")).toEqual([]);
   });

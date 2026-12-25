@@ -48,6 +48,6 @@ describe("WindowManager.renderTree pipeline", () => {
     wm.renderTree("third");
 
     expect(calls.filter((name) => name === "render")).toHaveLength(3);
-    expect(wm._renderTreeSrcId).toBe(0);
+    expect(wm.timers.has("render")).toBe(false);
   });
 });

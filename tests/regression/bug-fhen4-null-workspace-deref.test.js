@@ -28,9 +28,10 @@ describe("Bug forge-fhen.4: null get_workspace() derefs are guarded", () => {
     expect(() => ctx.windowManager.trackCurrentMonWs()).not.toThrow();
   });
 
-  it("nextMonitor does not throw when the window has no workspace", () => {
+  it("crossing monitors from a window with no workspace does not throw", () => {
     // Two vertically-stacked monitors so the geometry fallback resolves a real
-    // neighbor (targetMonitor >= 0), reaching the get_workspace().index() deref.
+    // neighbor. The neighbour comes from the tree's monitor node, so the
+    // window's missing workspace is never read.
     ctx = createWindowManagerFixture({
       globals: {
         display: {
@@ -43,15 +44,15 @@ describe("Bug forge-fhen.4: null get_workspace() derefs are guarded", () => {
       },
     });
     const { monitor } = getWorkspaceAndMonitor(ctx, 0, 0);
+    const { monitor: below } = getWorkspaceAndMonitor(ctx, 0, 1);
     const win = createMockWindow({ id: 9402, monitor: 0, workspace: null });
     const node = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, win);
 
     let result;
     expect(() => {
-      result = ctx.tree.nextMonitor(node, POSITION.AFTER, ORIENTATION_TYPES.VERTICAL);
+      result = ctx.tree.nextMonitor(node.parentNode, POSITION.AFTER, ORIENTATION_TYPES.VERTICAL);
     }).not.toThrow();
-    // No workspace means no monitor-workspace node to resolve.
-    expect(result).toBe(null);
+    expect(result).toBe(below);
   });
 
   it("postProcessWindow does not throw when the prefs window has no workspace", () => {

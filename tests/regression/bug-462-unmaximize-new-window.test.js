@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { WINDOW_MODES } from "../../lib/extension/window.js";
 import { createWindowManagerFixture, createTiledWindow } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * Feature #462: opening a window next to a maximized one unmaximizes it.
@@ -31,7 +32,7 @@ describe("Feature #462: a new window unmaximizes its maximized siblings", () => 
   it("leaves a sibling that has not drawn its first frame to its first render", () => {
     const { metaWindow: maxed } = createTiledWindow(ctx, { id: 9505 });
     maxed.maximize();
-    maxed.forgeAwaitingFirstFrame = true;
+    windowState(maxed).awaitingFirstFrame = true;
     const { nodeWindow: newNode } = createTiledWindow(ctx, { id: 9506 });
 
     ctx.windowManager.handleUnmaximizeForTiling(newNode);

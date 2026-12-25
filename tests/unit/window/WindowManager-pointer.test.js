@@ -129,7 +129,7 @@ describe("WindowManager - Focus-Follows-Pointer Behavior", () => {
     it("should focus window under pointer when conditions are met", () => {
       wm().shouldFocusOnHover = true;
       wm().disabled = false;
-      global.Main.overview.visible = false;
+      ctx.overview.visible = false;
 
       const metaWindow = createMockWindow({
         rect: new Rectangle({ x: 0, y: 0, width: 1920, height: 1080 }),
@@ -193,7 +193,7 @@ describe("WindowManager - Focus-Follows-Pointer Behavior", () => {
 
       expect(fixture.windowManager.shouldFocusOnHover).toBe(true);
       // pointerLoopInit() runs in the constructor and registers a GLib timeout
-      expect(fixture.windowManager._pointerFocusTimeoutId).toBeTruthy();
+      expect(fixture.windowManager.timers.has("pointer-focus")).toBe(true);
     });
 
     it("does not start the pointer loop when focus-on-hover-enabled is false", () => {
@@ -202,7 +202,7 @@ describe("WindowManager - Focus-Follows-Pointer Behavior", () => {
       });
 
       expect(fixture.windowManager.shouldFocusOnHover).toBe(false);
-      expect(fixture.windowManager._pointerFocusTimeoutId).toBeFalsy();
+      expect(fixture.windowManager.timers.has("pointer-focus")).toBe(false);
     });
   });
 });

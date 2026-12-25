@@ -83,7 +83,4 @@ reject AI-generated extensions. The zip is still EGO-shaped (`make dist`).
 
 ## Verify a published release
 
-```bash
-sha256sum -c SHA256SUMS
-gh attestation verify forge@jcrussell.github.io.zip --repo jcrussell/forge
-```
+Run the two verification commands in the [README](README.md#install).

@@ -10,19 +10,20 @@ import {
   decomposeGrabOp,
   directionFromGrab,
   removeGapOnRect,
-  allowResizeGrabOp,
   normalizeGrabOp,
   resolveDirection,
-  oppositeDirectionOf,
-  calculateDropRegions,
-  detectDropZone,
-  DROP_ZONES,
   isHorizontalZone,
   isBeforeZone,
   isDesktopWindow,
+  windowState,
+  peekWindowState,
+  resetWindowState,
+  setPin,
 } from "../../../lib/extension/utils.js";
 import { ORIENTATION_TYPES, POSITION } from "../../../lib/extension/tree.js";
 import { GRAB_TYPES } from "../../../lib/extension/window.js";
+import { PIN } from "../../../lib/extension/pin.js";
+import { DROP_ZONES } from "../../../lib/extension/arrange.js";
 import { GrabOp, MotionDirection, WindowType } from "../../mocks/gnome/Meta.js";
 import { createMockWindow } from "../../mocks/helpers/index.js";
 
@@ -219,6 +220,7 @@ describe("Utility Functions", () => {
       expect(grabMode(GrabOp.KEYBOARD_RESIZING_S)).toBe(GRAB_TYPES.RESIZING);
       expect(grabMode(GrabOp.KEYBOARD_RESIZING_E)).toBe(GRAB_TYPES.RESIZING);
       expect(grabMode(GrabOp.KEYBOARD_RESIZING_W)).toBe(GRAB_TYPES.RESIZING);
+      expect(grabMode(GrabOp.KEYBOARD_RESIZING_UNKNOWN)).toBe(GRAB_TYPES.RESIZING);
     });
 
     it("should return MOVING for move operations", () => {
@@ -235,6 +237,8 @@ describe("Utility Functions", () => {
       // The function masks off the 1024 bit before checking
       const flaggedOp = GrabOp.MOVING | 1024;
       expect(grabMode(flaggedOp)).toBe(GRAB_TYPES.MOVING);
+      expect(grabMode(GrabOp.RESIZING_SE | 1024)).toBe(GRAB_TYPES.RESIZING);
+      expect(grabMode(GrabOp.NONE | 1024)).toBe(GRAB_TYPES.UNKNOWN);
     });
   });
 
@@ -339,132 +343,6 @@ describe("Utility Functions", () => {
     });
   });
 
-  describe("allowResizeGrabOp", () => {
-    it("should return true for all resize operations", () => {
-      expect(allowResizeGrabOp(GrabOp.RESIZING_N)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_S)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_E)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_W)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_NE)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_NW)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_SE)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_SW)).toBe(true);
-    });
-
-    it("should return true for keyboard resize operations", () => {
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_N)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_S)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_E)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_W)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_UNKNOWN)).toBe(true);
-    });
-
-    it("should return false for moving operations", () => {
-      expect(allowResizeGrabOp(GrabOp.MOVING)).toBe(false);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_MOVING)).toBe(false);
-    });
-
-    it("should return false for no operation", () => {
-      expect(allowResizeGrabOp(GrabOp.NONE)).toBe(false);
-    });
-  });
-
-  describe("calculateDropRegions", () => {
-    it("should calculate correct left region", () => {
-      const rect = { x: 0, y: 0, width: 1000, height: 800 };
-      const regions = calculateDropRegions(rect, 0.3);
-      expect(regions.left).toEqual({
-        x: 0,
-        y: 0,
-        width: 300,
-        height: 800,
-      });
-    });
-
-    it("should calculate correct right region", () => {
-      const rect = { x: 0, y: 0, width: 1000, height: 800 };
-      const regions = calculateDropRegions(rect, 0.3);
-      expect(regions.right).toEqual({
-        x: 700,
-        y: 0,
-        width: 300,
-        height: 800,
-      });
-    });
-
-    it("should calculate correct top region", () => {
-      const rect = { x: 0, y: 0, width: 1000, height: 800 };
-      const regions = calculateDropRegions(rect, 0.3);
-      expect(regions.top).toEqual({
-        x: 0,
-        y: 0,
-        width: 1000,
-        height: 240,
-      });
-    });
-
-    it("should calculate correct bottom region", () => {
-      const rect = { x: 0, y: 0, width: 1000, height: 800 };
-      const regions = calculateDropRegions(rect, 0.3);
-      expect(regions.bottom).toEqual({
-        x: 0,
-        y: 560,
-        width: 1000,
-        height: 240,
-      });
-    });
-
-    it("should calculate correct center region", () => {
-      const rect = { x: 0, y: 0, width: 1000, height: 800 };
-      const regions = calculateDropRegions(rect, 0.3);
-      expect(regions.center).toEqual({
-        x: 300,
-        y: 240,
-        width: 400,
-        height: 320,
-      });
-    });
-
-    it("should handle offset rectangle", () => {
-      const rect = { x: 100, y: 200, width: 500, height: 400 };
-      const regions = calculateDropRegions(rect, 0.2);
-      expect(regions.left.x).toBe(100);
-      expect(regions.right.x).toBe(500); // 100 + 500 * 0.8
-      expect(regions.top.y).toBe(200);
-      expect(regions.bottom.y).toBe(520); // 200 + 400 * 0.8
-    });
-
-    it("should handle different region widths", () => {
-      const rect = { x: 0, y: 0, width: 100, height: 100 };
-      const regions = calculateDropRegions(rect, 0.5);
-      // With 50% region width, center should be zero size
-      expect(regions.center.width).toBe(0);
-      expect(regions.center.height).toBe(0);
-    });
-
-    it("should handle zero region width", () => {
-      const rect = { x: 0, y: 0, width: 100, height: 100 };
-      const regions = calculateDropRegions(rect, 0);
-      expect(regions.left.width).toBe(0);
-      expect(regions.center.width).toBe(100);
-    });
-  });
-
-  describe("DROP_ZONES", () => {
-    it("should have all expected zone values", () => {
-      expect(DROP_ZONES.LEFT).toBe("LEFT");
-      expect(DROP_ZONES.RIGHT).toBe("RIGHT");
-      expect(DROP_ZONES.TOP).toBe("TOP");
-      expect(DROP_ZONES.BOTTOM).toBe("BOTTOM");
-      expect(DROP_ZONES.CENTER).toBe("CENTER");
-      expect(DROP_ZONES.NONE).toBe("NONE");
-    });
-
-    it("should be frozen", () => {
-      expect(Object.isFrozen(DROP_ZONES)).toBe(true);
-    });
-  });
-
   describe("isHorizontalZone", () => {
     it("should return true for LEFT and RIGHT", () => {
       expect(isHorizontalZone(DROP_ZONES.LEFT)).toBe(true);
@@ -541,97 +419,87 @@ describe("Utility Functions", () => {
     });
   });
 
-  describe("allowResizeGrabOp with UNCONSTRAINED flag", () => {
-    it("should allow resize ops even with the 1024 flag set", () => {
-      expect(allowResizeGrabOp(GrabOp.RESIZING_N | 1024)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.RESIZING_SE | 1024)).toBe(true);
-      expect(allowResizeGrabOp(GrabOp.KEYBOARD_RESIZING_W | 1024)).toBe(true);
+  describe("windowState / resetWindowState", () => {
+    const fresh = { awaitingFirstFrame: false, newDialog: false, maximizedOnSingle: false };
+
+    it("gives a window one record for its life", () => {
+      const win = createMockWindow();
+      const state = windowState(win);
+      expect(state).toEqual({ pin: PIN.NONE, requestedRect: null, focusTime: null, ...fresh });
+      expect(windowState(win)).toBe(state);
+      expect(windowState(createMockWindow())).not.toBe(state);
     });
 
-    it("should still reject non-resize ops with the 1024 flag set", () => {
-      expect(allowResizeGrabOp(GrabOp.MOVING | 1024)).toBe(false);
-      expect(allowResizeGrabOp(GrabOp.NONE | 1024)).toBe(false);
-    });
-  });
-
-  describe("detectDropZone", () => {
-    // Standard test rectangle and regions
-    const rect = { x: 0, y: 0, width: 1000, height: 800 };
-    const regions = calculateDropRegions(rect, 0.3);
-
-    it("should detect center zone", () => {
-      // Center is at x: 300-700, y: 240-560
-      expect(detectDropZone(regions, [500, 400])).toBe(DROP_ZONES.CENTER);
-    });
-
-    it("should detect left zone", () => {
-      // Left is at x: 0-300, full height
-      expect(detectDropZone(regions, [100, 400])).toBe(DROP_ZONES.LEFT);
+    it("reads a window's record without adding one to a window that has none", () => {
+      const win = createMockWindow();
+      expect(peekWindowState(win)).toEqual({
+        pin: PIN.NONE,
+        requestedRect: null,
+        focusTime: null,
+        ...fresh,
+      });
+      expect(win._forge).toBeUndefined();
+      expect(() => {
+        peekWindowState(win).focusTime = 1;
+      }).toThrow(TypeError);
+      const state = windowState(win);
+      expect(peekWindowState(win)).toBe(state);
     });
 
-    it("should detect right zone", () => {
-      // Right is at x: 700-1000, full height
-      expect(detectDropZone(regions, [850, 400])).toBe(DROP_ZONES.RIGHT);
-    });
-
-    it("should detect top zone", () => {
-      // Top is at y: 0-240, full width (but center region excludes x: 300-700)
-      // So top is detected at x: 500, y: 100 only in the overlap with center
-      // Let's use a corner that's clearly only in top
-      expect(detectDropZone(regions, [500, 100])).toBe(DROP_ZONES.TOP);
-    });
-
-    it("should detect bottom zone", () => {
-      // Bottom is at y: 560-800, full width
-      expect(detectDropZone(regions, [500, 700])).toBe(DROP_ZONES.BOTTOM);
-    });
-
-    it("should return NONE when pointer is outside all regions", () => {
-      expect(detectDropZone(regions, [-100, -100])).toBe(DROP_ZONES.NONE);
-      expect(detectDropZone(regions, [1500, 400])).toBe(DROP_ZONES.NONE);
-    });
-
-    it("should give center priority over edges", () => {
-      // Point that could be in multiple regions - center wins
-      const smallRegions = calculateDropRegions(rect, 0.4);
-      // At 40%, left goes to x=400, right starts at x=600
-      // Center is x: 400-600, y: 320-480
-      // So point at (400, 320) is at the corner of center
-      expect(detectDropZone(smallRegions, [500, 400])).toBe(DROP_ZONES.CENTER);
-    });
-
-    it("should give left/right priority over top/bottom", () => {
-      // Top-left corner is in both left and top regions
-      // Left should win
-      expect(detectDropZone(regions, [100, 100])).toBe(DROP_ZONES.LEFT);
-      // Top-right corner
-      expect(detectDropZone(regions, [900, 100])).toBe(DROP_ZONES.RIGHT);
-      // Bottom-left corner
-      expect(detectDropZone(regions, [100, 700])).toBe(DROP_ZONES.LEFT);
-      // Bottom-right corner
-      expect(detectDropZone(regions, [900, 700])).toBe(DROP_ZONES.RIGHT);
+    it("forgets the rest in place and keeps the pin, focus time and Forge's maximize", () => {
+      const win = createMockWindow();
+      const state = windowState(win);
+      Object.assign(state, {
+        pin: PIN.FORGE,
+        requestedRect: { x: 1, y: 2, width: 3, height: 4 },
+        focusTime: 42,
+        awaitingFirstFrame: true,
+        newDialog: true,
+        maximizedOnSingle: true,
+      });
+      resetWindowState(win);
+      expect(windowState(win)).toBe(state);
+      expect(state).toEqual({
+        pin: PIN.FORGE,
+        requestedRect: null,
+        focusTime: 42,
+        ...fresh,
+        maximizedOnSingle: true,
+      });
     });
   });
 
-  describe("oppositeDirectionOf", () => {
-    it("should return RIGHT for LEFT", () => {
-      expect(oppositeDirectionOf(MotionDirection.LEFT)).toBe(MotionDirection.RIGHT);
+  describe("setPin", () => {
+    it("pins the window while Forge holds the pin and unpins it after", () => {
+      const win = createMockWindow();
+      setPin(win, "float");
+      expect(windowState(win).pin).toBe(PIN.FORGE);
+      expect(win.is_above()).toBe(true);
+      setPin(win, "fullscreen-up");
+      expect(win.is_above()).toBe(false);
+      setPin(win, "fullscreen-gone");
+      expect(win.is_above()).toBe(true);
+      setPin(win, "tile");
+      expect(windowState(win).pin).toBe(PIN.NONE);
+      expect(win.is_above()).toBe(false);
     });
 
-    it("should return LEFT for RIGHT", () => {
-      expect(oppositeDirectionOf(MotionDirection.RIGHT)).toBe(MotionDirection.LEFT);
+    it("pins again a state the event lists as itself", () => {
+      const win = createMockWindow();
+      setPin(win, "float");
+      win.unmake_above();
+      setPin(win, "float");
+      expect(win.is_above()).toBe(true);
     });
 
-    it("should return DOWN for UP", () => {
-      expect(oppositeDirectionOf(MotionDirection.UP)).toBe(MotionDirection.DOWN);
-    });
-
-    it("should return UP for DOWN", () => {
-      expect(oppositeDirectionOf(MotionDirection.DOWN)).toBe(MotionDirection.UP);
-    });
-
-    it("should return undefined for unknown direction", () => {
-      expect(oppositeDirectionOf(999)).toBeUndefined();
+    it("leaves the window alone for an event its state is not listed under", () => {
+      const win = createMockWindow();
+      win.make_above(); // the user's pin
+      for (const event of ["tile", "setting-off", "disable"]) {
+        setPin(win, event);
+        expect(win.is_above()).toBe(true);
+      }
+      expect(windowState(win).pin).toBe(PIN.NONE);
     });
   });
 });

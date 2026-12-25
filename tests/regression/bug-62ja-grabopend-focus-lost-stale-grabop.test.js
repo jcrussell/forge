@@ -26,19 +26,18 @@ describe("Bug forge-62ja: focus-lost grab-op-end clears stale per-grab state", (
 
   afterEach(() => ctx.cleanup());
 
-  it("nulls grabOp and nodeWinAtPointer when focus is lost mid-drag", () => {
+  it("forgets the op and the drop target when focus is lost mid-drag", () => {
     const wm = ctx.windowManager;
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const dummy = createMockWindow({ id: 4242 });
 
     // Simulate a finished drag whose focus was lost (window closed / monitor cross).
     global.display.get_focus_window.mockReturnValue(null);
-    wm.grabOp = GrabOp.WINDOW_BASE;
-    wm.nodeWinAtPointer = ctx.tree.createNode(monitor.nodeValue, "WINDOW", dummy);
-    wm._draggedNodeWindow = null;
+    wm.grab.op = GrabOp.WINDOW_BASE;
+    wm.grab.target = ctx.tree.createNode(monitor.nodeValue, "WINDOW", dummy);
 
     expect(() => wm._handleGrabOpEnd(null, null, GrabOp.WINDOW_BASE)).not.toThrow();
-    expect(wm.grabOp).toBe(null);
-    expect(wm.nodeWinAtPointer).toBe(null);
+    expect(wm.grab.op).toBe(null);
+    expect(wm.grab.target).toBe(null);
   });
 });

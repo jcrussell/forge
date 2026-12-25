@@ -12,9 +12,8 @@ import { WINDOW_MODES } from "../../../lib/extension/window.js";
 /**
  * forge-4yl: the minimize and unminimize signal handlers share _onMinimizeChange
  * (reason, opts). These tests pin what it does:
- *  - minimize gives up the window's share (dropShare), hides borders and renders
- *  - unminimize renders, borders left alone; the render's processFloats gives
- *    the window a share back (forge-dm2a)
+ *  - minimize gives up the window's share (Tree.settle), hides borders and renders
+ *  - unminimize takes a share back (forge-dm2a) and renders, borders left alone
  *  - a float neither gives up nor takes a share
  */
 describe("WindowManager - minimize/unminimize (_onMinimizeChange)", () => {
@@ -55,14 +54,12 @@ describe("WindowManager - minimize/unminimize (_onMinimizeChange)", () => {
     windows[0].nodeValue.minimized = true;
     focusOn(windows[0].nodeValue);
 
-    const dropSpy = vi.spyOn(ctx.tree, "dropShare");
     const hideSpy = vi.spyOn(wm(), "hideWindowBorders");
     const renderSpy = vi.spyOn(wm(), "renderTree").mockImplementation(() => {});
 
     wm()._onMinimizeChange("minimize", { hideBorders: true });
 
     expect(hideSpy).toHaveBeenCalled();
-    expect(dropSpy).toHaveBeenCalledWith(windows[0]);
     expect(windows[0].percent).toBe(0);
     expect(windows[1].percent).toBeCloseTo(1);
     expect(renderSpy).toHaveBeenCalledWith("minimize", true);
@@ -73,6 +70,7 @@ describe("WindowManager - minimize/unminimize (_onMinimizeChange)", () => {
     // An outer container holds the parent (0.6) beside a window (0.4)
     const outer = ctx.tree.createNode(grandparent.nodeValue, NODE_TYPES.CON, new Bin());
     outer.layout = LAYOUT_TYPES.HSPLIT;
+    parent.parentNode.removeChild(parent);
     outer.appendChild(parent);
     const sibling = ctx.tree.createNode(outer.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
     parent.percent = 0.6;
@@ -86,7 +84,7 @@ describe("WindowManager - minimize/unminimize (_onMinimizeChange)", () => {
     expect(sibling.percent).toBeCloseTo(1);
   });
 
-  it("unminimize renders without hiding borders, and the render gives the share back", () => {
+  it("unminimize renders without hiding borders, and takes the share back", () => {
     const { windows } = buildParentWithWindows(2);
     windows[0].percent = 0.7;
     windows[1].percent = 0.3;
@@ -101,34 +99,34 @@ describe("WindowManager - minimize/unminimize (_onMinimizeChange)", () => {
 
     expect(hideSpy).not.toHaveBeenCalled();
     expect(renderSpy).toHaveBeenCalledWith("unminimize", true);
-    expect(windows[0].sharePending).toBe(true);
-    wm().processFloats();
-    expect(windows[0].sharePending).toBe(false);
     expect(windows[0].percent).toBeCloseTo(0.5);
+    expect(windows[1].percent).toBeCloseTo(0.5);
   });
 
   it("a float neither gives up nor takes a share", () => {
-    const { windows } = buildParentWithWindows(2);
+    const { windows } = buildParentWithWindows(3);
     windows[0].mode = WINDOW_MODES.FLOAT;
-    const dropSpy = vi.spyOn(ctx.tree, "dropShare");
-    const takeSpy = vi.spyOn(ctx.tree, "takeShare");
+    windows[1].percent = 0.7;
+    windows[2].percent = 0.3;
     vi.spyOn(wm(), "renderTree").mockImplementation(() => {});
+    const shares = () => windows.map((w) => w.percent);
 
+    windows[0].nodeValue.minimized = true;
     wm()._onMinimizeChange("minimize", { metaWindow: windows[0].nodeValue });
+    expect(shares()).toEqual([0, 0.7, 0.3]);
+    windows[0].nodeValue.minimized = false;
     wm()._onMinimizeChange("unminimize", { metaWindow: windows[0].nodeValue });
-
-    expect(dropSpy).not.toHaveBeenCalled();
-    expect(takeSpy).not.toHaveBeenCalled();
+    expect(shares()).toEqual([0, 0.7, 0.3]);
   });
 
   it("is a no-op (only renders) when there is no focused node", () => {
     focusOn(null);
-    const dropSpy = vi.spyOn(ctx.tree, "dropShare");
+    const settle = vi.spyOn(ctx.tree, "settle");
     const renderSpy = vi.spyOn(wm(), "renderTree").mockImplementation(() => {});
 
     wm()._onMinimizeChange("minimize", { hideBorders: true });
 
-    expect(dropSpy).not.toHaveBeenCalled();
+    expect(settle).not.toHaveBeenCalled();
     expect(renderSpy).toHaveBeenCalledWith("minimize", true);
   });
 });

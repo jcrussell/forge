@@ -3,11 +3,9 @@ import GLib from "gi://GLib";
 import { createWindowManagerFixture } from "../mocks/helpers/index.js";
 
 /**
- * forge-606o: the 300ms workspace-transition timer (_workspaceChangingTimeoutId,
- * armed in the active-workspace-changed handler) was never cleared in
- * _removeSignals, so it could outlive disable() and fire its callback into a
- * dead WindowManager. _removeSignals clears its seven sibling source ids via
- * _clearTimeoutId but skipped this one.
+ * forge-606o: _removeSignals clears the 300ms workspace-transition timer that
+ * the active-workspace-changed handler arms, so it cannot outlive disable() and
+ * fire into a dead WindowManager.
  */
 describe("forge-606o: workspace-changing timeout cleanup", () => {
   let ctx;
@@ -21,18 +19,19 @@ describe("forge-606o: workspace-changing timeout cleanup", () => {
     ctx.cleanup();
   });
 
-  it("clears _workspaceChangingTimeoutId on _removeSignals", () => {
+  it("clears the workspace-changing timer on _removeSignals", () => {
+    vi.spyOn(GLib, "timeout_add").mockReturnValue(99);
     const removeSpy = vi.spyOn(GLib.Source, "remove");
     const wm = ctx.windowManager;
 
-    // Pretend the active-workspace-changed handler armed the transition timer.
-    wm._workspaceChangingTimeoutId = 99;
+    // Arm the transition timer the way the active-workspace-changed handler does.
+    wm.timers.timeout("workspace-changing", 300, () => {});
 
     // _removeSignals only runs its cleanup block when signals are bound.
     wm._signalsBound = true;
     wm._removeSignals();
 
     expect(removeSpy).toHaveBeenCalledWith(99);
-    expect(wm._workspaceChangingTimeoutId).toBe(0);
+    expect(wm.timers.has("workspace-changing")).toBe(false);
   });
 });

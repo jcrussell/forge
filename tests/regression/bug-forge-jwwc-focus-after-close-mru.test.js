@@ -24,7 +24,6 @@ describe("Bug forge-jwwc: focus after close goes to the previously focused sibli
       globals: { workspaceManager: { workspaceCount: 2 } },
     });
     vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
-    vi.spyOn(ctx.windowManager, "queueEvent").mockImplementation(() => {});
     vi.spyOn(ctx.windowManager, "removeWindowOverrides").mockImplementation(() => {});
   });
 
@@ -65,6 +64,29 @@ describe("Bug forge-jwwc: focus after close goes to the previously focused sibli
 
     expect(activateC).toHaveBeenCalled();
     expect(activateA).not.toHaveBeenCalled();
+  });
+
+  it("ranks a sibling Forge never saw focused without adding a record to it", () => {
+    // The sibling may be a finalized wrapper by then (forge-dvce), and an
+    // expando set on one makes GJS log a critical.
+    const { monitor } = getWorkspaceAndMonitor(ctx, 1);
+    const wins = ["A", "B", "C"].map((id) => createMockWindow({ id, title: id }));
+    const nodes = wins.map((w) => {
+      const n = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, w);
+      n.mode = WINDOW_MODES.TILE;
+      return n;
+    });
+    const [winA, winB, winC] = wins;
+    bind(wins);
+    focus(winB);
+    focus(winC);
+    const activateB = vi.spyOn(winB, "activate");
+
+    vi.spyOn(ctx.tree, "findNodeByActor").mockReturnValue(nodes[2]);
+    ctx.windowManager.windowDestroy(winC.get_compositor_private());
+
+    expect(activateB).toHaveBeenCalled();
+    expect(winA._forge).toBeUndefined();
   });
 
   it("closing C, alone in its container, in A B [C] (focused A, B, C) focuses B, not A", () => {

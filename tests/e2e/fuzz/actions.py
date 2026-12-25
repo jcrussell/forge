@@ -258,7 +258,6 @@ def _action_step(rng):
 #
 # Each builder draws only from rng and is net window-count-safe: gating (below) uses the window count
 # at sequence START and every sequence keeps the working set within [MIN_WINDOWS, MAX_WINDOWS].
-DEFAULT_HAZARD_WEIGHT = 0  # OFF by default: existing seeds/CI stay byte-identical (see FuzzEngine).
 
 
 def _hz_spawn_close(rng):

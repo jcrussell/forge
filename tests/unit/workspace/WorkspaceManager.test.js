@@ -1,561 +1,160 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { WorkspaceManager } from "../../../lib/extension/workspace.js";
-import { Tree, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
-import { installGnomeGlobals, createMockSettings } from "../../mocks/helpers/index.js";
+import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
+import { Workspace } from "../../mocks/gnome/Meta.js";
+import { createTreeFixture } from "../../mocks/helpers/index.js";
 
 /**
- * WorkspaceManager unit tests
- *
- * Tests for the WorkspaceManager class which handles workspace-related operations:
- * - addWorkspace(): Create workspace nodes in the tree
- * - removeWorkspace(): Remove workspace nodes and clean up signals
- * - bindWorkspaceSignals(): Connect window-added signal to workspace
- * - unbindWorkspaceSignals(): Disconnect signals by workspace index
- * - destroy(): Clean up all workspace signals
+ * WorkspaceManager unit tests, on a real Tree:
+ * - addWorkspace(): a node per Meta.Workspace, at its index, with its monitors
+ * - removedWorkspaceNodes(): the nodes of workspaces Mutter no longer lists
+ * - removeWorkspace(): the node, its scaffold bins and its workspace's signals go
+ * - bindWorkspaceSignals() / unbindWorkspaceSignals() / destroy(): window-added
+ *   handlers kept per workspace object
  */
 describe("WorkspaceManager", () => {
-  let workspaceManager;
-  let mockTree;
-  let mockExtWm;
-  let workspace0;
-  let workspace1;
-  let ctx;
+  let ctx, tree, workspaceManager, workspace0, workspace1;
+  const handlers = (ws) => ws.getHandlerCount("window-added");
 
   beforeEach(() => {
-    // Install GNOME globals with 2 workspaces
-    ctx = installGnomeGlobals({
-      workspaceManager: { workspaceCount: 2 },
+    ctx = createTreeFixture({
+      globals: { display: { monitorCount: 2 }, workspaceManager: { workspaceCount: 2 } },
     });
-
-    // Access workspaces from ctx
-    workspace0 = ctx.workspaces[0];
-    workspace1 = ctx.workspaces[1];
-
-    // Create a mock tree with minimal implementation
-    mockTree = {
-      nodeValue: "root",
-      _nodes: new Map(),
-      createNode: vi.fn((parentValue, type, nodeValue) => {
-        const node = {
-          nodeValue,
-          nodeType: type,
-          layout: null,
-          actorBin: null,
-          childNodes: [],
-          // addMonitor is mocked here, so a workspace node has no MONITOR
-          // children — match the real Node.getNodeByType shape with an empty set.
-          getNodeByType: () => [],
-        };
-        mockTree._nodes.set(nodeValue, node);
-        return node;
-      }),
-      findNode: vi.fn((nodeValue) => mockTree._nodes.get(nodeValue) || null),
-      removeChild: vi.fn((node) => {
-        mockTree._nodes.delete(node.nodeValue);
-      }),
-      addMonitor: vi.fn(),
-    };
-
-    // Create a mock WindowManager
-    mockExtWm = {
-      determineSplitLayout: vi.fn(() => LAYOUT_TYPES.HSPLIT),
-      updateMetaWorkspaceMonitor: vi.fn(),
-      _wsWindowAddSrcId: 0,
-      ext: { settings: createMockSettings() },
-    };
-
-    // Create WorkspaceManager instance
-    workspaceManager = new WorkspaceManager(mockTree, mockExtWm);
+    tree = ctx.tree;
+    workspaceManager = tree.workspaceManager;
+    [workspace0, workspace1] = ctx.workspaces;
   });
 
   afterEach(() => {
     ctx.cleanup();
   });
 
+  /** Mutter appends a workspace; Forge has not seen it yet */
+  const appendWorkspace = () => {
+    const ws = new Workspace();
+    ws._list = ctx.workspaces;
+    ctx.workspaces.push(ws);
+    return ws;
+  };
+
   describe("addWorkspace()", () => {
-    it("should create a workspace node in the tree", () => {
-      const result = workspaceManager.addWorkspace(0);
+    it("creates a node holding the workspace, with a node per monitor", () => {
+      const ws = appendWorkspace();
 
-      expect(result).toBe(true);
-      expect(mockTree.createNode).toHaveBeenCalledWith("root", NODE_TYPES.WORKSPACE, "ws0");
-    });
+      expect(workspaceManager.addWorkspace(ws)).toBe(true);
 
-    it("should set workspace node layout to HSPLIT", () => {
-      workspaceManager.addWorkspace(0);
-
-      const wsNode = mockTree._nodes.get("ws0");
+      const wsNode = tree.workspaceNode(ws);
+      expect(wsNode.nodeType).toBe(NODE_TYPES.WORKSPACE);
+      expect(wsNode.nodeValue).toBe(ws);
+      expect(wsNode.parentNode).toBe(tree);
       expect(wsNode.layout).toBe(LAYOUT_TYPES.HSPLIT);
+      expect(wsNode.childNodes.map((m) => m.monitorIndex)).toEqual([0, 1]);
     });
 
-    it("should create an actorBin for the workspace", () => {
-      workspaceManager.addWorkspace(0);
+    it("parents the workspace's and its monitors' bins in window_group", () => {
+      const ws = appendWorkspace();
 
-      const wsNode = mockTree._nodes.get("ws0");
-      expect(wsNode.actorBin).toBeDefined();
+      workspaceManager.addWorkspace(ws);
+
+      const wsNode = tree.workspaceNode(ws);
       expect(wsNode.actorBin.style_class).toBe("workspace-actor-bg");
+      for (const bin of [wsNode.actorBin, ...wsNode.childNodes.map((m) => m.actorBin)]) {
+        expect(global.window_group.contains(bin)).toBe(true);
+      }
     });
 
-    it("should add actorBin to global.window_group", () => {
-      workspaceManager.addWorkspace(0);
+    it("places the node at the workspace's index", () => {
+      const ws = new Workspace();
+      ws._list = ctx.workspaces;
+      ctx.workspaces.splice(1, 0, ws);
 
-      expect(global.window_group.add_child).toHaveBeenCalled();
+      workspaceManager.addWorkspace(ws);
+
+      expect(tree.childNodes.map((n) => n.nodeValue)).toEqual([workspace0, ws, workspace1]);
     });
 
-    it("should call tree.addMonitor for the workspace", () => {
-      workspaceManager.addWorkspace(0);
-
-      expect(mockTree.addMonitor).toHaveBeenCalledWith(0);
+    it("returns false for a workspace that has a node or no workspace", () => {
+      expect(workspaceManager.addWorkspace(workspace0)).toBe(false);
+      expect(workspaceManager.addWorkspace(null)).toBe(false);
+      expect(tree.childNodes.length).toBe(2);
     });
 
-    it("should return false if workspace already exists", () => {
-      // First add
-      workspaceManager.addWorkspace(0);
+    it("binds the workspace's signals", () => {
+      const ws = appendWorkspace();
 
-      // Second add should return false
-      const result = workspaceManager.addWorkspace(0);
-      expect(result).toBe(false);
+      workspaceManager.addWorkspace(ws);
+
+      expect(handlers(ws)).toBe(1);
+    });
+  });
+
+  describe("removedWorkspaceNodes()", () => {
+    it("lists the nodes of workspaces gone from Mutter's list, without calling them", () => {
+      const ws1Node = tree.workspaceNode(workspace1);
+      ctx.workspaces.splice(1, 1);
+      const index = vi.spyOn(workspace1, "index");
+
+      expect(workspaceManager.removedWorkspaceNodes()).toEqual([ws1Node]);
+      expect(index).not.toHaveBeenCalled();
     });
 
-    it("should create nothing for an index with no workspace", () => {
-      const wsManager = global.display.get_workspace_manager();
-      vi.spyOn(wsManager, "get_workspace_by_index").mockReturnValue(null);
-
-      const result = workspaceManager.addWorkspace(5);
-
-      expect(result).toBe(false);
-      expect(mockTree.createNode).not.toHaveBeenCalled();
-    });
-
-    it("should bind workspace signals", () => {
-      workspaceManager.addWorkspace(0);
-
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(true);
-    });
-
-    it("should handle multiple workspaces", () => {
-      workspaceManager.addWorkspace(0);
-      workspaceManager.addWorkspace(1);
-
-      expect(mockTree._nodes.has("ws0")).toBe(true);
-      expect(mockTree._nodes.has("ws1")).toBe(true);
-      expect(workspaceManager._workspaceSignals.size).toBe(2);
+    it("lists nothing while the tree matches Mutter", () => {
+      expect(workspaceManager.removedWorkspaceNodes()).toEqual([]);
     });
   });
 
   describe("removeWorkspace()", () => {
-    beforeEach(() => {
-      // Add a workspace first
-      workspaceManager.addWorkspace(0);
-    });
+    it("removes the node, its bins and the workspace's signals", () => {
+      const wsNode = tree.workspaceNode(workspace1);
+      const bins = [wsNode.actorBin, ...wsNode.childNodes.map((m) => m.actorBin)];
 
-    it("should remove the workspace node from tree", () => {
-      const result = workspaceManager.removeWorkspace(0);
+      workspaceManager.removeWorkspace(wsNode);
 
-      expect(result).toBe(true);
-      expect(mockTree.removeChild).toHaveBeenCalled();
-    });
-
-    it("should remove actorBin from window_group", () => {
-      // Need to set up contains to return true
-      const wsNode = mockTree._nodes.get("ws0");
-      global.window_group._children.push(wsNode.actorBin);
-      global.window_group.contains.mockReturnValue(true);
-
-      workspaceManager.removeWorkspace(0);
-
-      expect(global.window_group.remove_child).toHaveBeenCalled();
-    });
-
-    it("should unbind workspace signals", () => {
-      workspaceManager.removeWorkspace(0);
-
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(false);
-    });
-
-    it("should return false if workspace does not exist", () => {
-      const result = workspaceManager.removeWorkspace(99);
-
-      expect(result).toBe(false);
+      expect(tree.workspaceNode(workspace1)).toBeNull();
+      bins.forEach((bin) => expect(global.window_group.contains(bin)).toBe(false));
+      expect(handlers(workspace1)).toBe(0);
+      expect(handlers(workspace0)).toBe(1);
     });
   });
 
   describe("bindWorkspaceSignals()", () => {
-    it("should connect window-added signal to workspace", () => {
-      const connectSpy = vi.spyOn(workspace0, "connect");
-
-      workspaceManager.bindWorkspaceSignals(workspace0);
-
-      expect(connectSpy).toHaveBeenCalledWith("window-added", expect.any(Function));
-    });
-
-    it("should store the workspace object and signal IDs in _workspaceSignals map", () => {
-      workspaceManager.bindWorkspaceSignals(workspace0);
-
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(true);
-      // forge-gw2c: the value is { workspace, signals } so disconnect can target
-      // the originally-bound object rather than re-resolving by (stale) index.
-      const entry = workspaceManager._workspaceSignals.get(0);
-      expect(entry.workspace).toBe(workspace0);
-      expect(entry.signals).toBeInstanceOf(Array);
-      expect(entry.signals.length).toBeGreaterThan(0);
-    });
-
-    it("should not double-bind to same workspace", () => {
+    it("connects window-added once per workspace", () => {
+      workspaceManager.destroy();
       const connectSpy = vi.spyOn(workspace0, "connect");
 
       workspaceManager.bindWorkspaceSignals(workspace0);
       workspaceManager.bindWorkspaceSignals(workspace0);
 
-      // Should only be called once
       expect(connectSpy).toHaveBeenCalledTimes(1);
+      expect(connectSpy).toHaveBeenCalledWith("window-added", expect.any(Function));
+      expect(workspaceManager._workspaceSignals.get(workspace0)).toHaveLength(1);
     });
 
-    it("should track signals only in internal Map, not on workspace object", () => {
-      workspaceManager.bindWorkspaceSignals(workspace0);
+    it("queues an added window for a re-home", () => {
+      const metaWindow = { get_monitor: () => 0 };
+      ctx.extWm.updateMetaWorkspaceMonitor = vi.fn();
 
-      expect(workspace0.workspaceSignals).toBeUndefined();
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(true);
-    });
+      workspace0.emit("window-added", workspace0, metaWindow);
 
-    it("should not bind if workspace is already tracked in Map", () => {
-      workspaceManager.bindWorkspaceSignals(workspace0);
-      const connectSpy = vi.spyOn(workspace0, "connect");
-
-      workspaceManager.bindWorkspaceSignals(workspace0);
-
-      expect(connectSpy).not.toHaveBeenCalled();
+      expect(ctx.extWm._wsWindowAddQueue.has(metaWindow)).toBe(true);
+      expect(ctx.extWm.timers.has("window-added")).toBe(true);
+      ctx.extWm.timers.clearAll();
     });
   });
 
-  describe("unbindWorkspaceSignals()", () => {
-    beforeEach(() => {
-      workspaceManager.bindWorkspaceSignals(workspace0);
+  describe("unbindWorkspaceSignals() and destroy()", () => {
+    it("unbind disconnects that workspace only", () => {
+      workspaceManager.unbindWorkspaceSignals(workspace0);
+
+      expect(handlers(workspace0)).toBe(0);
+      expect(handlers(workspace1)).toBe(1);
+      expect(workspaceManager._workspaceSignals.has(workspace0)).toBe(false);
     });
 
-    it("should remove signals from map", () => {
-      workspaceManager.unbindWorkspaceSignals(0);
-
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(false);
-    });
-
-    it("should disconnect signals from workspace", () => {
-      const disconnectSpy = vi.spyOn(workspace0, "disconnect");
-
-      workspaceManager.unbindWorkspaceSignals(0);
-
-      expect(disconnectSpy).toHaveBeenCalled();
-    });
-  });
-
-  describe("destroy()", () => {
-    beforeEach(() => {
-      workspaceManager.bindWorkspaceSignals(workspace0);
-      workspaceManager.bindWorkspaceSignals(workspace1);
-    });
-
-    it("should unbind all workspace signals", () => {
+    it("destroy disconnects every workspace", () => {
       workspaceManager.destroy();
 
+      expect([workspace0, workspace1].map(handlers)).toEqual([0, 0]);
       expect(workspaceManager._workspaceSignals.size).toBe(0);
-    });
-
-    it("should disconnect from all workspaces", () => {
-      const disconnect0 = vi.spyOn(workspace0, "disconnect");
-      const disconnect1 = vi.spyOn(workspace1, "disconnect");
-
-      workspaceManager.destroy();
-
-      expect(disconnect0).toHaveBeenCalled();
-      expect(disconnect1).toHaveBeenCalled();
-    });
-  });
-
-  describe("integration scenarios", () => {
-    it("should handle workspace lifecycle: add -> bind -> unbind -> remove", () => {
-      // Add workspace
-      workspaceManager.addWorkspace(0);
-      expect(mockTree._nodes.has("ws0")).toBe(true);
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(true);
-
-      // Remove workspace
-      workspaceManager.removeWorkspace(0);
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(false);
-    });
-
-    it("should handle multiple workspace additions and removals", () => {
-      workspaceManager.addWorkspace(0);
-      workspaceManager.addWorkspace(1);
-      workspaceManager.addWorkspace(2);
-
-      expect(workspaceManager._workspaceSignals.size).toBe(3);
-
-      workspaceManager.removeWorkspace(1);
-      expect(workspaceManager._workspaceSignals.size).toBe(2);
-      expect(workspaceManager._workspaceSignals.has(1)).toBe(false);
-
-      workspaceManager.destroy();
-      expect(workspaceManager._workspaceSignals.size).toBe(0);
-    });
-  });
-
-  describe("renumberWorkspacesAfterRemoval()", () => {
-    /**
-     * Helper to create a mock tree that supports getNodeByType for renumbering tests.
-     * Nodes store their children and support getNodeByType filtering.
-     */
-    function createRenumberMockTree() {
-      const allNodes = [];
-
-      function makeNode(type, value) {
-        const node = {
-          _type: type,
-          _value: value,
-          get nodeType() {
-            return this._type;
-          },
-          get nodeValue() {
-            return this._value;
-          },
-          set nodeValue(v) {
-            this._value = v;
-          },
-          childNodes: [],
-          getNodeByType(t) {
-            return this.childNodes.filter((c) => c.nodeType === t);
-          },
-        };
-        allNodes.push(node);
-        return node;
-      }
-
-      return {
-        allNodes,
-        makeNode,
-        getNodeByType(type) {
-          return allNodes.filter((n) => n.nodeType === type);
-        },
-      };
-    }
-
-    it("should renumber higher-indexed workspace and monitor nodes after middle removal", () => {
-      const rt = createRenumberMockTree();
-      // Create ws0, ws1, ws2 with monitor children
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      const ws2 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws2");
-
-      const mo0ws0 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws0");
-      const mo0ws1 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws1");
-      const mo0ws2 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws2");
-
-      ws0.childNodes.push(mo0ws0);
-      ws1.childNodes.push(mo0ws1);
-      ws2.childNodes.push(mo0ws2);
-
-      // Set up workspace signals
-      workspaceManager._workspaceSignals.set(0, [100]);
-      workspaceManager._workspaceSignals.set(1, [101]);
-      workspaceManager._workspaceSignals.set(2, [102]);
-
-      // Use our enhanced mock tree
-      workspaceManager._tree = rt;
-
-      // Remove ws1 (index 1) - ws2 should become ws1
-      workspaceManager.renumberWorkspacesAfterRemoval(1);
-
-      expect(ws0.nodeValue).toBe("ws0"); // unchanged
-      expect(ws2.nodeValue).toBe("ws1"); // decremented
-      expect(mo0ws0.nodeValue).toBe("mo0ws0"); // unchanged
-      expect(mo0ws2.nodeValue).toBe("mo0ws1"); // decremented
-    });
-
-    it("should be a no-op when removing the last workspace", () => {
-      const rt = createRenumberMockTree();
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      const mo0ws0 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws0");
-      const mo0ws1 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws1");
-      ws0.childNodes.push(mo0ws0);
-      ws1.childNodes.push(mo0ws1);
-
-      workspaceManager._tree = rt;
-
-      // Remove ws2 (index 2) when only ws0 and ws1 exist - no renumbering needed
-      workspaceManager.renumberWorkspacesAfterRemoval(2);
-
-      expect(ws0.nodeValue).toBe("ws0");
-      expect(ws1.nodeValue).toBe("ws1");
-      expect(mo0ws0.nodeValue).toBe("mo0ws0");
-      expect(mo0ws1.nodeValue).toBe("mo0ws1");
-    });
-
-    it("should renumber all remaining nodes when removing the first workspace", () => {
-      const rt = createRenumberMockTree();
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      const ws2 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws2");
-      const mo0ws0 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws0");
-      const mo0ws1 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws1");
-      const mo0ws2 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws2");
-      ws0.childNodes.push(mo0ws0);
-      ws1.childNodes.push(mo0ws1);
-      ws2.childNodes.push(mo0ws2);
-
-      workspaceManager._tree = rt;
-
-      // Remove ws0 (index 0) - ws1->ws0, ws2->ws1
-      workspaceManager.renumberWorkspacesAfterRemoval(0);
-
-      expect(ws1.nodeValue).toBe("ws0");
-      expect(ws2.nodeValue).toBe("ws1");
-      expect(mo0ws1.nodeValue).toBe("mo0ws0");
-      expect(mo0ws2.nodeValue).toBe("mo0ws1");
-    });
-
-    it("should update workspace signal map keys correctly", () => {
-      const rt = createRenumberMockTree();
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      const ws2 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws2");
-      ws0.childNodes = [];
-      ws1.childNodes = [];
-      ws2.childNodes = [];
-
-      workspaceManager._workspaceSignals.set(0, [100]);
-      workspaceManager._workspaceSignals.set(2, [102]);
-      // ws1 already removed from signals map (by removeWorkspace)
-
-      workspaceManager._tree = rt;
-
-      workspaceManager.renumberWorkspacesAfterRemoval(1);
-
-      // Key 0 should remain, key 2 should become key 1
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(true);
-      expect(workspaceManager._workspaceSignals.get(0)).toEqual([100]);
-      expect(workspaceManager._workspaceSignals.has(1)).toBe(true);
-      expect(workspaceManager._workspaceSignals.get(1)).toEqual([102]);
-      expect(workspaceManager._workspaceSignals.has(2)).toBe(false);
-    });
-
-    it("should handle multiple monitors per workspace", () => {
-      const rt = createRenumberMockTree();
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      const mo0ws0 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws0");
-      const mo1ws0 = rt.makeNode(NODE_TYPES.MONITOR, "mo1ws0");
-      const mo0ws1 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws1");
-      const mo1ws1 = rt.makeNode(NODE_TYPES.MONITOR, "mo1ws1");
-      ws0.childNodes.push(mo0ws0, mo1ws0);
-      ws1.childNodes.push(mo0ws1, mo1ws1);
-
-      workspaceManager._tree = rt;
-
-      // Remove ws0 (index 0)
-      workspaceManager.renumberWorkspacesAfterRemoval(0);
-
-      expect(ws1.nodeValue).toBe("ws0");
-      expect(mo0ws1.nodeValue).toBe("mo0ws0");
-      expect(mo1ws1.nodeValue).toBe("mo1ws0");
-    });
-  });
-
-  describe("renumberWorkspacesAfterAddition()", () => {
-    function createRenumberMockTree() {
-      const allNodes = [];
-
-      function makeNode(type, value) {
-        const node = {
-          _type: type,
-          _value: value,
-          get nodeType() {
-            return this._type;
-          },
-          get nodeValue() {
-            return this._value;
-          },
-          set nodeValue(v) {
-            this._value = v;
-          },
-          childNodes: [],
-          getNodeByType(t) {
-            return this.childNodes.filter((c) => c.nodeType === t);
-          },
-        };
-        allNodes.push(node);
-        return node;
-      }
-
-      return {
-        allNodes,
-        makeNode,
-        getNodeByType(type) {
-          return allNodes.filter((n) => n.nodeType === type);
-        },
-      };
-    }
-
-    it("should shift existing nodes up when adding at non-end index", () => {
-      const rt = createRenumberMockTree();
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      const mo0ws0 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws0");
-      const mo0ws1 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws1");
-      ws0.childNodes.push(mo0ws0);
-      ws1.childNodes.push(mo0ws1);
-
-      workspaceManager._workspaceSignals.set(0, [100]);
-      workspaceManager._workspaceSignals.set(1, [101]);
-
-      workspaceManager._tree = rt;
-
-      // Insert at index 1 - ws1 should become ws2
-      workspaceManager.renumberWorkspacesAfterAddition(1);
-
-      expect(ws0.nodeValue).toBe("ws0"); // unchanged
-      expect(ws1.nodeValue).toBe("ws2"); // incremented
-      expect(mo0ws0.nodeValue).toBe("mo0ws0"); // unchanged
-      expect(mo0ws1.nodeValue).toBe("mo0ws2"); // incremented
-    });
-
-    it("should shift all nodes when adding at index 0", () => {
-      const rt = createRenumberMockTree();
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      const mo0ws0 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws0");
-      const mo0ws1 = rt.makeNode(NODE_TYPES.MONITOR, "mo0ws1");
-      ws0.childNodes.push(mo0ws0);
-      ws1.childNodes.push(mo0ws1);
-
-      workspaceManager._tree = rt;
-
-      workspaceManager.renumberWorkspacesAfterAddition(0);
-
-      expect(ws0.nodeValue).toBe("ws1");
-      expect(ws1.nodeValue).toBe("ws2");
-      expect(mo0ws0.nodeValue).toBe("mo0ws1");
-      expect(mo0ws1.nodeValue).toBe("mo0ws2");
-    });
-
-    it("should update workspace signal map keys correctly", () => {
-      const rt = createRenumberMockTree();
-      const ws0 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws0");
-      const ws1 = rt.makeNode(NODE_TYPES.WORKSPACE, "ws1");
-      ws0.childNodes = [];
-      ws1.childNodes = [];
-
-      workspaceManager._workspaceSignals.set(0, [100]);
-      workspaceManager._workspaceSignals.set(1, [101]);
-
-      workspaceManager._tree = rt;
-
-      // Insert at index 1 - key 1 should become key 2
-      workspaceManager.renumberWorkspacesAfterAddition(1);
-
-      expect(workspaceManager._workspaceSignals.has(0)).toBe(true);
-      expect(workspaceManager._workspaceSignals.get(0)).toEqual([100]);
-      expect(workspaceManager._workspaceSignals.has(2)).toBe(true);
-      expect(workspaceManager._workspaceSignals.get(2)).toEqual([101]);
-      expect(workspaceManager._workspaceSignals.has(1)).toBe(false);
     });
   });
 });
