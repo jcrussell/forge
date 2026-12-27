@@ -8,7 +8,7 @@ import {
   createTreeFixture,
   getWorkspaceAndMonitor,
 } from "../../mocks/helpers/index.js";
-import { Rectangle } from "../../mocks/gnome/Meta.js";
+import * as Meta from "../../mocks/gnome/Meta.js";
 
 /**
  * The e2e fuzz oracle's frame rule (bridge.js fuzzFrameMismatch): a window Forge
@@ -31,8 +31,8 @@ describe("fuzz oracle: frame-off-slot", () => {
         lookup: () => ({ stateObj: { extWm: ctx.extWm, settings: ctx.settings } }),
       },
     };
-    // The frame probe touches none of the GI namespaces bridge.js captures at load.
-    globalThis.imports = { gi: {} };
+    // The frame probe uses only Meta of the GI namespaces bridge.js captures at load.
+    globalThis.imports = { gi: { Meta } };
     // bridge.js is a GJS Eval script (an IIFE that installs globalThis._forgeTestBridge).
     (0, eval)(readFileSync(BRIDGE_JS, "utf8"));
     bridge = globalThis._forgeTestBridge;
@@ -47,7 +47,7 @@ describe("fuzz oracle: frame-off-slot", () => {
 
   // A tiled window laid out at SLOT whose frame is `frame`
   function tiled(frame, params = {}) {
-    const metaWindow = createMockWindow({ rect: new Rectangle(frame), ...params });
+    const metaWindow = createMockWindow({ rect: new Meta.Rectangle(frame), ...params });
     const node = new Node(NODE_TYPES.WINDOW, metaWindow);
     node.mode = WINDOW_MODES.TILE;
     node.renderRect = { ...SLOT };
@@ -119,5 +119,57 @@ describe("fuzz oracle: frame-off-slot", () => {
   it("reports that Forge is not busy once it has nothing pending", () => {
     tiled({ ...SLOT, x: 500 });
     expect(JSON.parse(bridge.fuzzFrameMismatch()).busy).toBe(false);
+  });
+
+  describe("a window behind a fullscreen one", () => {
+    const MONITOR = { x: 0, y: 0, width: 1920, height: 1080 };
+
+    // Two windows, bottom to top: one off its slot, and one that is fullscreen
+    function covered({
+      wayland = true,
+      before49 = true,
+      cover = {},
+      onTop = "fullscreen",
+      frame = {},
+    } = {}) {
+      const metaWindow = tiled({ ...SLOT, width: 400, ...frame }).nodeValue;
+      const monitors = [MONITOR, { ...MONITOR, x: 1920 }].map((m) => new Meta.Rectangle(m));
+      global.display.get_n_monitors = () => 2;
+      global.display.get_monitor_geometry = (i) => monitors[i];
+      const topNode = tiled(MONITOR, { fullscreen: true, ...cover });
+      topNode.renderRect = MONITOR; // at its slot, so only the other one can be flagged
+      const top = topNode.nodeValue;
+      const type = wayland ? Meta.WindowClientType.WAYLAND : Meta.WindowClientType.X11;
+      metaWindow.get_client_type = () => type;
+      if (before49) {
+        metaWindow.get_maximize_flags = undefined;
+        metaWindow.get_maximized = () => 0;
+      }
+      global.display.sort_windows_by_stacking = () =>
+        onTop === "fullscreen" ? [metaWindow, top] : [top, metaWindow];
+    }
+
+    it("is skipped on Wayland before Mutter 49, where it stops resizing", () => {
+      covered();
+      expect(rules()).toEqual([]);
+    });
+
+    it("is skipped when the part it does not cover is off the screen", () => {
+      covered({ frame: { y: 500 } });
+      expect(rules()).toEqual([]);
+    });
+
+    it.each([
+      ["when it also shows on another monitor", { frame: { x: 1800 } }],
+      ["when it is off every monitor", { frame: { y: 2000 } }],
+      ["on Mutter 49 and later", { before49: false }],
+      ["on X11", { wayland: false }],
+      ["when it is above the fullscreen window", { onTop: "tile" }],
+      ["when the fullscreen window is minimized", { cover: { minimized: true } }],
+      ["when the window above is not fullscreen", { cover: { fullscreen: false } }],
+    ])("is flagged %s", (_name, params) => {
+      covered(params);
+      expect(rules()).toEqual(["frame-off-slot"]);
+    });
   });
 });
