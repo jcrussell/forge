@@ -258,9 +258,10 @@ render laid out (`frame-off-slot`), and that slot is inside the work area of the
 the window is on (`slot-off-work-area`). A move lands on a later compositor turn, so a
 mismatch counts only once it has lasted `FRAME_LAND_TIMEOUT`; while Forge has work pending
 the probe reports only that it is busy, and the engine reads again. Windows with no exact target
-are skipped: minimized, fullscreen, maximized, fixed-size, and one held at a minimum size
-larger than its slot. Together the three rules mean the tiles fill the work area without
-overlapping, on screen and not just in the tree.
+are skipped: minimized, fullscreen, maximized, fixed-size, one held at a minimum size
+larger than its slot, and, on Wayland before GNOME 49, one behind a fullscreen window,
+which stops resizing until it shows again. Together the three rules mean the tiles fill
+the work area without overlapping, on screen and not just in the tree.
 
 Beyond the tree,
 `orphan-decoration` (`bridge.fuzzOrphanActors`) checks the actors Forge parents straight

@@ -6,6 +6,8 @@ These tests show it reads real frames: a settled layout passes, and a slot the
 frame is not at is reported.
 """
 
+import json
+
 import pytest
 from framework import wait_for
 from framework.constants import FORGE_UUID
@@ -59,3 +61,38 @@ class TestFrameOracle:
             "violations": [],
             "busy": False,
         }
+
+    def test_passes_a_window_behind_a_fullscreen_one(self, shell_proxy, three_windows):
+        """On Wayland before GNOME 49 such a window takes one new size and no more until it
+        shows again. That is not Forge's doing, and it is at its slot once it shows."""
+
+        def clean(message):
+            wait_for(
+                shell_proxy.fuzz_frame_mismatch,
+                message=message,
+                predicate=lambda r: r == {"violations": [], "busy": False},
+            )
+
+        def last(run):
+            return shell_proxy.eval(
+                "(() => { const w = global.get_window_actors().map((a) => a.meta_window)"
+                ".find((w) => w.get_title() === %s); return String(%s); })()"
+                % (json.dumps(titles[-1]), run)
+            )
+
+        titles = [w["title"] for w in sorted(three_windows, key=lambda w: w["rect"]["x"])]
+        shell_proxy.wait_for_layout_landed()
+        last("w.make_fullscreen()")
+        covers = "w.get_frame_rect().equal(global.display.get_monitor_geometry(w.get_monitor()))"
+        wait_for(
+            lambda: str(last(covers)).lower() == "true",
+            message="the window did not cover its monitor",
+        )
+        shell_proxy.activate_window(titles[0])
+        # Two new sizes for the middle window, behind the fullscreen one
+        for action in ({"name": "WindowExpand", "amount": 40}, {"name": "WindowResetSizes"}):
+            shell_proxy.invoke_forge_action(action)
+            clean(f"a window is off its slot after {action['name']}")
+
+        last("w.unmake_fullscreen()")
+        clean("a window is off its slot with nothing fullscreen")

@@ -169,6 +169,22 @@
     return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
   }
 
+  // Is `w` out of sight behind fullscreen ones of `windows`? What is off the screen does not count.
+  function behindFullscreen(w, windows) {
+    const frame = w.get_frame_rect();
+    const stack = global.display.sort_windows_by_stacking(windows);
+    const above = stack
+      .slice(stack.indexOf(w) + 1)
+      .filter((o) => o.is_fullscreen() && !o.minimized);
+    const monitors = Array.from({ length: global.display.get_n_monitors() }, (_, i) =>
+      global.display.get_monitor_geometry(i)
+    ).filter((monitor) => monitor.overlap(frame));
+    return (
+      monitors.length > 0 &&
+      monitors.every((monitor) => above.some((o) => o.get_frame_rect().contains_rect(monitor)))
+    );
+  }
+
   // --- Forge's outstanding work (pendingWork, layoutState) -------------------------------------
   //   timers         = names of the timers still scheduled (idle renders, reloads, 200ms
   //                    window-add/window-create waits, the 220ms focus and Move
@@ -2008,7 +2024,9 @@
     // Windows with no exact target are skipped: minimized, fullscreen or maximized (Mutter owns
     // the frame), fixed-size (not resizeable), and one whose minimum size is larger than its
     // slot (Mutter commits the minimum; Mutter 50+ only, older shells expose no minimum, so a
-    // frame larger than its slot is skipped there). Reports nothing while tiling is off, and
+    // frame larger than its slot is skipped there), and, on Wayland before Mutter 49, one
+    // behind a fullscreen window: it takes one new size and no more until it shows again, with
+    // or without Forge (forge-hml2). Reports nothing while tiling is off, and
     // nothing but {busy:true} while Forge has work pending: the frames are not final yet, so
     // the caller reads again. Re-readable (check_with_retry's transient guard applies).
     // A frame at its slot is also checked against its monitor's work area (slot-off-work-area).
@@ -2022,7 +2040,8 @@
         }
         if (pendingState(wm).busy) return JSON.stringify({ violations: [], busy: true });
         const violations = [];
-        for (const w of global.workspace_manager.get_active_workspace().list_windows()) {
+        const windows = global.workspace_manager.get_active_workspace().list_windows();
+        for (const w of windows) {
           const node = wm.findNodeWindow(w);
           if (!node || !node.isTile() || internals.grab(wm).holds(node)) continue;
           const slot = node.renderRect;
@@ -2052,6 +2071,9 @@
             }
             continue;
           }
+          // get_maximize_flags came with Mutter 49
+          const wayland = w.get_client_type() === Meta.WindowClientType.WAYLAND;
+          if (wayland && !w.get_maximize_flags && behindFullscreen(w, windows)) continue;
           if (frame.width > slot.width || frame.height > slot.height) {
             if (typeof w.get_min_size !== "function") continue;
             const [hasMin, minW, minH] = w.get_min_size();
