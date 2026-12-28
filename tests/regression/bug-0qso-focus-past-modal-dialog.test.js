@@ -16,7 +16,7 @@ import { createContainerNode } from "../mocks/helpers/treeHelpers.js";
  * tree: the next Focus Left stepped back onto the parent, Mutter returned the
  * focus to the dialog, and the tiles beyond were never reached.
  */
-describe("forge-0qso: directional focus from a modal dialog starts at its parent", () => {
+describe("forge-0qso: focus from a modal dialog starts at its parent", () => {
   let ctx, monitor;
 
   beforeEach(() => {
@@ -44,6 +44,20 @@ describe("forge-0qso: directional focus from a modal dialog starts at its parent
     expect(ctx.tree.focus(dialog, MotionDirection.LEFT)).toBe(a);
     expect(ctx.tree.focus(dialog, MotionDirection.RIGHT)).toBe(b);
   });
+
+  it.each([LAYOUT_TYPES.HSPLIT, LAYOUT_TYPES.TABBED])(
+    "next and previous go on from the parent too (%s, forge-gddc)",
+    (layout) => {
+      monitor.layout = layout;
+      const a = window(monitor, "a");
+      const p = window(monitor, "p");
+      const dialog = dialogOf(dialogOf(p, "dialog"), "nested");
+      const b = window(monitor, "b");
+
+      expect(ctx.tree.focusSibling(dialog, 1)).toBe(b);
+      expect(ctx.tree.focusSibling(dialog, -1)).toBe(a);
+    }
+  );
 
   it("starts at the tile below a dialog of a dialog", () => {
     const a = window(monitor, "a");
