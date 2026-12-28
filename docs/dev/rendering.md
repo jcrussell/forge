@@ -179,6 +179,11 @@ tree reloads (`grab.untiled`). The drag goes on as `MOVE_FLOAT` until Mutter end
 nothing. After a reload any other grab continues with
 the window's new node.
 
+A pointer resize measures from the slots it started from, and starts afresh when a window opens,
+closes or (un)minimizes under it (`restartResize`). `startSizes` keeps what each split was before the
+grab. When Escape ends the resize, with the frame back where it began, the tiles still there get those
+proportions back.
+
 A keyboard resize of a tile that has a neighbour to trade with (`grab.laidOut`) sets shares, and
 the render places the window along with its neighbours. A held key therefore stops at a
 neighbour's minimum size. A float or a lone window is moved directly.

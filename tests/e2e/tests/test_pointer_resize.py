@@ -75,6 +75,30 @@ def test_escape_puts_the_edge_back(shell_proxy, window_helper, columns):
         assert now == pytest.approx(was, abs=TOLERANCE)
 
 
+def test_escape_puts_the_edge_back_after_a_tile_left(shell_proxy, window_helper, columns):
+    """Escape during an edge drag gives the tiles equal widths back when a third one
+    minimized while the edge was held."""
+    if IS_WAYLAND:
+        pytest.skip("X11 only: Mutter leaves the window at its new size, with or without Forge")
+    tiles = columns([], [], [])
+    before = _rects(window_helper, tiles)
+
+    with pointer_grab(shell_proxy, tiles[0], "right") as pointer:
+        pointer.move_by(200)
+        wait_for(
+            lambda: window_helper.rect_of(tiles[1])[2] < before[1][2] - 180,
+            message="the neighbour did not follow the edge",
+        )
+        shell_proxy.on_window(tiles[2], "win.minimize()")
+        shell_proxy.wait_for_layout_landed()
+        pointer.cancel()
+    shell_proxy.wait_for_layout_landed()
+
+    left, right = _rects(window_helper, tiles[:2])
+    assert abs(left[2] - right[2]) <= TOLERANCE, (before, left, right)
+    assert left[2] > before[0][2] + 100, (before, left, right)
+
+
 def test_edge_of_a_window_wider_than_its_slot_does_not_jump(shell_proxy, window_helper, columns):
     """One pixel of motion on the edge of a window held at its minimum size, wider than
     its slot, does not move the other tiles by more than that."""

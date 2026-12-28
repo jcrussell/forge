@@ -109,6 +109,7 @@ const RECORD_FIELDS = [
   "startPointer",
   "initRect",
   "pairInitRects",
+  "startSizes",
   "laidOut",
   "preview",
   "target",
