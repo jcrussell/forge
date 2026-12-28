@@ -83,13 +83,13 @@ windows. Some windows float automatically. [Window rules](rules.md) control whic
 
 **Its place.** A floating window keeps its place in the tree and returns there when tiled again. While it floats,
 the other windows fill its space and keep their proportions. When it tiles again it takes an equal share. The same
-goes for a tile you minimize and restore, and for one you move or drop into another container. A workspace or monitor set not to tile keeps every window's size for
-when it tiles again.
+goes for a tile you minimize and restore, and for one you move or drop into another container. A workspace or monitor
+set not to tile keeps every window's size for when it tiles again.
 
 **Always on top.** A float can end up behind a tile you focus later. **Always on Top mode for floating windows**
 in Preferences keeps floats above:
 
-- A pinned float, other than a dialog, drops below a fullscreen window on its monitor. A fullscreen float isn't pinned. Both get the
+- A pinned float, other than a dialog, drops below a fullscreen window that covers it. A fullscreen float isn't pinned. Both get the
   pin when fullscreen ends.
 - With tiling off, only a window that floats for its own reason is pinned: a rule, a dialog, a fixed size, or a
   workspace or monitor set not to tile.

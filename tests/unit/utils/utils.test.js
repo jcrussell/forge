@@ -420,7 +420,12 @@ describe("Utility Functions", () => {
   });
 
   describe("windowState / resetWindowState", () => {
-    const fresh = { awaitingFirstFrame: false, newDialog: false, maximizedOnSingle: false };
+    const fresh = {
+      awaitingFirstFrame: false,
+      newDialog: false,
+      maximizedOnSingle: false,
+      raiseDue: false,
+    };
 
     it("gives a window one record for its life", () => {
       const win = createMockWindow();

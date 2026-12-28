@@ -65,7 +65,7 @@ describe("Bug #469: user Always-on-Top floats out of the tree", () => {
 
   it("re-renders when a window's above state toggles (signal wiring)", () => {
     // Mirror the per-window wiring from trackWindow to prove the signal name.
-    win1.connect("notify::above", (w) => ctx.windowManager._handleUserAboveChange(w));
+    win1.connect("notify::above", () => ctx.windowManager._handleUserAboveChange(win1));
     const renderSpy = vi.spyOn(ctx.windowManager, "renderTree");
 
     win1.make_above();

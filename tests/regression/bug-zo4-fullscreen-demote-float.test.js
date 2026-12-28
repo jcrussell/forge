@@ -235,4 +235,64 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     // Forge's own unmake_above must not be mistaken for a user toggle.
     expect(renderSpy).not.toHaveBeenCalledWith("notify-above");
   });
+
+  // forge-mbsq: any fullscreen window of the monitor counted, on any workspace and
+  // minimized or not
+  describe("only a fullscreen window that covers it", () => {
+    const pinned = (win) => win.is_above() && windowState(win).pin === PIN.FORGE;
+    let float, other;
+
+    beforeEach(() => {
+      ctx.cleanup();
+      ctx = createWindowManagerFixture({
+        globals: { workspaceManager: { workspaceCount: 2 } },
+        settings: { "float-always-on-top-enabled": true },
+      });
+      const { monitor } = getWorkspaceAndMonitor(ctx, 0, 0);
+      const workspace = ctx.workspaces[0];
+      float = addWindow(monitor, { mode: WINDOW_MODES.FLOAT, forgeAbove: true, workspace }).win;
+      other = addWindow(monitor, { workspace }).win;
+      other.make_fullscreen();
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(false);
+    });
+
+    it("not a minimized one", () => {
+      other.minimized = true;
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(true);
+      other.minimized = false;
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(false);
+    });
+
+    it.each(["fullscreen window", "float"])("not when the %s is on another workspace", (moved) => {
+      (moved === "float" ? float : other).change_workspace(ctx.workspaces[1]);
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(true);
+    });
+
+    it("one on every workspace does", () => {
+      other._on_all_workspaces = true;
+      float.change_workspace(ctx.workspaces[1]);
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(false);
+    });
+
+    // forge-q4q8: the pin was taken for Forge's and lowered again
+    it("a pin the user gives a lowered float is the user's", () => {
+      ctx.windowManager.renderTree = vi.fn();
+      float.make_above();
+      ctx.windowManager._handleUserAboveChange(float);
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(float.is_above()).toBe(true);
+
+      other.unmake_fullscreen();
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      ctx.settings.set_boolean("float-always-on-top-enabled", false);
+      ctx.windowManager._onSettingsChanged("float-always-on-top-enabled");
+      expect(float.is_above()).toBe(true);
+      expect(windowState(float).pin).toBe(PIN.NONE);
+    });
+  });
 });

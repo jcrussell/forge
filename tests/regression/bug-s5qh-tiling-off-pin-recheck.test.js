@@ -110,18 +110,24 @@ describe("forge-s5qh: with tiling off, the pins follow skip lists, moves and rul
     expect(win.is_above()).toBe(true);
   });
 
-  it("keeps the pin of a float lowered under a fullscreen window lowered when it moves", () => {
+  it.each([
+    ["stays lowered under a fullscreen window there", true, PIN.DEMOTED],
+    ["comes back where no fullscreen window covers it", false, PIN.FORGE],
+  ])("a lowered pin on a float that moves %s", (_name, fullscreenThere, pin) => {
     setup({ "workspace-skip-tile": "0,1" });
     const win = track({ id: "W", title: "W" });
     track({ id: "FS", title: "FS", fullscreen: true });
+    if (fullscreenThere) {
+      track({ id: "FS2", title: "FS2", fullscreen: true, workspace: ctx.workspaces[1] });
+    }
     wm._reconcileFullscreenFloatDemotion();
     expect(win.is_above()).toBe(false);
 
     win.change_workspace(ctx.workspaces[1]);
     wm.updateMetaWorkspaceMonitor("workspace-changed", 0, win);
 
-    expect(win.is_above()).toBe(false);
-    expect(windowState(win).pin).toBe(PIN.DEMOTED);
+    expect(windowState(win).pin).toBe(pin);
+    expect(win.is_above()).toBe(pin === PIN.FORGE);
   });
 });
 

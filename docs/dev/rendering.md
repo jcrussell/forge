@@ -223,11 +223,14 @@ behavior is a row in the table.
   own reason when it is tracked, when its class, title or type changes and when it changes
   workspace or monitor. It lifts the pin from one that no longer qualifies. A change to the skip
   lists or a rules reload decides every window again.
-- **Forge's own changes** need a suppress flag, or `notify::above` reads them as the user's pin.
+- **Which fullscreen windows count** is one rule, `_coveredByFullscreen`: on the same monitor and
+  workspace, and not minimized.
+- **Forge's own changes** need a suppress flag, or `notify::above` reads them as the user's pin. A pin
+  the user gives a `DEMOTED` float is the user's (`takeUserPin`).
 - **`disable()`** lifts every pin Forge holds and leaves the user's.
 
 `processFloats` also raises a tile that a rule starts to float, because the tiles that take its
-space would cover it.
+space would cover it. Under a fullscreen window the raise waits (`raiseDue`) until fullscreen ends.
 
 ## Tree reload
 
