@@ -136,6 +136,34 @@ describe("Bug forge-2ew: dialog not occluded by tiled neighbor", () => {
     expect(dRect.y).toBe(200);
   });
 
+  // forge-sl7b: Escape puts the dialog back, so the user has not placed it.
+  it("a cancelled drag leaves the dialog to Forge, and Forge leaves it alone meanwhile", () => {
+    const dialog = dialogOf(parent, 3010, { x: 280, y: 390, width: 400, height: 300 });
+    place();
+
+    ctx.windowManager._handleGrabOpBegin(ctx.display, dialog, GrabOp.MOVING);
+    dialog.move_frame(true, 1100, 200);
+    place();
+    expect(dialog.get_frame_rect().x).toBe(1100);
+    dialog.move_frame(true, 280, 390);
+    ctx.windowManager._handleGrabOpEnd(ctx.display, dialog, GrabOp.MOVING);
+
+    // The tiles trade places: the dialog follows its parent
+    parent.move_frame(true, 960, 0);
+    neighbor.move_frame(true, 0, 0);
+    place();
+    expect(dialog.get_frame_rect().x).toBe(1240);
+  });
+
+  it("a dialog resized by key is placed, another key resize right after or not", () => {
+    const dialog = dialogOf(parent, 3011, { x: 280, y: 390, width: 400, height: 300 });
+    const { grab, tree } = ctx.windowManager;
+    grab.keyResize(dialog, GrabOp.KEYBOARD_RESIZING_E, 20);
+    grab.keyResize(neighbor, GrabOp.KEYBOARD_RESIZING_E, 20);
+
+    expect(tree.findNode(dialog).userPlaced).toBe(true);
+  });
+
   // forge-wnjh: Mutter cascades a normal-typed transient on X11 (a GTK4 window
   // with a transient parent) to the work area's corner. That overlaps only the
   // leftmost tile, its own parent, so it was never centred.
