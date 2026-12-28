@@ -137,6 +137,9 @@ describe("settings that place windows", () => {
     ["swap", "H[B A C]"],
     ["stacked", "H[S[B A] C]"],
     ["tabbed", "H[T[B A] C]"],
+    // Any other value is the default (forge-w9f0)
+    ["split", "H[T[B A] C]"],
+    ["", "H[T[B A] C]"],
   ])("dnd-center-layout %s, with and without the preview", (layout, expected) => {
     for (const preview of [true, false]) {
       screen?.cleanup();
