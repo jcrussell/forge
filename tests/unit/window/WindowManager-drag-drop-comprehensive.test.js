@@ -1254,8 +1254,8 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
   // SECTION 11: Reset Sibling Percent
   // ============================================================================
 
-  describe("Reset Sibling Percent", () => {
-    it("evens out the shares where the window lands and removes the container it empties", () => {
+  describe("Sibling shares", () => {
+    it("gives the window an equal share where it lands and removes the container it empties", () => {
       const monitor = getMonitor();
       monitor.layout = LAYOUT_TYPES.HSPLIT;
 
@@ -1297,11 +1297,11 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       wm().moveWindowToPointer(dragged, false);
 
       // The container the drop emptied is gone and its share went to the
-      // other; the windows of the container it landed in share it evenly
+      // other; of the two in the container it landed in, each has half
       expect(monitor.childNodes).toEqual([container1]);
       expect(container1.percent).toBe(1);
       expect(container1.childNodes).toEqual([dragged, target]);
-      expect([dragged.percent, target.percent]).toEqual([0, 0]);
+      expect([dragged.percent, target.percent]).toEqual([0.5, 0.5]);
     });
   });
 

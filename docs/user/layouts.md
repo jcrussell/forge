@@ -78,7 +78,7 @@ windows. Some windows float automatically. [Window rules](rules.md) control whic
 
 **Its place.** A floating window keeps its place in the tree and returns there when tiled again. While it floats,
 the other windows fill its space and keep their proportions. When it tiles again it takes an equal share. The same
-goes for a tile you minimize and restore. A workspace or monitor set not to tile keeps every window's size for
+goes for a tile you minimize and restore, and for one you move or drop into another container. A workspace or monitor set not to tile keeps every window's size for
 when it tiles again.
 
 **Always on top.** A float can end up behind a tile you focus later. **Always on Top mode for floating windows**
