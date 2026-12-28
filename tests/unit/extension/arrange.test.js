@@ -320,7 +320,17 @@ describe("P2: sizes with minimums", () => {
     return { total, shares, mins };
   });
   const of = (c) => sizes(c.total, c.shares, c.mins);
-  const fit = all.filter((c) => sum(c.mins) > 0 && sum(c.mins) < c.total);
+  // A child without a minimum has one of a pixel (forge-k5o1)
+  const needed = (mins) => sum(mins.map((min) => Math.max(min, 1)));
+  const fit = all.filter((c) => sum(c.mins) > 0 && needed(c.mins) <= c.total);
+  const tight = cases((rng) => {
+    const count = randInt(rng, 2, 6);
+    const mins = Array.from({ length: count }, (_, i) =>
+      i > 0 && chance(rng, 0.5) ? 0 : randInt(rng, 1, 900)
+    );
+    const total = needed(mins) + randInt(rng, -3, 3);
+    return { total, shares: mins.map(() => rng()), mins };
+  });
 
   check("P2 none negative", all, (c) => of(c).some((s) => s < 0));
   check("P2 whole pixels that sum to the total", all, (c) => {
@@ -328,6 +338,16 @@ describe("P2: sizes with minimums", () => {
     return !s.every(Number.isInteger) || sum(s) !== c.total;
   });
   check("P2 every minimum, when they fit", fit, (c) => of(c).some((s, i) => s < c.mins[i]));
+  check(
+    "P2 every minimum, when they only just fit",
+    tight.filter((c) => needed(c.mins) <= c.total),
+    (c) => of(c).some((s, i) => s < c.mins[i])
+  );
+  check(
+    "P2 with a minimum, a pixel for every child when there are enough",
+    [...all, ...tight].filter((c) => sum(c.mins) > 0 && c.total >= c.mins.length),
+    (c) => of(c).some((s) => s < 1)
+  );
   check(
     "P2 at least 1px each, when they do not fit",
     all.filter((c) => sum(c.mins) >= c.total && c.total >= c.mins.length),
