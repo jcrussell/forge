@@ -1151,9 +1151,9 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       });
 
       const monitor = getMonitor();
-      monitor.layout = LAYOUT_TYPES.STACKED;
+      const group = createContainerNode(monitor, LAYOUT_TYPES.STACKED);
 
-      const { nodeWindow: target } = createWindowWithRect(monitor, {
+      const { nodeWindow: target } = createWindowWithRect(group, {
         x: 0,
         y: 0,
         width: 1920,
@@ -1190,9 +1190,9 @@ describe("WindowManager - moveWindowToPointer Comprehensive", () => {
       });
 
       const monitor = getMonitor();
-      monitor.layout = LAYOUT_TYPES.TABBED;
+      const group = createContainerNode(monitor, LAYOUT_TYPES.TABBED);
 
-      const { nodeWindow: target } = createWindowWithRect(monitor, {
+      const { nodeWindow: target } = createWindowWithRect(group, {
         x: 0,
         y: 0,
         width: 1920,
