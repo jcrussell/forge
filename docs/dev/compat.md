@@ -31,7 +31,8 @@ is deliberate: it costs no exception on the hot path, and records which API arri
   Wayland tile-inference bug.
 - `get_min_size` / `get_max_size`: **added at 50** (mutter 881a00d25f). Before that
   no `meta_window_*` API exposes a window's size hints, so minimum-size-aware tiling
-  (`Tree._minSizeInOrientation`) is off on 45–49. The hints are a **client** size (Wayland adds the CSD
+  (`Tree._minSizeInOrientation`) is off on 45–49. A keyboard shrink stops there once the window
+  stays larger than its slot (`WindowManager._refusedSlot`). The hints are a **client** size (Wayland adds the CSD
   `custom_frame_extents`), and Mutter's own constraints convert them with `client_rect_to_frame_rect`;
   `getMinFrameSize` does the same.
 

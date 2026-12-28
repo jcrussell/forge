@@ -111,6 +111,8 @@ const RECORD_FIELDS = [
   "pairInitRects",
   "startSizes",
   "laidOut",
+  "still",
+  "drawn",
   "preview",
   "target",
 ];

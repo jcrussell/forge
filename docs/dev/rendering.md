@@ -186,7 +186,10 @@ proportions back.
 
 A keyboard resize of a tile that has a neighbour to trade with (`grab.laidOut`) sets shares, and
 the render places the window along with its neighbours. A held key therefore stops at a
-neighbour's minimum size. A float or a lone window is moved directly.
+neighbour's minimum size. Before GNOME 50 minimum sizes can't be read, so a press that finds the
+window larger than its slot doesn't shrink the slot further (`_refusedSlot`). While a key is held, that
+counts only once the window has kept its size for 120 ms, since a Wayland app may have yet to draw the
+last press. An app slower than that loses presses. A float or a lone window is moved directly.
 
 ## Always on top
 
