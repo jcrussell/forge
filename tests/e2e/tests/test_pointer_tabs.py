@@ -189,7 +189,8 @@ def nested(desk, two_windows, restore_settings, launch_window):
 
 def test_tab_that_holds_a_split(desk, nested):
     """A split in a group is one tab, named after its first window, without a close
-    button. A click on it shows the whole split; a middle click closes nothing."""
+    button. A click on it shows the whole split, with the focus where it was last there;
+    a middle click closes nothing."""
     _before, first, second, third = nested("Stacked")
     assert desk.tabs() == [_titles([first, second])]
     tab = _tab(desk, second["title"])
@@ -197,13 +198,13 @@ def test_tab_that_holds_a_split(desk, nested):
     desk.expect_focus(first, "it was activated")
 
     _click_tab(desk, second["title"])
-    desk.expect_focus(second, "the tab of its split was clicked")
+    desk.expect_focus(third, "the tab of its split was clicked")
     seen = desk.look()
     assert set(seen["stack"][-2:]) == {second["title"], third["title"]}, "the split is covered"
     assert _splits(seen) == 1, "no split border on a window of the split"
     # The other window of the split has the same tab
-    desk.click(*desk.point(third))
-    wait_for(lambda: desk.look()["focus"], predicate=lambda t: t == third["title"])
+    desk.click(*desk.point(second))
+    wait_for(lambda: desk.look()["focus"], predicate=lambda t: t == second["title"])
     desk.settle()
     assert [t["active"] for t in desk.look()["bars"][0]["tabs"]] == [False, True]
 

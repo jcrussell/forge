@@ -142,9 +142,13 @@ describe("Bug forge-no5x: directional focus into another monitor skips floats", 
     expect(ctx.tree.focus(b, MotionDirection.LEFT)).toBe(a);
   });
 
-  it("focus(A, RIGHT) still enters a monitor that holds only floats", () => {
+  it("focus(A, RIGHT) still enters a monitor that holds only floats, at the highest", () => {
     b.mode = "FLOAT";
-
-    expect(ctx.tree.focus(a, MotionDirection.RIGHT)).toBe(f1);
+    for (const top of [f1, b]) {
+      ctx.display.sort_windows_by_stacking.mockImplementation((windows) =>
+        [...windows].sort((w) => (w === top.nodeValue ? 1 : -1))
+      );
+      expect(ctx.tree.focus(a, MotionDirection.RIGHT)).toBe(top);
+    }
   });
 });

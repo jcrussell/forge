@@ -411,7 +411,7 @@ describe("Tree Layout Algorithms", () => {
       }));
       try {
         const { TitleBars } = await import("../../../lib/extension/title-bars.js");
-        const titleBars = new TitleBars();
+        const titleBars = new TitleBars(ctx.tree);
         const container = new Node(NODE_TYPES.CON, new St.Bin());
         const rect = { x: 0, y: 0, width: 100, height: 35 };
 

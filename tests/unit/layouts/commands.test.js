@@ -45,7 +45,7 @@ describe("commands", () => {
     }
   });
 
-  it("next and previous stay in a group, and enter a split at its near end", () => {
+  it("next and previous stay in a group, and enter a split at its last focused window", () => {
     screen.build("H[A T[B C D]]");
     screen.focus("C");
     for (const [name, letter] of [
@@ -58,12 +58,14 @@ describe("commands", () => {
     }
     for (const letter of "ABCD") screen.close(letter);
     screen.build("H[A V[B C]]");
-    screen.focus("A");
-    press("FocusNext");
-    expect(focused()).toBe("B");
-    screen.focus("A");
-    press("FocusPrev");
-    expect(focused()).toBe("C");
+    for (const letter of "BC") {
+      screen.focus(letter);
+      for (const name of ["FocusNext", "FocusPrev"]) {
+        screen.focus("A");
+        press(name);
+        expect(focused()).toBe(letter);
+      }
+    }
   });
 
   it("directional focus in nested splits stops at the edges", () => {

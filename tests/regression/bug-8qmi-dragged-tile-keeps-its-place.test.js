@@ -207,6 +207,14 @@ describe("a dragged tile keeps its place in the tree until the grab lets go", ()
       expect(text(elsewhere)).toBe(layout);
       expect(ctx.tree.verifyIntegrity()).toEqual([]);
     });
+
+    it("focus still enters the monitor where it was last", () => {
+      const z = tile(getWorkspaceAndMonitor(ctx, 1, 0).monitor, "Z", 0, 0, W);
+      z.nodeValue._workspace = ctx.workspaces[1];
+      ctx.tree.rememberShownWindow(r);
+      switchTo1();
+      expect(ctx.tree._selectFocusWindow(elsewhere, false)?.nodeValue.get_id()).toBe("R");
+    });
   });
 
   it("a neighbour that leaves alone does not take the dragged tile along", () => {
