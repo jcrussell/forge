@@ -174,8 +174,9 @@ destroys the preview, cancels the timer, puts a dragged tile back in the layout 
 field. A grab that begins while another is held releases that one first.
 `tests/unit/grab/grab.test.js` has the state each event leads to, as a table.
 
-Turning tiling off or reloading the tree takes a tile drag out of the layout. The drag goes on as
-`MOVE_FLOAT` until Mutter ends it, and drops nothing. After a reload any other grab continues with
+A dragged tile stops being one when it minimizes or floats, when tiling is turned off and when the
+tree reloads (`grab.untiled`). The drag goes on as `MOVE_FLOAT` until Mutter ends it, and drops
+nothing. After a reload any other grab continues with
 the window's new node.
 
 A keyboard resize of a tile that has a neighbour to trade with (`grab.laidOut`) sets shares, and

@@ -170,6 +170,10 @@ describe("Grab", () => {
       ctx.settings.set_boolean("tiling-mode-enabled", false);
       wm._onSettingsChanged("tiling-mode-enabled");
     },
+    minimized: () => {
+      a.nodeValue.minimized = true;
+      wm._onMinimizeChange("minimize", { hideBorders: true, metaWindow: a.nodeValue });
+    },
     reload: () => wm.reloadTree("test"),
     disable: () => wm.disable(),
   };
@@ -188,8 +192,8 @@ describe("Grab", () => {
 
   // The state each event leads to, from each state. A maximize ends a resize
   // because Forge keeps or rejects it; a float's maximize is the user's, and a
-  // dragged tile is no tile while dragged. Tiling off and a reload take a tile
-  // drag out of the layout: it goes on as a plain move.
+  // dragged tile is no tile while dragged. Tiling off, a minimize and a reload end
+  // a tile drag's part in the layout: it goes on as a plain move.
   const { IDLE, MOVE_TILE, MOVE_FLOAT, RESIZE, KEY_RESIZE } = GRAB_STATES;
   const TABLE = {
     IDLE: {
@@ -201,6 +205,7 @@ describe("Grab", () => {
       maximized: IDLE,
       gone: IDLE,
       tilingOff: IDLE,
+      minimized: IDLE,
       reload: IDLE,
       disable: IDLE,
     },
@@ -213,6 +218,7 @@ describe("Grab", () => {
       maximized: MOVE_TILE,
       gone: IDLE,
       tilingOff: MOVE_FLOAT,
+      minimized: MOVE_FLOAT,
       reload: MOVE_FLOAT,
       disable: IDLE,
     },
@@ -225,6 +231,7 @@ describe("Grab", () => {
       maximized: MOVE_FLOAT,
       gone: IDLE,
       tilingOff: MOVE_FLOAT,
+      minimized: MOVE_FLOAT,
       reload: MOVE_FLOAT,
       disable: IDLE,
     },
@@ -237,6 +244,7 @@ describe("Grab", () => {
       maximized: IDLE,
       gone: IDLE,
       tilingOff: RESIZE,
+      minimized: RESIZE,
       reload: RESIZE,
       disable: IDLE,
     },
@@ -249,6 +257,7 @@ describe("Grab", () => {
       maximized: IDLE,
       gone: IDLE,
       tilingOff: KEY_RESIZE,
+      minimized: KEY_RESIZE,
       reload: KEY_RESIZE,
       disable: IDLE,
     },

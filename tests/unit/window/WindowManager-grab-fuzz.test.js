@@ -23,8 +23,8 @@ import { Bin } from "../../mocks/gnome/St.js";
  *    whose end never came;
  *  - motion (updateMetaPositionSize), keyboard resizes (resize()) and the
  *    keyboard resize's debounced end (keyTimeout);
- *  - a maximize of the focused window, a window going away, focus moving off
- *    the grabbed window, a tree reload, tiling turned off and on, and disable.
+ *  - a maximize of the focused window, a window going away or (un)minimizing,
+ *    focus moving off the grabbed window, a tree reload, tiling turned off and on, and disable.
  * The session then lets go as Mutter would (the pending grab ends, the pending
  * keyboard resize times out) and checks:
  *  - no grab is held and the render is not frozen;
@@ -67,6 +67,7 @@ const EVENTS = [
   "keyTimeout",
   "maximized",
   "gone",
+  "minimize",
   "blur",
   "reload",
   "tiling",
@@ -279,6 +280,18 @@ function runSession(seed) {
           metas.splice(metas.indexOf(window), 1);
           if (focused === window) focus(null);
           wm.windowDestroy(window.get_compositor_private());
+          break;
+        }
+        case "minimize": {
+          const window = rng() < 0.6 && held ? held.window : pick(rng, windows);
+          if (!window) break;
+          window.minimized = !window.minimized;
+          wm._onMinimizeChange("fuzz-minimize", { metaWindow: window });
+          // forge-f3oo: a minimized window is no dragged tile
+          check(
+            `${at(step, event)}: minimized tile still dragged`,
+            !tree.dragged?.nodeValue.minimized
+          );
           break;
         }
         case "blur":
