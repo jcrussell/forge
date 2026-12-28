@@ -138,6 +138,7 @@ describe("Grab", () => {
     expect(wm.grab.state).toBe(GRAB_STATES.MOVE_TILE);
     const drop = vi.spyOn(wm, "moveWindowToPointer");
 
+    closing.emit("unmanaging", closing);
     closing.emit("unmanaged", closing);
     ctx.display.get_focus_window.mockReturnValue(b.nodeValue);
     wm._handleGrabOpEnd(ctx.display, closing, GrabOp.MOVING_UNCONSTRAINED);

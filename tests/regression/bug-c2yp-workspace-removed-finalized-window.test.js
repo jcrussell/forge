@@ -11,7 +11,7 @@ import {
 /**
  * Bug forge-c2yp: the 'workspace-removed' handler calls
  * _rehomeWorkspaceWindowsBeforeRemoval FIRST, with no try/catch. That walks the
- * doomed workspace's WINDOW nodes and calls _rehomeWindowToLiveLocation ->
+ * doomed workspace's WINDOW nodes and calls rehomeToLiveLocation ->
  * _validWindow -> metaWindow.get_wm_class(). On a finalized GJS wrapper (the
  * missed-actor-destroy race) get_wm_class() THROWS, aborting the handler before
  * tree.removeWorkspace ever runs — leaving a node for a workspace that is gone
@@ -21,7 +21,7 @@ import {
  * each sibling behind only a truthiness guard — a dead sibling throws identically.
  *
  * Fix: probe Utils.isWindowAlive before touching a possibly-finalized wrapper in
- * _rehomeWindowToLiveLocation and in the .every() sibling probe; guard the rehome
+ * rehomeToLiveLocation and in the .every() sibling probe; guard the rehome
  * loop so one dead node can't abort the whole removal.
  */
 describe("Bug forge-c2yp: workspace-removed survives a finalized window wrapper", () => {
