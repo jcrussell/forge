@@ -103,7 +103,9 @@ Turning it back on tiles them again, except those that float for their own reaso
 
 Drag a window over another and a preview shows where it will land (left, right, top,
 bottom or center); drop to tile it there. A center drop makes a tabbed or stacked
-container (**Drag-and-drop behavior**, `dnd-center-layout`). Escape cancels the drag:
+container (**Drag-and-drop behavior**, `dnd-center-layout`). On a tabbed or stacked
+container, a drop in the center joins it and one on a side lands on that side of the
+whole container. Escape cancels the drag:
 the window goes back to its place and nothing moves.
 
 **Drag-and-drop modifier key** (Preferences → Keyboard, `mod-mask-mouse-tile`)
