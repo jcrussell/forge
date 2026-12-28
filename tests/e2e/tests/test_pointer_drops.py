@@ -165,6 +165,21 @@ def test_center_drop_does_what_the_setting_says(desk, tiles, restore_settings, c
     assert abs(desk.rect(second)[2] - desk.rect(first)[2]) <= 2, "the two columns differ"
 
 
+@pytest.mark.parametrize("layout", ["Tabbed", "Stacked"])
+@pytest.mark.parametrize("zone", ["top", "bottom"])
+def test_drop_above_or_below_a_group(desk, beside_group, layout, zone):
+    """A drop on the top or bottom edge of a group lands there, over the group's whole
+    width, and the group keeps its windows."""
+    dragged, other, hidden, shown = beside_group(layout)
+    _drop(desk, dragged, shown, zone)
+    assert desk.tabs() == [[hidden["title"], shown["title"]]]
+    x, y, width, _height = desk.rect(shown)
+    dropped = desk.rect(dragged)
+    assert (dropped[0], dropped[2]) == (x, width), "not one column"
+    assert (dropped[1] < y) == (zone == "top")
+    assert abs(desk.rect(other)[2] - width) <= 2, "the columns differ"
+
+
 def test_drops_that_do_nothing(desk, tiles):
     """A tile let go over its own place, a gap or the top bar goes back where it was, and
     so does one put back on itself after it was over another."""

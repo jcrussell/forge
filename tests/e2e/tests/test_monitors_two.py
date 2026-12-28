@@ -280,6 +280,35 @@ def test_drag_onto_the_other_monitor(desk):
     desk.expect_focus("C")
 
 
+@pytest.mark.parametrize("grip", [0.9, 0.1], ids=["pointer-first", "window-first"])
+def test_drop_near_the_edge_between_the_monitors(desk, grip):
+    """The pointer picks where a window drops, also when most of the window is on the
+    other monitor or has got there before the pointer."""
+    desk.open_on(0, "A", "B")
+    desk.open_on(1, "C")
+    x, y, _width, height = desk.frames()["C"]
+    with pointer_grab(desk.sp, {"title": desk.titles["B"]}, "move", at=(grip, 0.5)) as pointer:
+        pointer.move_to(x + 60, y + height // 2, steps=12)
+    desk.expect("A", "B | C")
+
+
+def test_escape_on_the_other_monitor_keeps_the_group(desk):
+    """A tab dragged to the other monitor and let go with Escape is a tab again."""
+    desk.open_on(0, "A")
+    desk.open_group("Tabbed", "B", "C")
+    desk.open_on(1, "D")
+    before = desk.frames()
+    x, y, width, height = before["D"]
+    desk.focus("B")
+    with pointer_grab(desk.sp, {"title": desk.titles["B"]}, "move") as pointer:
+        pointer.move_to(x + width // 2, y + height // 2)
+        pointer.cancel()
+    desk.settle()
+    assert desk.frames() == before
+    desk.close("C")
+    desk.expect("A | B", "D")
+
+
 def test_monitor_skip_tile(desk, restore_settings):
     """Windows on a non-tiling monitor keep their size and place, new ones too; the other
     monitors go on tiling, and the setting applies at once, both ways."""

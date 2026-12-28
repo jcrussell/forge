@@ -66,16 +66,18 @@ def _wait_for_grab(shell_proxy, expected) -> None:
 
 
 @contextmanager
-def pointer_grab(shell_proxy, window: dict, grab: str):
+def pointer_grab(shell_proxy, window: dict, grab: str, at: tuple = None):
     """Grab `window` (a dict with its title) and yield the PointerGrab; leaving the
     block releases the button.
 
     `grab` is "move" for a drag, or the edge or corner to resize: "left", "bottom",
-    "top-right" and so on. The pointer starts inside the window, so what is there must not
+    "top-right" and so on. `at` is where to press instead of the place in _GRABS, as
+    fractions of the window's width and height. The pointer starts inside the window, so what is there must not
     be covered by another one.
     Raises WaitTimeoutError if Mutter does not start that grab of that window.
     """
-    button, (fx, fy), op = _GRABS[grab]
+    button, place, op = _GRABS[grab]
+    fx, fy = at or place
     rect = next(w["rect"] for w in shell_proxy.get_windows() if w["title"] == window["title"])
     pointer = PointerGrab(
         shell_proxy,
