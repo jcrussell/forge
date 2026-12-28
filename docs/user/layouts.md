@@ -66,6 +66,11 @@ Unlike fullscreen (`F11` in most apps), a maximize leaves the top bar showing.
 `Ctrl+Alt` chords float the focused window and place it on a third, two thirds or
 the center of the screen. `Super+c` tiles it again.
 
+## Resizing
+
+Drag a window's edge, or use the resize shortcuts (Preferences → Keyboard). The neighbour across the edge gives or
+takes the space. No window gets smaller than 100 by 60 px, or than its app allows.
+
 ## Golden ratio
 
 Resizes the focused window against its neighbour at about 1.618:1, keeping the tree

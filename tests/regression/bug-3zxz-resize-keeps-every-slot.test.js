@@ -99,13 +99,33 @@ describe("Bug forge-3zxz: a resize keeps a place for every window", () => {
     });
   });
 
-  it("a held key goes on to the floor at any gap", () => {
+  // forge-3cr9: a window 2 px wide looked lost
+  it.each([
+    ["width", "HSPLIT", "E", 100],
+    ["height", "VSPLIT", "S", 60],
+  ])("a held key goes on to the floor at any gap, and no further: %s", (key, layout, edge, px) => {
     for (const gap of GAPS) {
-      sim = createResizeSim(split("HSPLIT", "a", "b", "c"), { gap });
-      sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, -15, 80);
-      expect(sim.nodes.a.renderRect.width, `gap ${gap}`).toBeLessThanOrEqual(3);
-      sim.cleanup();
+      for (const [amount, small] of [
+        [-15, "a"],
+        [15, "b"],
+      ]) {
+        sim = createResizeSim(split(layout, "a", "b", "c"), { gap });
+        sim.keys("a", GrabOp[`KEYBOARD_RESIZING_${edge}`], amount, 80);
+        expect(Math.abs(sim.nodes[small].renderRect[key] - px), `gap ${gap}`).toBeLessThan(2);
+        sim.cleanup();
+      }
     }
+  });
+
+  it("a tile already below the floor grows, and shrinks no further", () => {
+    const spec = split("HSPLIT", win("a", { share: 0.03 }), win("b", { share: 0.47 }), "c");
+    sim = createResizeSim(spec, { gap: 4 });
+    const start = sim.nodes.a.rect.width;
+    expect(start).toBeLessThan(100);
+    sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, -15, 2);
+    expect(sim.nodes.a.rect.width).toBe(start);
+    sim.keys("a", GrabOp.KEYBOARD_RESIZING_E, 15, 2);
+    expect(sim.nodes.a.rect.width).toBe(start + 30);
   });
 
   it("a pair with no room for both stays as it is", () => {

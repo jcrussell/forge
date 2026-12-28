@@ -52,7 +52,7 @@ describe("Bug forge-n25a: a keyboard expand stops at the pair's minimum", () => 
 
   it.each([
     ["with a minimum size", { min_width: 400, min_height: 0 }, 400],
-    ["without one, at two pixels", null, 2],
+    ["without one, at 100 px (forge-3cr9)", null, 100],
   ])("repeated expand never shrinks the node and leaves the pair %s", (_, hints, min) => {
     const { a, b } = twoTiles(hints);
     let last = a.percent;

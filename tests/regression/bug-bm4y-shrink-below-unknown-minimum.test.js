@@ -91,14 +91,14 @@ describe("Bug forge-bm4y: shrinking by key below a minimum Forge can't read", ()
     vi.spyOn(Utils, "dpi").mockReturnValue(scale);
     vi.spyOn(Compat, "isWaylandCompositor").mockReturnValue(true);
     start(0, "b", "a");
-    keys("W", -15, 20);
-    expect(width("a")).toBe(300);
+    keys("W", -15, 10);
+    expect(width("a")).toBe(450);
   });
 
   it("an app that takes every size shrinks to the floor", () => {
     start(10, "b", "a");
     keys("W", -50, 20);
-    expect(width("a")).toBeLessThanOrEqual(23);
+    expect(width("a")).toBeLessThanOrEqual(121);
   });
 
   it.each([
