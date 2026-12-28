@@ -73,7 +73,8 @@ behind, up the tree:
 
 - containers left empty are removed;
 - the remaining children fill the node's share;
-- a tabbed group left with one tab becomes a split (`auto-exit-tabbed`);
+- a tabbed group left with one tab becomes a split (`auto-exit-tabbed`), unless the node goes
+  back into it (`detach`'s `into`);
 - a nested split takes the direction that suits its shape (`auto-reorient-on-close`, off by
   default);
 - a container left holding only a container is flattened, except a stacked or tabbed group
