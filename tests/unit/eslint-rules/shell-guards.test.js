@@ -23,6 +23,7 @@ const GUARDS = {
   grabRecord: ["tree.dragged = node;", /only grab\.js writes/],
   grabOld: ["const op = this.grabOp;", /grab record/],
   shares: ["node.percent = 0.5;", /Tree\.settle/],
+  evenShares: ["tree.resetShares(con);", /only a layout command calls it/],
   titleBars: ["const tab = node.tab;", /belong to title-bars\.js/],
   borders: ["windowActor.border.hide();", /belong to decoration\.js/],
   // Guards one block adds for its own files
@@ -45,7 +46,11 @@ const MATRIX = {
   "extension.js": { exempt: [] },
   "lib/extension/window.js": { exempt: [], local: ["rounding"] },
   "lib/extension/workspace.js": { exempt: [] },
-  "lib/extension/tree.js": { exempt: ["tree", "shares"], local: ["treeActors", "rounding"] },
+  "lib/extension/tree.js": {
+    exempt: ["tree", "shares"],
+    local: ["treeActors", "rounding"],
+  },
+  "lib/extension/command.js": { exempt: ["evenShares"] },
   "lib/extension/title-bars.js": { exempt: ["titleBars"] },
   "lib/extension/decoration.js": { exempt: ["borders"] },
   "lib/extension/utils.js": { exempt: ["windowState"] },

@@ -269,6 +269,19 @@ const shareOwned = [
   },
 ];
 
+// Tree.resetShares evens out a container, sizes the user set included. Only a
+// layout command asks for that: a move and a drop called it too, and wiped the
+// sizes of the windows they left alone (forge-f0ci). In the tree, only a group
+// that ends or is rebuilt after a reload does.
+const evenShares = [
+  {
+    selector:
+      "CallExpression[callee.property.name='resetShares']:not(MethodDefinition[key.name=/^(toggleWorkspaceMonocle|_exitGroup|_rebuildGroup|restoreLayoutGroups)$/] *)",
+    message:
+      "resetShares wipes the user's sizes, so only a layout command calls it. A window that arrives gets its share without it.",
+  },
+];
+
 // The title bars' actors belong to lib/extension/title-bars.js alone: a tab or
 // strip actor kept on a tree node outlived its destroy or its container in one
 // path after another (forge-v2yz, forge-6asv, forge-gdsz, forge-21xq,
@@ -340,6 +353,7 @@ const shellGuards = {
   grabRecordOwned,
   grabOldFields,
   shareOwned,
+  evenShares,
   titleBarsOwned,
   bordersOwned,
 };
@@ -402,6 +416,11 @@ module.exports = [
         extra: [...roundingOutsideArrange, ...actorsInTree],
       }),
     },
+  },
+  {
+    // The layout commands
+    files: ["lib/extension/command.js"],
+    rules: { "no-restricted-syntax": restrictedSyntax({ exempt: ["evenShares"] }) },
   },
   {
     // The title bars' owner

@@ -242,7 +242,8 @@ There is one rule and one normalizer, `Tree.settle`
 ([architecture.md](architecture.md#shares)).
 
 - **Blocking:** `no-restricted-syntax` fails on a write to `percent`, `mode`, `float` or
-  `tile` in the shell's code outside `tree.js`.
+  `tile` in the shell's code outside `tree.js`, and on a call to `resetShares`, which wipes
+  the user's sizes, outside the layout commands and the tree's own rebuild of a group.
 - **Blocking and runtime:** `verifyIntegrity`'s `share-sum` rule, checked by the seeded
   property test after every step and by the fuzzer in a real shell.
 - **Gap:** a share written through `Object.assign` or a computed key passes the lint. Shares
