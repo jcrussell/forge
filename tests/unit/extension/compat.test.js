@@ -60,7 +60,7 @@ describe("compat (Mutter 49+ branch)", () => {
   // a partial maximize into BOTH and maximizes twice.
   describe("maximize", () => {
     it("full maximize calls maximize() once (it carries the unmanaging guard)", () => {
-      const w = { set_maximize_flags: vi.fn(), maximize: vi.fn() };
+      const w = { get_monitor: () => 0, set_maximize_flags: vi.fn(), maximize: vi.fn() };
       Compat.maximize(w);
       expect(w.maximize).toHaveBeenCalledOnce();
       expect(w.maximize).toHaveBeenCalledWith();
@@ -68,7 +68,7 @@ describe("compat (Mutter 49+ branch)", () => {
     });
 
     it("partial maximize calls only set_maximize_flags(flags)", () => {
-      const w = { set_maximize_flags: vi.fn(), maximize: vi.fn() };
+      const w = { get_monitor: () => 0, set_maximize_flags: vi.fn(), maximize: vi.fn() };
       Compat.maximize(w, MaximizeFlags.HORIZONTAL);
       expect(w.set_maximize_flags).toHaveBeenCalledOnce();
       expect(w.set_maximize_flags).toHaveBeenCalledWith(MaximizeFlags.HORIZONTAL);
@@ -98,6 +98,7 @@ describe("compat (Mutter 49+ branch)", () => {
       ["horizontally", MaximizeFlags.HORIZONTAL],
     ])("calls unmaximize() exactly once when %s maximized", (_label, flags) => {
       const w = {
+        get_monitor: () => 0,
         get_maximize_flags: vi.fn(() => flags),
         set_unmaximize_flags: vi.fn(),
         unmaximize: vi.fn(),
@@ -192,14 +193,14 @@ describe("compat (Mutter 48 branch)", () => {
 
   describe("maximize", () => {
     it("calls maximize(flags) directly with no set_maximize_flags", () => {
-      const w = { maximize: vi.fn(), set_maximize_flags: vi.fn() };
+      const w = { get_monitor: () => 0, maximize: vi.fn(), set_maximize_flags: vi.fn() };
       Compat.maximize(w);
       expect(w.maximize).toHaveBeenCalledWith(MaximizeFlags.BOTH);
       expect(w.set_maximize_flags).not.toHaveBeenCalled();
     });
 
     it("honors an explicit flags argument", () => {
-      const w = { maximize: vi.fn() };
+      const w = { get_monitor: () => 0, maximize: vi.fn() };
       Compat.maximize(w, MaximizeFlags.VERTICAL);
       expect(w.maximize).toHaveBeenCalledWith(MaximizeFlags.VERTICAL);
     });
@@ -214,6 +215,7 @@ describe("compat (Mutter 48 branch)", () => {
 
     it("calls unmaximize(BOTH) once and does not touch set_unmaximize_flags", () => {
       const w = {
+        get_monitor: () => 0,
         get_maximized: vi.fn(() => MaximizeFlags.VERTICAL),
         unmaximize: vi.fn(),
         set_unmaximize_flags: vi.fn(),
