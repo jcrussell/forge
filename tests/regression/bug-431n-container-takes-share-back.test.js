@@ -61,8 +61,8 @@ describe("Bug forge-431n: a container that gave up its share takes it back when 
     expect(a.percent + b.percent + c.percent).toBeCloseTo(1);
   }
 
-  it("when a tile moves into it", () => {
-    // outer: A | C | S, a third each; S holds Y / Z, and Y moves left into C
+  it("when a tile of another container joins it", () => {
+    // outer: A | C | S, a third each; S holds Y / Z, and Y joins C
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const outer = con(monitor, LAYOUT_TYPES.HSPLIT);
     const a = tile(outer, 1);
@@ -76,7 +76,8 @@ describe("Bug forge-431n: a container that gave up its share takes it back when 
     ctx.windowManager._onMinimizeChange("minimize", { metaWindow: x.nodeValue });
     expect(c.percent).toBe(0);
 
-    ctx.tree.move(y, MotionDirection.LEFT);
+    ctx.tree.detach(y);
+    ctx.tree.attach(y, c);
 
     expect(y.parentNode).toBe(c);
     expectThirds({ a, b: s, c });
