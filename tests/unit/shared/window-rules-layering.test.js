@@ -64,6 +64,36 @@ describe("forge-2rpc: window rules layer the user's file over the bundled rules"
     expect(configMgr.windowProps).toEqual({ overrides: [steam, A, C, D] });
   });
 
+  it("names what does not apply in the user's file (forge-43j7)", () => {
+    const { configMgr, files } = makeConfig({ user: { overrides: [steam] } });
+    const ignored = (text) => {
+      files.user.replace_contents(new TextEncoder().encode(text));
+      return configMgr.windowRulesProblem?.ignored;
+    };
+    const inRule = (fields) => ignored(`{"overrides": [{"mode": "float", ${fields}}]}`);
+    expect(configMgr.windowRulesProblem).toBeNull();
+    expect(ignored('{"overrides": [{"wmClass": "a"},]}')).toEqual([]);
+    expect(ignored('{"rules": []}')).toEqual([]);
+    expect(inRule('"wmClass": 7')).toEqual(["overrides[0]"]);
+    expect(inRule('"wmclass": "a"')).toEqual(["overrides[0]"]);
+    expect(inRule('"wmClass": "a", "mode": "floating"')).toEqual(["overrides[0]"]);
+    expect(inRule('"wmClass": "a", "wmtitle": "b"')).toEqual(["overrides[0].wmtitle"]);
+    expect(ignored('{"overrides": [], "disabledDefault": []}')).toEqual(["disabledDefault"]);
+    expect(ignored('{"overrides": [null], "disabledDefaults": [{"wmClass": "A"}]}')).toEqual([
+      "overrides[0]",
+      "disabledDefaults[0]",
+    ]);
+    expect(ignored('{"overrides": [], "disabledDefaults": {}}')).toEqual(["disabledDefaults"]);
+    expect(inRule('"wmClass": null, "wmId": 3')).toBeUndefined();
+    expect(ignored("\n")).toBeUndefined();
+    expect(makeConfig().configMgr.windowRulesProblem).toBeNull();
+  });
+
+  it("raises no alarm for the bundled rules", () => {
+    const { overrides } = JSON.parse(readFileSync("config/windows.json", "utf8"));
+    expect(makeConfig({ user: { overrides } }).configMgr.windowRulesProblem).toBeNull();
+  });
+
   it("saves only the difference from the bundled rules", () => {
     const { configMgr, written } = makeConfig();
 

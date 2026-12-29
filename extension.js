@@ -38,6 +38,7 @@ import {
 } from "./lib/shared/gnome-overrides.js";
 
 // Application imports
+import { notifyConfigProblems } from "./lib/extension/config-notice.js";
 import { Cheatsheet } from "./lib/extension/cheatsheet.js";
 import { Keybindings } from "./lib/extension/keybindings.js";
 import { WindowManager } from "./lib/extension/window.js";
@@ -117,6 +118,7 @@ export default class ForgeExtension extends Extension {
         kbdSettings: this.kbdSettings,
       });
       this.configSync.init();
+      notifyConfigProblems({ configMgr: this.configMgr, configSync: this.configSync });
 
       this.theme = new ExtensionThemeManager(this);
       this.extWm = new WindowManager(this);

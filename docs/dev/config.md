@@ -42,6 +42,9 @@ that changes a default reaches everyone who didn't change it.
   after a restart (`config-sync-mtimes` marks it), until it imports or the user exports by hand. It
   skips a file edited by hand only once: the second change after the edit writes over it. What an
   export finds in the file and can't use (`_unusableEntries`) it writes back.
+- **Say what was ignored.** `notifyConfigProblems` (`lib/extension/config-notice.js`) shows one
+  notification at each login and on reload for all the JSON files, until they are right. It
+  doesn't repeat itself when GNOME turns Forge off and on during the session.
 
 ## Changing a file's layout
 

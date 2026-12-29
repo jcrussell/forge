@@ -532,6 +532,38 @@ describe("ConfigSync", () => {
     });
   });
 
+  it("lists what it can't use, by file, until the file is right (forge-43j7)", () => {
+    const imported = (settingsProps, keybindingsProps, mtimes) => {
+      configMgr._settingsProps = settingsProps;
+      configMgr._keybindingsProps = keybindingsProps;
+      Object.assign(configMgr._mtimes, mtimes);
+      configSync.importAll();
+      return configSync.problems;
+    };
+    expect(
+      imported(
+        { behavior: { "auto-split-enable": true }, appearence: {} },
+        { bindings: { "window-swap-left": "<Super>h" } }
+      )
+    ).toEqual([
+      { file: "settings.json", ignored: ["behavior.auto-split-enable", "appearence"] },
+      { file: "keybindings.json", ignored: ["bindings.window-swap-left"] },
+    ]);
+    // Also at the next login, which has nothing to import
+    configSync.destroy();
+    configSync = new ConfigSync({ configMgr, settings, kbdSettings });
+    configSync.init();
+    expect(configSync.problems).toHaveLength(2);
+    expect(imported({ version: "2" }, { version: 2 })).toEqual([
+      { file: "settings.json", ignored: ["version"] },
+    ]);
+    // Not imported at all; and no file, which is no problem
+    expect(imported({ behavior: [] }, null, { keybindings: null })).toEqual([
+      { file: "settings.json", ignored: [] },
+    ]);
+    expect(imported({ version: 2 }, { version: 2 }, { keybindings: 1 })).toEqual([]);
+  });
+
   it("writes the first change after a reload to the file (forge-zdzt)", () => {
     configMgr.hasPortableConfig = () => true;
     settings.set_uint("window-gap-size", 12);

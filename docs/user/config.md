@@ -25,6 +25,8 @@ Importing a file makes Forge match it: a setting or binding it doesn't list goes
 a name it doesn't know and leaves it in the file. It also skips a value the setting can't hold, which stays until
 the setting has a value to write there. A file that isn't in the format Forge writes isn't imported at all.
 
+At login and on reload, a notification says what Forge can't use in the three files.
+
 This describes files marked `"version": 2`. [Older files](upgrading.md#settings-and-keybindings-files) change
 only what they list.
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { CommandHandler } from "../../../lib/extension/command.js";
 import { Timers } from "../../../lib/shared/timers.js";
 import { NODE_TYPES, LAYOUT_TYPES, ORIENTATION_TYPES } from "../../../lib/extension/tree.js";
@@ -299,6 +300,34 @@ describe("CommandHandler", () => {
       commandHandler.execute({ name: "ConfigReload" });
 
       expect(mockWm.reloadWindowOverrides).toHaveBeenCalled();
+    });
+
+    it("says in one notification what it can't use in the files (forge-43j7)", () => {
+      const configSync = { importAll: () => ({}), problems: [] };
+      const configMgr = { windowRulesProblem: null };
+      Object.assign(mockWm.ext, { configSync, configMgr });
+      const notify = vi.mocked(Main.notify).mockClear();
+
+      commandHandler.execute({ name: "ConfigReload" });
+      expect(notify).not.toHaveBeenCalled();
+
+      configSync.problems = [
+        { file: "settings.json", ignored: ["behavior.typo", "appearence"] },
+        { file: "keybindings.json", ignored: [] },
+      ];
+      configMgr.windowRulesProblem = { file: "rules.json", ignored: [] };
+      commandHandler.execute({ name: "ConfigReload" });
+      expect(notify).toHaveBeenCalledOnce();
+      const lines = notify.mock.calls[0][1].split("\n");
+      expect(lines).toEqual([
+        "settings.json: ignored: behavior.typo, appearence",
+        expect.stringMatching(/^keybindings.json: could not be read/),
+        expect.stringMatching(/^rules.json: could not be read/),
+      ]);
+
+      // Asked again, it says so again
+      commandHandler.execute({ name: "ConfigReload" });
+      expect(notify).toHaveBeenCalledTimes(2);
     });
   });
 
