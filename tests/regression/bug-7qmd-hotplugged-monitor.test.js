@@ -125,6 +125,14 @@ describe("the tree has a node for each monitor there is", () => {
     expect(tree.verifyIntegrity()).toEqual([]);
   });
 
+  it("a dragged tile whose monitor went and came back stays where the others joined it", () => {
+    const f = nodeOf("F");
+    wm._handleGrabOpBegin(ctx.display, f.nodeValue, GrabOp.MOVING_UNCONSTRAINED);
+    setMonitors(1, toFirst);
+    setMonitors(2, []);
+    expect(getMonitors(ctx)[0].contains(f)).toBe(true);
+  });
+
   // D, E and F each on any of three monitors, told in any order; then only the first is left
   const PLACES = [0, 1, 2].flatMap((d) =>
     [0, 1, 2].flatMap((e) => [0, 1, 2].map((f) => ({ D: d, E: e, F: f })))
