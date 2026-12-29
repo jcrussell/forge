@@ -16,7 +16,7 @@ import { GrabOp, Rectangle } from "../mocks/gnome/Meta.js";
  * the window out of its group, a swap drop swapped within the other monitor, and a
  * workspace switch in mid-drag dropped it on a window of the workspace left behind.
  *
- * The grab keeps the node where it was until it lets go (Grab._undrag): a drop places
+ * The grab keeps the node where it was until it lets go (WindowManager._homeOf): a drop places
  * it, and otherwise it goes home to the monitor and workspace its window is on then.
  */
 describe("a dragged tile keeps its place in the tree until the grab lets go", () => {
@@ -154,12 +154,83 @@ describe("a dragged tile keeps its place in the tree until the grab lets go", ()
     expect(ctx.tree.verifyIntegrity()).toEqual([]);
   });
 
-  it("a drag another event ends early goes home too", () => {
-    begin(c);
-    moveTo(c, W + 900, 500);
-    wm.grab.untiled(c.nodeValue);
+  /** Mutter puts the window back where the drag began, and ends the grab. */
+  const escape = (node, x, monitor) => {
+    node.nodeValue.move_frame(true, x, 0);
+    toMonitor(node, monitor);
+    end(node);
+  };
 
-    expect(mon1.contains(c)).toBe(true);
+  describe("a tile that stops being one in mid-drag goes home when the grab ends (forge-uiv4)", () => {
+    beforeEach(() => {
+      begin(c);
+      moveTo(c, W + 900, 500);
+      wm.grab.untiled(c.nodeValue);
+    });
+
+    it("to where its window is", () => {
+      end(c);
+      expect(mon1.contains(c)).toBe(true);
+    });
+
+    it("to its place in the group after Escape", () => {
+      escape(c, 960, 0);
+      expect(text(mon0)).toBe("[A T[B C]]");
+    });
+  });
+
+  // What another window does in mid-drag has the same end with the drag, once Escape
+  // ends it, as without
+  describe.each([
+    ["during a drag that Escape ends", true],
+    ["with no drag", false],
+  ])("%s", (_, drag) => {
+    const during = (node, over, x, monitor, change) => {
+      if (drag) begin(node);
+      if (drag) moveTo(node, ...over);
+      change();
+      if (drag) escape(node, x, monitor);
+    };
+    const send = (node, monitor) => toMonitor(node, monitor);
+
+    it("a group stays where the dragged tab is when another tab leaves (forge-uiv4, forge-aijz)", () => {
+      const g = tile(group, "G", 0, 960, 960);
+      during(c, [W + 900, 500], 960, 0, () => send(g, 1));
+      expect(text(mon0)).toBe("[A T[B C]]");
+      expect(text(mon1)).toBe("[P G]");
+    });
+
+    it("a sibling that moves does not take the dragged tile's place along (forge-aijz)", () => {
+      ctx.tree.detach(a);
+      const v = createContainerNode(mon0, LAYOUT_TYPES.VSPLIT);
+      const d = tile(v, "D", 0, 0, 960);
+      const e = tile(v, "E", 0, 0, 960);
+      during(d, [W + 900, 500], 0, 0, () => send(e, 1));
+      expect(text(mon0)).toBe("[T[B C] [D]]");
+      expect(text(mon1)).toBe("[P E]");
+    });
+
+    it("a monitor keeps its split when a window joins its only tile (forge-iow6)", () => {
+      mon1.layout = LAYOUT_TYPES.VSPLIT;
+      const z = tile(getWorkspaceAndMonitor(ctx, 1, 1).monitor, "Z", 1, W, W);
+      z.nodeValue._workspace = ctx.workspaces[1];
+      during(p, [W + 200, 900], W, 1, () => {
+        z.nodeValue.change_workspace(ctx.workspaces[0]);
+        wm._reconcileWindowHomes();
+      });
+      expect(`${text(mon1)} ${mon1.layout}`).toBe("[P Z] VSPLIT");
+    });
+
+    it("a window that joins a tile with an uneven share gets a fair one (forge-iow6)", () => {
+      ctx.tree.detach(group);
+      a.percent = 0.75;
+      p.percent = 0.5;
+      tile(mon1, "Q", 1, W, W).percent = 0.5;
+      during(a, [W + 900, 500], 0, 0, () => send(p, 0));
+      expect(text(mon0)).toBe("[A P]");
+      expect(a.percent ?? 0.5).toBeCloseTo(0.5);
+      expect(p.percent ?? 0.5).toBeCloseTo(0.5);
+    });
   });
 
   describe("workspaces only on the primary monitor: its windows go along with a switch", () => {
@@ -208,6 +279,28 @@ describe("a dragged tile keeps its place in the tree until the grab lets go", ()
       expect(ctx.tree.verifyIntegrity()).toEqual([]);
     });
 
+    it.each([true, false])("a window that opens after it joins the tile (drag: %s)", (drag) => {
+      ctx.tree.detach(q.parentNode);
+      if (drag) begin(p);
+      if (drag) moveTo(p, W + 900, 500);
+      switchTo1();
+      const n = tile(elsewhere, "N", 1, W, W);
+      sticky(n, true);
+      if (drag) escape(p, W, 1);
+
+      expect(`${text(elsewhere)} ${elsewhere.layout}`).toBe("[P N] VSPLIT");
+    });
+
+    it("the switch is told before the dragged window comes along", () => {
+      begin(p);
+      moveTo(p, 300, 900);
+      sticky(p, false);
+      p.nodeValue.get_workspace = () => ctx.workspaces[0];
+      switchTo1();
+
+      expect(text(elsewhere)).toBe("[P T[Q R]]");
+    });
+
     it("focus still enters the monitor where it was last", () => {
       const z = tile(getWorkspaceAndMonitor(ctx, 1, 0).monitor, "Z", 0, 0, W);
       z.nodeValue._workspace = ctx.workspaces[1];
@@ -245,6 +338,19 @@ describe("a dragged tile keeps its place in the tree until the grab lets go", ()
     expect(wm.grab.preview).toBe(null);
     expect(ctx.tree.dragged).toBe(null);
   });
+
+  it.each([false, true])(
+    "closed over the other monitor, untiled %s, it gives the focus there",
+    (untiled) => {
+      begin(c);
+      moveTo(c, W + 900, 500);
+      if (untiled) wm.grab.untiled(c.nodeValue);
+
+      const { siblings } = wm._captureFocusRestore(c);
+
+      expect(siblings.map((node) => node.nodeValue.get_id())).toEqual(["P"]);
+    }
+  );
 
   it("closed on another workspace, it gives the focus to a window there", () => {
     const z = tile(getWorkspaceAndMonitor(ctx, 1, 0).monitor, "Z", 0, 0, W);
