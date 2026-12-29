@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { NODE_TYPES, ORIENTATION_TYPES } from "../../../lib/extension/tree.js";
 import { PIN } from "../../../lib/extension/pin.js";
-import { windowState } from "../../../lib/extension/utils.js";
+import { peekWindowState, windowState } from "../../../lib/extension/utils.js";
 import { KEY_END } from "../../../lib/extension/grab.js";
 import { WindowType, GrabOp, MaximizeFlags } from "../../mocks/gnome/Meta.js";
 import {
@@ -82,6 +82,23 @@ const KNOWN = [
     },
   },
   {
+    // processFloats leaves out a float whose pin is lowered; the render pins it later on
+    name: "a float moved from under a fullscreen window is raised one render late (forge-5e4r)",
+    covers: ({ metaWindow, method, before }) =>
+      method === "raise" && before.raiseDue.has(metaWindow),
+    options: { settings: { "float-always-on-top-enabled": true } },
+    meet: ({ open, ctx, wm, mutter, toWorkspace, checkSecondRender }) => {
+      const float = open({ wm_class: "AppB" });
+      const cover = open();
+      checkSecondRender();
+      mutter.setFullscreen(cover, true);
+      ctx.configMgr.windowProps = { overrides: [{ wmClass: "AppB", mode: "float" }] };
+      wm._onSettingsChanged("window-overrides-reload-trigger");
+      checkSecondRender();
+      toWorkspace(float);
+    },
+  },
+  {
     // updateMetaPositionSize asks for no render while the focused window is maximized
     name: "a dialog is placed one render late while the focused window is maximized (forge-lmp9)",
     covers: ({ metaWindow, method, before }) =>
@@ -135,7 +152,13 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
   wm._bindSignals();
   // Its own PRNG, so a seed's steps are the same however the frames are reported
   const commitOrder = mulberry32(seed + 7919);
-  const mutter = createModelMutter({ ctx, wm, frames, commitOrder });
+  const mutter = createModelMutter({
+    ...{ ctx, wm, frames, commitOrder },
+    whileClosing: () => {
+      runTimeouts();
+      render();
+    },
+  });
   const calls = [];
   const labels = new Map();
   const failures = [];
@@ -179,6 +202,7 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
     const monitor = Math.max(0, getMonitors(ctx).indexOf(tree.findAncestorMonitor(parent)));
     const [workspace] = ctx.workspaces;
     const metaWindow = createMockWindow({ id, title: id, workspace, monitor, ...params });
+    if (display.get_n_monitors() === 0) metaWindow._monitor = -1;
     labels.set(metaWindow, id);
     mutter.manage(metaWindow);
     recordWindowCalls(metaWindow, metaWindow, calls);
@@ -187,6 +211,18 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
     tree.attachNode = parent;
     mutter.map(metaWindow);
     return metaWindow;
+  }
+
+  // Mutter moves the window to the other workspace, and the reconcile that
+  // workspace-changed queues re-homes it
+  function toWorkspace(metaWindow) {
+    const from = metaWindow.get_workspace();
+    const to = ctx.workspaces.find((ws) => ws !== from);
+    from._windows.splice(from._windows.indexOf(metaWindow), 1);
+    to._windows.push(metaWindow);
+    metaWindow.change_workspace(to);
+    wm._reconcileWindowHomes();
+    if (metaWindow.is_fullscreen()) display.emit("in-fullscreen-changed", display);
   }
 
   // What a render may change: the tree, as plain data
@@ -208,6 +244,8 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
     ]);
 
   const checkTree = (when) => {
+    // With no monitor the tree keeps the nodes of those that went
+    if (display.get_n_monitors() === 0) return;
     const violations = tree.verifyIntegrity();
     if (violations.length > 0)
       fail(`invalid ${when}`, violations.map((v) => `${v.rule} @ ${v.node}`).join("; "));
@@ -244,6 +282,7 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
     const metaWindowsWhere = (test) => new Set(all.filter(test).map((w) => w.nodeValue));
     return {
       maximized: metaWindowsWhere((w) => w.nodeValue.get_maximize_flags() !== 0),
+      raiseDue: metaWindowsWhere((w) => peekWindowState(w.nodeValue).raiseDue),
       focusMaximized: display.get_focus_window()?.get_maximize_flags() > 0,
       lowered: metaWindowsWhere((w) => w.isFloat() && fullscreen.includes(monitorOf(w))),
     };
@@ -290,13 +329,15 @@ function createSession({ name, frames = null, seed = 1, monitorCount = 1, settin
 
   return {
     ...{ ctx, tree, wm, mutter, failures, met, step },
-    ...{ windows, focus, open, runTimeouts, render, checkSecondRender, close },
+    ...{ windows, focus, open, toWorkspace, runTimeouts, render, checkSecondRender, close },
   };
 }
 
 /** @returns {string[]} the failures of the seeded session */
 function runSession(seed, frames) {
   const rng = mulberry32(seed);
+  // Such a session starts with one window, and its closes often leave no other
+  const maximizeOnSingle = chance(rng, 0.2);
   const session = createSession({
     name: `seed ${seed}`,
     frames,
@@ -306,6 +347,8 @@ function runSession(seed, frames) {
       "auto-exit-tabbed": chance(rng, 0.7),
       "float-always-on-top-enabled": chance(rng, 0.3),
       "showtab-decoration-enabled": chance(rng, 0.8),
+      "window-maximize-on-single": maximizeOnSingle,
+      "auto-unmaximize-for-tiling": chance(rng, 0.5),
     },
   });
   const { ctx, tree, wm, mutter, windows, runTimeouts, render } = session;
@@ -334,7 +377,7 @@ function runSession(seed, frames) {
       params.transient_for = pick(rng, windows()).nodeValue;
       params.window_type = WindowType.DIALOG;
     }
-    session.open(params, parent);
+    return session.open(params, parent);
   }
 
   const command = (name, extra = {}) => wm.command({ name, ...extra });
@@ -418,18 +461,24 @@ function runSession(seed, frames) {
     skipMonitor: () =>
       setting("monitor-skip-tile", settings.get_string("monitor-skip-tile") ? "" : "1"),
     tiling: () => setting("tiling-mode-enabled", !settings.get_boolean("tiling-mode-enabled")),
-    // Mutter moves the window to the other workspace, and the reconcile that
-    // workspace-changed queues re-homes it
-    toWorkspace: ({ nodeValue }) => {
-      const from = nodeValue.get_workspace();
-      const to = ctx.workspaces.find((ws) => ws !== from);
-      from._windows.splice(from._windows.indexOf(nodeValue), 1);
-      to._windows.push(nodeValue);
-      nodeValue.change_workspace(to);
-      wm._reconcileWindowHomes();
-    },
+    toWorkspace: ({ nodeValue }) => session.toWorkspace(nodeValue),
     toMonitor: ({ nodeValue }) => {
       if (getMonitors(ctx).length > 1) nodeValue.move_to_monitor(1 - nodeValue.get_monitor());
+    },
+    // The last monitor goes away and comes back. Meanwhile the focus moves and a
+    // window opens
+    noMonitor: () => {
+      const count = display.get_n_monitors();
+      const places = windows().map(({ nodeValue }) => [nodeValue, nodeValue.get_monitor()]);
+      display.get_n_monitors.mockReturnValue(0);
+      for (const [metaWindow] of places) metaWindow._monitor = -1;
+      if (windows().length > 0) session.focus(pick(rng, windows()).nodeValue);
+      if (windows().length < MAX_WINDOWS) places.push([addWindow(getMonitors(ctx)[0]), 0]);
+      runTimeouts();
+      render();
+      display.get_n_monitors.mockReturnValue(count);
+      for (const [metaWindow, monitor] of places) metaWindow._monitor = monitor;
+      wm._onWorkareasChanged(display);
     },
     reorder: () => ctx.workspaceManager.reorder_workspace(ctx.workspaces[0], 1),
     // Forge hears of a maximize as the frame that follows, so only windows
@@ -448,7 +497,7 @@ function runSession(seed, frames) {
   ];
 
   try {
-    for (let i = 0; i < 3; i++) addWindow(pick(rng, getMonitors(ctx)));
+    for (let i = 0; i < (maximizeOnSingle ? 1 : 3); i++) addWindow(pick(rng, getMonitors(ctx)));
     render();
     for (let i = 0; i < STEPS && session.failures.length === 0; i++) {
       // With tiling off no render runs: turn it back on soon

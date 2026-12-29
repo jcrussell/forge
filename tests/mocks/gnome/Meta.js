@@ -1,4 +1,5 @@
 // Mock Meta namespace (Meta window manager APIs)
+import { logError } from "../helpers/logError.js";
 import { withSignals } from "../helpers/signalMixin.js";
 
 export class Rectangle {
@@ -57,6 +58,25 @@ export class WindowActor extends withSignals(class {}, {
   }
 }
 
+/**
+ * What takes gnome-shell down in Mutter: a g_assert, or a NULL read through. The
+ * throw stops the caller, and the log fails the test even where Forge catches it.
+ */
+export function crash(call) {
+  const error = new Error(`gnome-shell crash: ${call}`);
+  logError(error);
+  throw error;
+}
+
+/** Whether Mutter has this monitor; a test with no display has any. */
+const hasMonitor = (index) => index < (global.display?.get_n_monitors?.() ?? Infinity);
+
+/**
+ * A window crashes where some Mutter from 45 to 51 does: maximize and delete once
+ * it is unmanaged (GNOME Shell still plays its close animation), and
+ * unmaximize, move_to_monitor and get_work_area_* without a monitor or with one
+ * that is gone. Calls that only log a critical there pass.
+ */
 export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   constructor(params = {}) {
     super();
@@ -78,6 +98,21 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
     this._size_hints = params.size_hints ?? null;
     this._on_all_workspaces = params.on_all_workspaces ?? false;
     this._always_on_all_workspaces = params.always_on_all_workspaces ?? false;
+    this._unmanaged = false;
+  }
+
+  /** What `unmanaged` finds done: no actor, no monitor and no maximize (meta_window_unmanage). */
+  unmanage() {
+    this._unmanaged = true;
+    this._monitor = -1;
+    this.maximized_horizontally = false;
+    this.maximized_vertically = false;
+    this.get_compositor_private = () => null;
+  }
+
+  emit(signal, ...args) {
+    if (signal === "unmanaged") this.unmanage();
+    super.emit(signal, ...args);
   }
 
   // `size_hints: { min_width, min_height }` sets the minimum size (as a frame size:
@@ -105,10 +140,12 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   }
 
   get_work_area_current_monitor() {
+    if (this.get_monitor() < 0) crash("get_work_area_current_monitor without a monitor");
     return new Rectangle({ x: 0, y: 0, width: 1920, height: 1080 });
   }
 
   get_work_area_for_monitor(monitorIndex) {
+    if (!hasMonitor(monitorIndex)) crash(`get_work_area_for_monitor(${monitorIndex})`);
     // Default implementation, tests can override this
     return new Rectangle({ x: monitorIndex * 1920, y: 0, width: 1920, height: 1080 });
   }
@@ -295,7 +332,7 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   }
 
   delete(timestamp) {
-    // Mock delete operation
+    if (this._unmanaged) crash("delete on an unmanaged window");
   }
 
   // Mirrors meta_window_allows_resize() (mutter src/core/window.c): false while
@@ -344,8 +381,8 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   }
 
   move_to_monitor(monitorIndex) {
-    // Mutter reads window->monitor unchecked here; without one the shell crashes.
-    if (this._monitor < 0) throw new Error("libmutter crash: move_to_monitor without a monitor");
+    if (this._monitor < 0) crash("move_to_monitor without a monitor");
+    if (monitorIndex < 0 || !hasMonitor(monitorIndex)) crash(`move_to_monitor(${monitorIndex})`);
     if (monitorIndex === this._monitor) return;
     this._monitor = monitorIndex;
     // meta_window_main_monitor_changed: the display tells, from inside the move
@@ -368,11 +405,13 @@ export class Window extends withSignals(class {}, { kind: "Meta.Window" }) {
   // Mutter 49+ Meta.Window API (see lib/extension/compat.js). On real Mutter 49+
   // these setters apply immediately; they are not staged for a later maximize().
   set_unmaximize_flags(flags) {
+    if (this.get_maximized() & flags && this._monitor < 0) crash("unmaximize without a monitor");
     if (flags & MaximizeFlags.HORIZONTAL) this.maximized_horizontally = false;
     if (flags & MaximizeFlags.VERTICAL) this.maximized_vertically = false;
   }
 
   set_maximize_flags(flags) {
+    if (this._unmanaged) crash("maximize on an unmanaged window");
     if (flags & MaximizeFlags.HORIZONTAL) this.maximized_horizontally = true;
     if (flags & MaximizeFlags.VERTICAL) this.maximized_vertically = true;
   }

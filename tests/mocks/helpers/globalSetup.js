@@ -8,7 +8,7 @@
 import { vi } from "vitest";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { _parentActor } from "../gnome/St.js";
-import { Workspace, Rectangle } from "../gnome/Meta.js";
+import { Workspace, Rectangle, crash } from "../gnome/Meta.js";
 import { addSignalSupport, JS_EMITTER } from "./signalMixin.js";
 
 /**
@@ -68,7 +68,11 @@ export function createMockDisplay(options = {}) {
     }),
     get_monitor_scale: vi.fn(() => 1),
     get_primary_monitor: vi.fn(() => 0),
-    get_monitor_neighbor_index: vi.fn(() => -1),
+    get_monitor_neighbor_index: vi.fn((index) => {
+      if (index < 0 || index >= display.get_n_monitors())
+        crash(`get_monitor_neighbor_index(${index})`);
+      return -1;
+    }),
     get_tab_list: vi.fn(() => []),
     sort_windows_by_stacking: vi.fn((windows) => windows),
   };

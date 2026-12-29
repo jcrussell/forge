@@ -49,7 +49,11 @@ const MOCK_ONLY = {
     "set_window_type",
     // Mutter makes a window sticky by itself (workspaces-only-on-primary)
     "stickImplicit",
+    // Mutter takes the window's actor and monitor away when it closes
+    "unmanage",
   ],
+  // Throws where Mutter crashes
+  Meta: ["crash"],
   "St.BoxLayout": ["children", "constructParams"],
   "St.Bin": ["children"],
   "St.ScrollView": ["children"],

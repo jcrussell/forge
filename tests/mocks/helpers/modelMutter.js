@@ -38,8 +38,15 @@ import { finalizeActor } from "./finalizeActor.js";
  * @param {import('../../../lib/extension/window.js').WindowManager} options.wm
  * @param {null|"sync"|"async"} [options.frames] - how windows report their frames
  * @param {() => number} options.commitOrder - PRNG for the order the apps commit in
+ * @param {() => void} [options.whileClosing] - what runs during a close animation
  */
-export function createModelMutter({ ctx, wm, frames = null, commitOrder }) {
+export function createModelMutter({
+  ctx,
+  wm,
+  frames = null,
+  commitOrder,
+  whileClosing = () => {},
+}) {
   const tree = wm.tree;
   const rectOf = (r) => [r.x, r.y, r.width, r.height];
   /** @type {(() => void)[]} the frames Mutter still owes ("async") */
@@ -139,8 +146,10 @@ export function createModelMutter({ ctx, wm, frames = null, commitOrder }) {
         const old = metaWindow.get_frame_rect();
         width = Math.max(width, minWidth);
         height = Math.max(height, minHeight);
-        const flags = metaWindow.get_maximize_flags();
-        const area = metaWindow.get_work_area_for_monitor(metaWindow.get_monitor());
+        // On no monitor there is no work area to fill
+        const monitor = metaWindow.get_monitor();
+        const flags = monitor < 0 ? 0 : metaWindow.get_maximize_flags();
+        const area = flags ? metaWindow.get_work_area_for_monitor(monitor) : null;
         if (flags & MaximizeFlags.HORIZONTAL) [x, width] = [area.x, area.width];
         if (flags & MaximizeFlags.VERTICAL) [y, height] = [area.y, area.height];
         const moved = old.x !== x || old.y !== y;
@@ -229,7 +238,8 @@ export function createModelMutter({ ctx, wm, frames = null, commitOrder }) {
    * 1. The compositor lets go of the actor: the window has no compositor
    *    private from here on, and the actor is destroyed now, unless an effect
    *    holds it (the shell's close animation), and then after step 4. Which
-   *    of the two is seeded.
+   *    of the two is seeded. The main loop runs during the animation
+   *    (`whileClosing`).
    * 2. A window that had the focus hands it to the topmost other window of
    *    the active workspace.
    * 3. The window leaves its workspace and emits `workspace-changed` with no
@@ -271,7 +281,10 @@ export function createModelMutter({ ctx, wm, frames = null, commitOrder }) {
 
     stack.splice(stack.indexOf(metaWindow), 1);
     metaWindow.emit("unmanaged", metaWindow);
-    if (effectHoldsActor) destroyActor();
+    if (effectHoldsActor) {
+      whileClosing();
+      destroyActor();
+    }
   }
 
   return { manage, map, setParent, setFullscreen, settle, close };
