@@ -28,7 +28,7 @@ import {
 import { createMockSettings } from "./testFixtures.js";
 import { addSignalSupport } from "./signalMixin.js";
 
-const { Meta, St, Clutter, Gio, Shell, GObject } = Gnome;
+const { Meta, St, Clutter, Gio, GLib, Shell, GObject } = Gnome;
 
 // The mixin's test hooks: the shell has no such methods.
 const MIXIN_ONLY = ["hasHandlers", "getHandlerCount"];
@@ -167,6 +167,7 @@ function mockObjects() {
       Main.panel.statusArea.quickSettings,
       "Main.panel.statusArea.quickSettings",
     ],
+    "GLib.Variant": [new GLib.Variant("u", 1), "new gi.GLib.Variant('u', 1)"],
     "GObject.Object": [new GObject.Object(), "new gi.GObject.Object()"],
     "Clutter.Actor": [new Clutter.Actor(), "new gi.Clutter.Actor()"],
     "Clutter.Backend": [Clutter.get_default_backend(), "backend"],

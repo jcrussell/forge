@@ -21,8 +21,9 @@ To move a setup to another machine, export, copy the `*.json` files to the same 
 
 Each file holds only what you changed from Forge's defaults, so a later release's defaults still reach you.
 
-Importing a file makes Forge match it: a setting or binding it doesn't list goes back to its default. A binding
-whose value isn't a list is skipped, and a file that isn't in the format Forge writes isn't imported at all.
+Importing a file makes Forge match it: a setting or binding it doesn't list goes back to its default. Forge skips
+a name it doesn't know and leaves it in the file. It also skips a value the setting can't hold, which stays until
+the setting has a value to write there. A file that isn't in the format Forge writes isn't imported at all.
 
 This describes files marked `"version": 2`. [Older files](upgrading.md#settings-and-keybindings-files) change
 only what they list.

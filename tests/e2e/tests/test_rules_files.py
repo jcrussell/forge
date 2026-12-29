@@ -161,6 +161,26 @@ class TestReload:
         profile.wait_for_auto_sync()
         assert profile.json("settings.json")["appearance"] == {GAP: 3}
 
+    def test_what_forge_cannot_use_stays_in_the_file(self, profile):
+        """A mistyped name or section, and a value outside its key's range, with changes after."""
+        profile.export()
+        written = {
+            "version": 2,
+            "behavior": {"auto-split-enable": True},
+            "appearance": {"window-gap-size": 40, "window-margin-left": 7},
+            "appearence": {GAP: 6},
+        }
+        profile.write("settings.json", written)
+        profile.reload()
+        assert profile.get("window-margin-left") == 7
+        for gap in (3, 4):
+            profile.set(GAP, "u", gap)
+            profile.wait_for_auto_sync()
+        file = profile.json("settings.json")
+        assert file["behavior"] == written["behavior"]
+        assert file["appearence"] == written["appearence"]
+        assert file["appearance"] == {**written["appearance"], GAP: 4}
+
 
 BROKEN = {
     "cut short": '{"version": 2, "appearance": {',

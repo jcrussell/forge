@@ -21,7 +21,7 @@ describe("ConfigSync", () => {
    * Each value is stored as { type, value } so get_value().get_type_string() works.
    * `defaults` are the schema defaults: what a getter returns for an unset key.
    */
-  function createTypedSettings(defaults = {}) {
+  function createTypedSettings(defaults = {}, ranges = {}) {
     const store = new Map();
     const signals = {};
 
@@ -39,7 +39,8 @@ describe("ConfigSync", () => {
       },
       get_uint: (key) => store.get(key)?.value ?? defaults[key] ?? 0,
       set_uint: (key, value) => {
-        store.set(key, { type: "u", value });
+        const [min, max] = ranges[key] ?? [0, Infinity];
+        if (value >= min && value <= max) store.set(key, { type: "u", value });
       },
       get_uint64: (key) => store.get(key)?.value ?? defaults[key] ?? 0,
       set_uint64: (key, value) => {
@@ -81,6 +82,7 @@ describe("ConfigSync", () => {
         read: (k) => store.get(k)?.value,
         remove: (k) => store.delete(k),
         defaults,
+        ranges,
       }),
       _store: store,
       _signals: signals,
@@ -462,6 +464,71 @@ describe("ConfigSync", () => {
       configMgr._mtimes.settings = 1000000;
       configSync._autoExport();
       expect(configMgr._settingsProps).toBe(BROKEN);
+    });
+  });
+
+  describe("an export keeps what Forge can't use in the file (forge-w0r6)", () => {
+    beforeEach(() => {
+      configMgr.hasPortableConfig = () => true;
+      settings = createTypedSettings({}, { "window-gap-size": [0, 32] });
+      settings.set_uint("window-gap-size", 4);
+      configSync = new ConfigSync({ configMgr, settings, kbdSettings });
+    });
+
+    const importThenExport = (settingsProps, keybindingsProps) => {
+      configMgr._settingsProps = settingsProps;
+      configMgr._keybindingsProps = keybindingsProps;
+      configSync.importAll();
+      configSync._autoExport();
+      configSync._autoExport();
+    };
+
+    it("names and sections it doesn't know, and values a setting can't hold", () => {
+      importThenExport(
+        {
+          version: 2,
+          behavior: { "auto-split-enable": true },
+          appearence: { "window-gap-size": 11 },
+        },
+        {
+          version: 2,
+          "mod-mask-mouse-tyle": "Alt",
+          "mod-mask-mouse-tile": 1,
+          bindings: { "window-swap-lefft": ["<Super>y"], "window-swap-left": "<Super>h" },
+        }
+      );
+      const { behavior, appearence } = configMgr._settingsProps;
+      expect(behavior["auto-split-enable"]).toBe(true);
+      expect(appearence).toEqual({ "window-gap-size": 11 });
+      expect(configMgr._keybindingsProps).toMatchObject({
+        "mod-mask-mouse-tyle": "Alt",
+        "mod-mask-mouse-tile": 1,
+        bindings: { "window-swap-lefft": ["<Super>y"], "window-swap-left": "<Super>h" },
+      });
+    });
+
+    it("a bad value only until there is one to write in its place", () => {
+      settings.reset("window-gap-size");
+      settings.get_value = () => ({ get_type_string: () => "u" });
+      importThenExport({ version: 2, appearance: { "window-gap-size": 40 } }, null);
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(40);
+
+      settings.set_uint("window-gap-size", 9);
+      configSync._autoExport();
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(9);
+    });
+
+    it("but not settings an older Forge had, nor its own header", () => {
+      importThenExport(
+        { version: 1, $schema: "old", appearance: { "focus-border-color": "red" } },
+        null
+      );
+      expect(configMgr._settingsProps.version).toBe(2);
+      expect(configMgr._settingsProps.$schema).not.toBe("old");
+      expect(configMgr._settingsProps.appearance).not.toHaveProperty("focus-border-color");
+      // Written by hand in a file of this format, it is a name like any other
+      importThenExport({ version: 2, appearance: { "focus-border-color": "red" } }, null);
+      expect(configMgr._settingsProps.appearance["focus-border-color"]).toBe("red");
     });
   });
 

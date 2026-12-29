@@ -40,7 +40,8 @@ that changes a default reaches everyone who didn't change it.
   malformed `rules.json` before writing it, and doesn't write an unreadable `overrides.css`.
   Auto-sync leaves a `settings.json` or `keybindings.json` that Forge refused to import alone, also
   after a restart (`config-sync-mtimes` marks it), until it imports or the user exports by hand. It
-  skips a file edited by hand only once: the second change after the edit writes over it.
+  skips a file edited by hand only once: the second change after the edit writes over it. What an
+  export finds in the file and can't use (`_unusableEntries`) it writes back.
 
 ## Changing a file's layout
 

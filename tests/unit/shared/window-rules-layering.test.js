@@ -72,6 +72,12 @@ describe("forge-2rpc: window rules layer the user's file over the bundled rules"
     expect(written()).toEqual({ overrides: [steam] });
   });
 
+  it("keeps a name in the file that Forge doesn't know (forge-w0r6)", () => {
+    const { configMgr, written } = makeConfig({ user: { overrides: [], disabledDefault: [B] } });
+    configMgr.windowProps = { overrides: [...configMgr.windowProps.overrides, steam] };
+    expect(written()).toEqual({ overrides: [steam], disabledDefault: [B] });
+  });
+
   it("records a removed bundled rule as turned off, and adding it back clears that", () => {
     const { configMgr, written } = makeConfig();
     const props = configMgr.windowProps;
