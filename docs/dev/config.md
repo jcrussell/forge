@@ -89,6 +89,5 @@ too: `.window-tabbed-border.window-tabbed-bg`.
 **Two processes write the file.** Preferences writes it and bumps `css-updated`, and the shell then
 reloads St. The shell writes only `focus-border-radius` and `tabbed-tab-margin`
 (`syncSettingsToCss()`, at `enable()` and when either key changes), so a value set by `gsettings`
-or a `settings.json` import reaches the stylesheet without Preferences. The shell re-reads the
-file before writing. Preferences doesn't: it writes from the copy it loaded when it opened, so a
-hand edit made meanwhile is lost on its next save.
+or a `settings.json` import reaches the stylesheet without Preferences. Both re-read the file before
+each edit, so neither drops what the other, or the user, wrote meanwhile.

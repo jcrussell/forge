@@ -178,6 +178,43 @@ describe("ThemeManagerBase", () => {
     });
   });
 
+  // forge-ydpw: Preferences stays open while the user edits the file
+  describe("edits made to overrides.css since it was loaded", () => {
+    const write = (file, css) => file.replace_contents(new TextEncoder().encode(css));
+
+    it("survive the next change", () => {
+      const { theme, overrides } = makeTheme();
+      write(overrides, ".foo { color: blue; }");
+
+      expect(theme.setCssProperty(".window-tiled-border", "border-width", "5px")).toBe(true);
+
+      expect(overrides.content()).toContain(".foo");
+      expect(overrides.content()).toContain("border-width: 5px");
+    });
+
+    it("are dropped by the Reset of their property, and only they are", () => {
+      const { theme, overrides } = makeTheme();
+      write(overrides, ".foo { color: blue; } .window-tiled-border { border-width: 9px; }");
+
+      expect(theme.removeCssOverride(".window-tiled-border", "border-width")).toBe(true);
+
+      expect(overrides.content()).toContain(".foo");
+      expect(overrides.content()).not.toContain("9px");
+    });
+
+    it("are left alone when they do not parse", () => {
+      const error = vi.spyOn(Logger, "error").mockImplementation(() => {});
+      const { theme, overrides } = makeTheme();
+      const broken = ".foo { color: blue; }\n}\n.bar { color: red; }";
+      write(overrides, broken);
+
+      expect(theme.setCssProperty(".window-tiled-border", "border-width", "5px")).toBe(false);
+
+      expect(overrides.content()).toBe(broken);
+      expect(error).toHaveBeenCalled();
+    });
+  });
+
   describe("removeCssOverride", () => {
     it("drops the declaration and the rule it leaves empty", () => {
       const { theme, overrides } = makeTheme({
