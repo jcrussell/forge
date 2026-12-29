@@ -150,6 +150,17 @@ class TestReload:
         profile.reload()
         assert _tiles(shell) == {test_window["title"]}
 
+    def test_a_change_after_a_reload_reaches_the_file(self, profile):
+        profile.export()
+        profile.write("settings.json", {"version": 2, "appearance": {GAP: 6}})
+        profile.reload()
+        assert profile.get(GAP) == 6
+        profile.wait_for_auto_sync()
+
+        profile.set(GAP, "u", 3)
+        profile.wait_for_auto_sync()
+        assert profile.json("settings.json")["appearance"] == {GAP: 3}
+
 
 BROKEN = {
     "cut short": '{"version": 2, "appearance": {',
@@ -160,14 +171,19 @@ BROKEN = {
 
 
 class TestFilesForgeCannotRead:
-    @pytest.mark.xfail(strict=True, raises=AssertionError, reason="forge-sxir")
-    def test_auto_sync_does_not_write_over_a_broken_file(self, profile):
+    @pytest.mark.parametrize("text", BROKEN.values(), ids=BROKEN)
+    def test_auto_sync_does_not_write_over_a_broken_file(self, profile, text):
+        """Not on the first change nor on a later one, and an export by hand does."""
         profile.export()
-        profile.write("settings.json", BROKEN["cut short"])
+        profile.write("settings.json", text)
         profile.restart()
-        profile.set(GAP, "u", 3)
-        profile.wait_for_auto_sync()
-        assert profile.read("settings.json") == BROKEN["cut short"]
+        for gap in (3, 4):
+            profile.set(GAP, "u", gap)
+            profile.wait_for_auto_sync()
+            assert profile.read("settings.json") == text
+
+        profile.export()
+        assert profile.json("settings.json")["appearance"] == {GAP: 4}
 
     def test_read_only_files_stay_as_they_are(self, profile):
         """Read-only files (a dotfiles repo, the Nix store) apply; an export over them fails,

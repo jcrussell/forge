@@ -37,9 +37,10 @@ that changes a default reaches everyone who didn't change it.
   exception: a Preferences row stores the default value, which stays until a Reset, an export or an
   import clears it (`clearStoredDefaults`).
 - **Never overwrite what couldn't be read.** Forge falls back to the defaults. It backs up a
-  malformed `rules.json` before writing it, and doesn't write an unreadable `overrides.css`. The next
-  export still overwrites a `settings.json` or `keybindings.json` that Forge refused to import
-  (forge-sxir).
+  malformed `rules.json` before writing it, and doesn't write an unreadable `overrides.css`.
+  Auto-sync leaves a `settings.json` or `keybindings.json` that Forge refused to import alone, also
+  after a restart (`config-sync-mtimes` marks it), until it imports or the user exports by hand. It
+  skips a file edited by hand only once: the second change after the edit writes over it.
 
 ## Changing a file's layout
 

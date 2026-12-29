@@ -383,6 +383,102 @@ describe("ConfigSync", () => {
     });
   });
 
+  describe("a file Forge refuses to import is not written over (forge-sxir)", () => {
+    const BROKEN = { appearance: [] };
+
+    beforeEach(() => {
+      configMgr.hasPortableConfig = () => true;
+      settings.set_boolean("config-file-sync-enabled", true);
+      settings.set_uint("window-gap-size", 12);
+      configMgr._keybindingsProps = { bindings: {} };
+      configMgr._settingsProps = BROKEN;
+      configMgr._mtimes = { settings: 3000000, keybindings: 3000000 };
+    });
+
+    const start = () => {
+      configSync = new ConfigSync({ configMgr, settings, kbdSettings });
+      configSync.init();
+      configSync._importing = false; // the import-done idle
+    };
+
+    it.each([
+      ["of the wrong shape", BROKEN],
+      ["that does not parse", null],
+    ])("one %s survives changes and restarts", (_what, props) => {
+      configMgr._settingsProps = props;
+      for (let session = 0; session < 2; session++) {
+        start();
+        for (let change = 0; change < 2; change++) configSync._autoExport();
+        expect(configMgr._settingsProps).toBe(props);
+        configSync.destroy();
+      }
+      expect(configMgr._keybindingsProps.version).toBe(2);
+    });
+
+    it("one whose import throws partway survives", () => {
+      configMgr._settingsProps = { appearance: { "window-gap-size": 4 } };
+      const setUint = settings.set_uint;
+      settings.set_uint = () => {
+        throw new Error("read-only");
+      };
+      start();
+      settings.set_uint = setUint;
+      configSync._autoExport();
+      expect(configMgr._settingsProps.version).toBeUndefined();
+    });
+
+    it("is imported once it is repaired, and then follows the settings", () => {
+      start();
+      configMgr._settingsProps = { version: 2, appearance: { "window-gap-size": 4 } };
+      configMgr._mtimes.settings += 1;
+      configSync.importAll();
+      expect(settings.get_uint("window-gap-size")).toBe(4);
+
+      settings.set_uint("window-gap-size", 9);
+      configSync._autoExport();
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(9);
+    });
+
+    it("gives way to an export by hand, but not to one that fails", () => {
+      start();
+      const save = configMgr.saveSettingsProps;
+      configMgr.saveSettingsProps = () => false;
+      configSync.exportAll();
+      configMgr.saveSettingsProps = save;
+      configSync._autoExport();
+      expect(configMgr._settingsProps).toBe(BROKEN);
+
+      configSync.exportAll();
+      expect(configMgr._settingsProps.version).toBe(2);
+      settings.set_uint("window-gap-size", 9);
+      configSync._autoExport();
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(9);
+    });
+
+    it("an old file dropped in while Forge runs is not written over either", () => {
+      configMgr._mtimes.settings = null;
+      settings.set_uint64("config-last-export", 5000);
+      start();
+      configMgr._mtimes.settings = 1000000;
+      configSync._autoExport();
+      expect(configMgr._settingsProps).toBe(BROKEN);
+    });
+  });
+
+  it("writes the first change after a reload to the file (forge-zdzt)", () => {
+    configMgr.hasPortableConfig = () => true;
+    settings.set_uint("window-gap-size", 12);
+    configSync.exportAll();
+    configMgr._settingsProps = { version: 2, appearance: { "window-gap-size": 14 } };
+    configMgr._mtimes.settings += 100;
+    configSync.importAll();
+
+    settings.set_uint("window-gap-size", 2);
+    configSync._autoExport();
+
+    expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(2);
+  });
+
   describe("no export when config not loaded", () => {
     it("should not auto-export when configFilesLoaded is false", () => {
       // configFilesLoaded defaults to false

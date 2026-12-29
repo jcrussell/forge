@@ -6,7 +6,8 @@ Forge can mirror your settings to `settings.json` and your keybindings to `keybi
 and export.
 
 - **Export:** Preferences → Portability → Export current settings. This also turns on **Auto-sync changes**,
-  which rewrites the files whenever a setting changes.
+  which rewrites the files whenever a setting changes. It leaves alone a file
+  that Forge couldn't import, until you correct it and reload, or export over it.
 - **Reload:** `Super+Shift+r` re-reads all three JSON files and applies the window rules to the open windows.
   Preferences → Portability → Import from files re-reads only `settings.json` and `keybindings.json`. Neither
   reloads the stylesheet or rebuilds the tree.
