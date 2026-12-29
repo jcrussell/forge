@@ -350,3 +350,26 @@ def test_moves_to_and_from_a_monitor_that_does_not_tile(desk, restore_settings):
     assert desk.state()["B"]["rect"] == state["rect"]
     _gnome_move(desk, "B", 0)
     desk.expect("A | B")
+
+
+def test_a_monitor_that_stays_keeps_its_layout(desk, displays):
+    """With the first monitor unplugged the second gets its index (forge-i7f3), as when a
+    laptop's lid closes: the split, order and sizes there stay, there and back."""
+    if desk.sp.get_shell_major_version() < 49:
+        pytest.skip("Mutter does not say which monitor is which before GNOME 49")
+    desk.open_on(0, "A")
+    desk.open_on(1, "C", "D", "E")
+    desk.act("LayoutToggle", on="C")
+    desk.act("WindowResizeBottom", on="C", amount=200)
+    desk.expect("A", "C / D / E")
+    before = desk.frames()
+
+    displays.apply({"n": 1})
+    desk.expect("C / D / E / A")
+    # The sizes go down alike for A to fit in
+    heights = {name: frame[3] for name, frame in desk.frames().items()}
+    assert heights["C"] > heights["E"] > heights["D"], heights
+
+    displays.side_by_side()
+    desk.expect("A", "C / D / E")
+    assert desk.frames() == before
