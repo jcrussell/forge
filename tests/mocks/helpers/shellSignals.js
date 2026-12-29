@@ -33,6 +33,7 @@ export const SHELL_SIGNALS = {
     "workareas-changed",
     "notify::focus-window",
   ],
+  "Meta.MonitorManager": ["monitors-changing", "monitors-changed"],
   "Meta.WorkspaceManager": [
     "showing-desktop-changed",
     "workspace-added",

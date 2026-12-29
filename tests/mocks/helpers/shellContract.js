@@ -18,6 +18,7 @@ import * as Gnome from "../gnome/index.js";
 import { SHELL_SIGNALS } from "./shellSignals.js";
 import {
   createMockDisplay,
+  createMockMonitorManager,
   createMockWorkspaceManager,
   createMockWindowGroup,
   createMockStage,
@@ -63,8 +64,8 @@ const MOCK_ONLY = {
 };
 
 /**
- * Members only some GNOME versions have: [since, until] shell majors, either
- * may be null. They are the ones lib/extension/compat.js branches on.
+ * Members and signals only some GNOME versions have: [since, until] shell majors,
+ * either may be null. They are the ones lib/extension/compat.js branches on.
  */
 const VERSIONS = {
   "Meta.Window": {
@@ -75,6 +76,13 @@ const VERSIONS = {
     set_unmaximize_flags: [49, null],
     get_min_size: [50, null],
   },
+  "Meta.MonitorManager": {
+    "monitors-changing": [49, null],
+    get_monitors: [49, null],
+    get_logical_monitors: [49, null],
+  },
+  "Meta.LogicalMonitor": { get_number: [49, null], get_monitors: [49, null] },
+  "Meta.Monitor": { get_connector: [49, null] },
   "St.BoxLayout": { vertical: [null, 50], orientation: [48, null] },
   "St.ScrollView": { add_actor: [null, 45] },
   Clutter: { get_default_backend: [null, 50] },
@@ -125,10 +133,22 @@ function installedGlobals() {
  */
 function mockObjects() {
   const window = new Meta.Window();
+  const display = createMockDisplay();
+  const monitorManager = createMockMonitorManager(display);
+  const [logicalMonitor] = monitorManager.get_logical_monitors();
+  const shellMonitors = "global.backend.get_monitor_manager()";
+  const shellLogical = `(${shellMonitors}.get_logical_monitors?.()[0] ?? {})`;
   const workspaceManager = createMockWorkspaceManager().workspaceManager;
   return {
     global: [installedGlobals(), "global"],
-    "Meta.Display": [createMockDisplay(), "global.display"],
+    "Meta.Display": [display, "global.display"],
+    "Meta.Backend": [{ get_monitor_manager: null }, "global.backend"],
+    "Meta.MonitorManager": [monitorManager, shellMonitors],
+    "Meta.LogicalMonitor": [logicalMonitor, shellLogical],
+    "Meta.Monitor": [
+      logicalMonitor.get_monitors()[0],
+      `(${shellLogical}.get_monitors?.()[0] ?? {})`,
+    ],
     "Meta.WorkspaceManager": [workspaceManager, "global.workspace_manager"],
     "Meta.Workspace": [new Meta.Workspace(), "global.workspace_manager.get_active_workspace()"],
     "Meta.Window": [window, "window"],

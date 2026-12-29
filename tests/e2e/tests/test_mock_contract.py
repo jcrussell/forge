@@ -8,7 +8,7 @@ committed: `make e2e-contract` (part of `make e2e-build`) writes it from
 tests/mocks/helpers/shellContract.js. This test looks each name up on the real
 object of the GNOME version it runs on.
 
-A member with a version range (the entry's "versions") must exist inside the
+A member or signal with a version range (the entry's "versions") must exist inside the
 range and be absent outside it. A "knownMissing" name is one lib/ uses although
 the shell lacks it; it names the bead, and fails here once it exists.
 
@@ -64,6 +64,9 @@ def test_mocks_define_only_what_the_shell_has(shell_proxy, test_window):
             bead = entry["knownMissing"].get(signal)
             if bead and present:
                 problems.append(f"{name}: '{signal}' is exempt as missing ({bead}), but exists")
-            elif not bead and not present:
+            expected = _in_range(major, entry["versions"].get(signal, [None, None]))
+            if present and not expected:
+                problems.append(f"{name}: signal '{signal}' listed as absent on GNOME {major}")
+            elif not bead and expected and not present:
                 problems.append(f"{name}: no signal '{signal}' on GNOME {major}")
     assert not problems, f"{len(problems)} mock/shell mismatches:\n" + "\n".join(problems)
