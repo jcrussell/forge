@@ -56,7 +56,9 @@ the rest of the code knows only the current paths.
   works can move unchanged, as `settings.json` and `keybindings.json` do.
 - **What it does with a converted file.** It renames the old one aside in its own directory
   (`<name>.migrated`, or `.bak` if it couldn't be read), never over an earlier one, so deleting the new file means "back to
-  defaults". A file already at the new path wins, and the old one is set aside unread.
+  defaults". A file already at the new path wins, and the old one is set aside unread. The
+  exception is a `settings.json` or `keybindings.json` at the old path that Forge synced last, which
+  an older Forge exported after a downgrade: that one wins.
 - **What it reports.** Old files the user should look at, in a notification from the shell or a
   toast in Preferences.
 - **Telling a removed default from a new one.** A default missing from an old copy was either
