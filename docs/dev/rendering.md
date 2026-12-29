@@ -174,13 +174,13 @@ destroys the preview, cancels the timer, puts a dragged tile back in the layout 
 field. A grab that begins while another is held releases that one first.
 `tests/unit/grab/grab.test.js` has the state each event leads to, as a table.
 
-A dragged tile's node stays where the drag began (`Grab.home`), whatever monitors and workspaces its
-window crosses. Every decision about where a window lives asks `WindowManager._homeOf`, which answers
-with that place for the dragged tile, so other windows' moves in mid-drag lead to the same tree as
-without the drag. The home is the active workspace for a tile on a monitor that all workspaces share
-(`workspaces-only-on-primary`), and for one whose own workspace is removed. The end looks up what is
-under the pointer then: a drop places the node, and without one it goes to the monitor and workspace
-its window is on.
+A dragged tile's node stays where the drag began (`Grab.home`, and the monitor its node is in),
+whatever monitors and workspaces its window crosses. Every decision about where a window lives asks
+`WindowManager._homeOf`, which answers with that place for the dragged tile, so other windows' moves
+in mid-drag lead to the same tree as without the drag. The home is the active workspace for a tile
+on a monitor that all workspaces share (`workspaces-only-on-primary`), and for one whose own
+workspace is removed. The end looks up what is under the pointer then: a drop places the node, and
+without one it goes to the monitor and workspace its window is on.
 
 A dragged tile stops being one when it minimizes or floats, when tiling is turned off and when the
 tree reloads (`grab.untiled`). The drag goes on as `MOVE_FLOAT` until Mutter ends it, and drops

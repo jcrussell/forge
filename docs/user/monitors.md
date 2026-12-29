@@ -6,10 +6,11 @@ window closes goes back to that split. Rotating a monitor keeps the split of the
 windows already on it; `Super+g` flips it.
 
 Forge tiles on a monitor as soon as you plug it in. When you unplug one, its windows
-tile where GNOME puts them, and their old layout is not kept: plugged in again, the
-monitor starts empty or with the windows GNOME moves back. If GNOME numbers your
-monitors differently after the change, such as when you close the lid of a laptop, a
-monitor that stays can lose its split direction, tile order and sizes too.
+join those of the monitor GNOME puts them on, and their old layout is not kept: plugged
+in again, the monitor starts empty or with the windows GNOME moves back. A monitor that
+stays keeps its layout, such as the external one when you close the lid of a laptop. On
+GNOME 45 to 48 it can lose its split direction, tile order and sizes, as GNOME may number
+the monitors differently after the change.
 
 ## Where new windows open
 

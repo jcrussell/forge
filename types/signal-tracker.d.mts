@@ -24,6 +24,18 @@ declare module "@girs/gobject-2.0" {
 declare module "@girs/meta-13/meta-13" {
   export namespace Meta {
     interface Display extends SignalTrackerMethods {}
+    interface MonitorManager extends SignalTrackerMethods {
+      // Mutter 49+, newer than these typings (Compat.monitorConnectors)
+      get_monitors(): Monitor[];
+      get_logical_monitors(): LogicalMonitor[];
+    }
+    interface Monitor {
+      get_connector(): string;
+    }
+    interface LogicalMonitor {
+      get_number(): number;
+      get_monitors(): Monitor[];
+    }
     interface WorkspaceManager extends SignalTrackerMethods {}
   }
 }
