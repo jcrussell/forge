@@ -50,8 +50,8 @@ on it fail Mutter assertions, and its null workspace reads as one that tiles. `d
 and `maximize()` on it take the shell down on some GNOME versions.
 
 - **Runtime:** `Utils.isWindowManaged()` also requires a compositor actor.
-  `Utils.safeRaise`, `safeFocus` and `safeActivate` check it first, and `processFloats`
-  leaves such a window's mode alone.
+  `Utils.safeRaise`, `safeFocus`, `safeActivate` and `safeDelete` check it first, and
+  `processFloats` leaves such a window's mode alone.
 - **Blocking:** the mock `Meta.Window` throws, and fails the test, on each call that takes
   the shell down: these two, and the calls that need a monitor on a window without one.
 - **Blocking:** `local/no-raw-window-activation` bans the raw calls in `lib/extension/`
