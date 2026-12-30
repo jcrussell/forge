@@ -187,6 +187,30 @@ describe("a monitor that stays keeps its layout, whatever index it gets", () => 
     expect(layout("DP-2")).toBe("H[]");
   });
 
+  // The lid closes, the laptop leaves its dock with the lid open, and comes back
+  const redock = (lent, between = () => {}) => {
+    ["A", "B"].forEach((id) => tile(node("DP-1"), id, 0.5, "DP-1", 0));
+    fillSecond();
+    node("DP-2").layout = lent;
+    change(["DP-2"], on("DP-2"));
+    change(["DP-1"], on("DP-1"));
+    expect(node("DP-1").layout).toBe(lent);
+    between();
+    change(["DP-1", "DP-2"], { ...on("DP-1", ["A", "B"]), ...on("DP-2", ["D", "E", "F"]) });
+  };
+
+  it("a lent layout goes back with the windows of its monitor when others stay", () => {
+    redock(LAYOUT_TYPES.VSPLIT);
+    expect(layout("DP-1")).toMatch(/^H\[A:[\d.]+ B:/);
+    expect(layout("DP-2")).toMatch(/^V\[D:[\d.]+ T\[E:0.5 F:0.5\]/);
+  });
+
+  it("a layout the user gave the monitor since stays there", () => {
+    redock(LAYOUT_TYPES.TABBED, () => (node("DP-1").layout = LAYOUT_TYPES.VSPLIT));
+    expect(node("DP-1").layout).toBe(LAYOUT_TYPES.VSPLIT);
+    expect(node("DP-2").layout).toBe(LAYOUT_TYPES.HSPLIT);
+  });
+
   it("a floating window on it does not keep a monitor on the layout lent to it", () => {
     fillFirst();
     node("DP-1").layout = LAYOUT_TYPES.VSPLIT;
