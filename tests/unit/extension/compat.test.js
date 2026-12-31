@@ -394,3 +394,32 @@ describe("isWaylandCompositor", () => {
     }
   });
 });
+
+describe("monitorConnectors", () => {
+  const monitor = (connector) => ({ get_connector: () => connector });
+  const [laptop, desk, gone] = ["eDP-1", "DP-1"].map(monitor).concat({
+    get_connector: () => {
+      throw new Error("a monitor that is gone was read");
+    },
+  });
+  const logical = (number, monitors) => ({
+    get_number: () => number,
+    get_monitors: () => monitors,
+  });
+  beforeEach(() => {
+    const manager = {
+      get_monitors: () => [laptop, desk],
+      get_logical_monitors: () => [logical(1, [gone, laptop]), logical(0, [desk])],
+    };
+    global.backend = { get_monitor_manager: () => manager };
+  });
+  afterEach(() => delete global.backend);
+
+  it("lists them by index, past a monitor that is gone (before 49.5)", async () => {
+    expect((await loadCompat("49.0")).monitorConnectors()).toEqual(["DP-1", "eDP-1"]);
+  });
+
+  it("lists none before 49", async () => {
+    expect((await loadCompat("48.8")).monitorConnectors()).toEqual([]);
+  });
+});

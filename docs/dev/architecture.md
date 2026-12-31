@@ -60,6 +60,12 @@ Mutter's index order. A `MONITOR` node's `nodeValue` is its `St.Bin`, and it car
 `monitorIndex`. Look them up with `tree.workspaceNode(workspace)` and
 `tree.monitorNode(workspace, monitorIndex)`.
 
+Mutter can give every monitor another index when one comes or goes. From GNOME 49 it first says
+so (`monitors-changing`), then moves the windows one by one, then says it is done
+(`monitors-changed`). Forge renumbers its nodes by connector at the first, ignores the moves, and
+sends each window to its node at the last, so a monitor that stays keeps its layout. Before 49 a
+node keeps its index, and the windows go one by one to the node of the index they are on.
+
 Nothing in the tree is keyed by a workspace index, because Mutter renumbers workspaces without
 telling their windows ([hazards.md § 11](hazards.md#11-workspace-index-used-as-identity)).
 Indices appear only in display names and where GSettings stores them (`workspace-skip-tile`,

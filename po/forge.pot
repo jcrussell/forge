@@ -120,6 +120,18 @@ msgstr ""
 msgid "Forge diagnostics not saved"
 msgstr ""
 
+#: lib/extension/config-notice.js
+msgid "ignored:"
+msgstr ""
+
+#: lib/extension/config-notice.js
+msgid "could not be read, so none of it applies"
+msgstr ""
+
+#: lib/extension/config-notice.js
+msgid "Forge can't use all of your config files"
+msgstr ""
+
 #: lib/extension/indicator.js lib/prefs/settings.js
 msgid "Tiling"
 msgstr ""
@@ -634,6 +646,10 @@ msgstr ""
 
 #: lib/prefs/portability.js
 msgid "Configuration partially imported"
+msgstr ""
+
+#: lib/prefs/portability.js
+msgid "Ignored:"
 msgstr ""
 
 #: lib/prefs/settings.js

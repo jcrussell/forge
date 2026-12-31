@@ -21,7 +21,7 @@ describe("ConfigSync", () => {
    * Each value is stored as { type, value } so get_value().get_type_string() works.
    * `defaults` are the schema defaults: what a getter returns for an unset key.
    */
-  function createTypedSettings(defaults = {}) {
+  function createTypedSettings(defaults = {}, ranges = {}) {
     const store = new Map();
     const signals = {};
 
@@ -39,7 +39,8 @@ describe("ConfigSync", () => {
       },
       get_uint: (key) => store.get(key)?.value ?? defaults[key] ?? 0,
       set_uint: (key, value) => {
-        store.set(key, { type: "u", value });
+        const [min, max] = ranges[key] ?? [0, Infinity];
+        if (value >= min && value <= max) store.set(key, { type: "u", value });
       },
       get_uint64: (key) => store.get(key)?.value ?? defaults[key] ?? 0,
       set_uint64: (key, value) => {
@@ -81,6 +82,7 @@ describe("ConfigSync", () => {
         read: (k) => store.get(k)?.value,
         remove: (k) => store.delete(k),
         defaults,
+        ranges,
       }),
       _store: store,
       _signals: signals,
@@ -381,6 +383,199 @@ describe("ConfigSync", () => {
       // A later genuine change, with no further out-of-band write, must export.
       expect(autoExportAfterChange("window-gap-size")).toEqual({ settings: 1, keybindings: 1 });
     });
+  });
+
+  describe("a file Forge refuses to import is not written over (forge-sxir)", () => {
+    const BROKEN = { appearance: [] };
+
+    beforeEach(() => {
+      configMgr.hasPortableConfig = () => true;
+      settings.set_boolean("config-file-sync-enabled", true);
+      settings.set_uint("window-gap-size", 12);
+      configMgr._keybindingsProps = { bindings: {} };
+      configMgr._settingsProps = BROKEN;
+      configMgr._mtimes = { settings: 3000000, keybindings: 3000000 };
+    });
+
+    const start = () => {
+      configSync = new ConfigSync({ configMgr, settings, kbdSettings });
+      configSync.init();
+      configSync._importing = false; // the import-done idle
+    };
+
+    it.each([
+      ["of the wrong shape", BROKEN],
+      ["that does not parse", null],
+    ])("one %s survives changes and restarts", (_what, props) => {
+      configMgr._settingsProps = props;
+      for (let session = 0; session < 2; session++) {
+        start();
+        for (let change = 0; change < 2; change++) configSync._autoExport();
+        expect(configMgr._settingsProps).toBe(props);
+        configSync.destroy();
+      }
+      expect(configMgr._keybindingsProps.version).toBe(2);
+    });
+
+    it("one whose import throws partway survives", () => {
+      configMgr._settingsProps = { appearance: { "window-gap-size": 4 } };
+      const setUint = settings.set_uint;
+      settings.set_uint = () => {
+        throw new Error("read-only");
+      };
+      start();
+      settings.set_uint = setUint;
+      configSync._autoExport();
+      expect(configMgr._settingsProps.version).toBeUndefined();
+    });
+
+    it("is imported once it is repaired, and then follows the settings", () => {
+      start();
+      configMgr._settingsProps = { version: 2, appearance: { "window-gap-size": 4 } };
+      configMgr._mtimes.settings += 1;
+      configSync.importAll();
+      expect(settings.get_uint("window-gap-size")).toBe(4);
+
+      settings.set_uint("window-gap-size", 9);
+      configSync._autoExport();
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(9);
+    });
+
+    it("gives way to an export by hand, but not to one that fails", () => {
+      start();
+      const save = configMgr.saveSettingsProps;
+      configMgr.saveSettingsProps = () => false;
+      configSync.exportAll();
+      configMgr.saveSettingsProps = save;
+      configSync._autoExport();
+      expect(configMgr._settingsProps).toBe(BROKEN);
+
+      configSync.exportAll();
+      expect(configMgr._settingsProps.version).toBe(2);
+      settings.set_uint("window-gap-size", 9);
+      configSync._autoExport();
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(9);
+    });
+
+    it("an old file dropped in while Forge runs is not written over either", () => {
+      configMgr._mtimes.settings = null;
+      settings.set_uint64("config-last-export", 5000);
+      start();
+      configMgr._mtimes.settings = 1000000;
+      configSync._autoExport();
+      expect(configMgr._settingsProps).toBe(BROKEN);
+    });
+  });
+
+  describe("an export keeps what Forge can't use in the file (forge-w0r6)", () => {
+    beforeEach(() => {
+      configMgr.hasPortableConfig = () => true;
+      settings = createTypedSettings({}, { "window-gap-size": [0, 32] });
+      settings.set_uint("window-gap-size", 4);
+      configSync = new ConfigSync({ configMgr, settings, kbdSettings });
+    });
+
+    const importThenExport = (settingsProps, keybindingsProps) => {
+      configMgr._settingsProps = settingsProps;
+      configMgr._keybindingsProps = keybindingsProps;
+      configSync.importAll();
+      configSync._autoExport();
+      configSync._autoExport();
+    };
+
+    it("names and sections it doesn't know, and values a setting can't hold", () => {
+      importThenExport(
+        {
+          version: 2,
+          behavior: { "auto-split-enable": true },
+          appearence: { "window-gap-size": 11 },
+        },
+        {
+          version: 2,
+          "mod-mask-mouse-tyle": "Alt",
+          "mod-mask-mouse-tile": 1,
+          bindings: { "window-swap-lefft": ["<Super>y"], "window-swap-left": "<Super>h" },
+        }
+      );
+      const { behavior, appearence } = configMgr._settingsProps;
+      expect(behavior["auto-split-enable"]).toBe(true);
+      expect(appearence).toEqual({ "window-gap-size": 11 });
+      expect(configMgr._keybindingsProps).toMatchObject({
+        "mod-mask-mouse-tyle": "Alt",
+        "mod-mask-mouse-tile": 1,
+        bindings: { "window-swap-lefft": ["<Super>y"], "window-swap-left": "<Super>h" },
+      });
+    });
+
+    it("a bad value only until there is one to write in its place", () => {
+      settings.reset("window-gap-size");
+      settings.get_value = () => ({ get_type_string: () => "u" });
+      importThenExport({ version: 2, appearance: { "window-gap-size": 40 } }, null);
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(40);
+
+      settings.set_uint("window-gap-size", 9);
+      configSync._autoExport();
+      expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(9);
+    });
+
+    it("but not settings an older Forge had, nor its own header", () => {
+      importThenExport(
+        { version: 1, $schema: "old", appearance: { "focus-border-color": "red" } },
+        null
+      );
+      expect(configMgr._settingsProps.version).toBe(2);
+      expect(configMgr._settingsProps.$schema).not.toBe("old");
+      expect(configMgr._settingsProps.appearance).not.toHaveProperty("focus-border-color");
+      // Written by hand in a file of this format, it is a name like any other
+      importThenExport({ version: 2, appearance: { "focus-border-color": "red" } }, null);
+      expect(configMgr._settingsProps.appearance["focus-border-color"]).toBe("red");
+    });
+  });
+
+  it("lists what it can't use, by file, until the file is right (forge-43j7)", () => {
+    const imported = (settingsProps, keybindingsProps, mtimes) => {
+      configMgr._settingsProps = settingsProps;
+      configMgr._keybindingsProps = keybindingsProps;
+      Object.assign(configMgr._mtimes, mtimes);
+      configSync.importAll();
+      return configSync.problems;
+    };
+    expect(
+      imported(
+        { behavior: { "auto-split-enable": true }, appearence: {} },
+        { bindings: { "window-swap-left": "<Super>h" } }
+      )
+    ).toEqual([
+      { file: "settings.json", ignored: ["behavior.auto-split-enable", "appearence"] },
+      { file: "keybindings.json", ignored: ["bindings.window-swap-left"] },
+    ]);
+    // Also at the next login, which has nothing to import
+    configSync.destroy();
+    configSync = new ConfigSync({ configMgr, settings, kbdSettings });
+    configSync.init();
+    expect(configSync.problems).toHaveLength(2);
+    expect(imported({ version: "2" }, { version: 2 })).toEqual([
+      { file: "settings.json", ignored: ["version"] },
+    ]);
+    // Not imported at all; and no file, which is no problem
+    expect(imported({ behavior: [] }, null, { keybindings: null })).toEqual([
+      { file: "settings.json", ignored: [] },
+    ]);
+    expect(imported({ version: 2 }, { version: 2 }, { keybindings: 1 })).toEqual([]);
+  });
+
+  it("writes the first change after a reload to the file (forge-zdzt)", () => {
+    configMgr.hasPortableConfig = () => true;
+    settings.set_uint("window-gap-size", 12);
+    configSync.exportAll();
+    configMgr._settingsProps = { version: 2, appearance: { "window-gap-size": 14 } };
+    configMgr._mtimes.settings += 100;
+    configSync.importAll();
+
+    settings.set_uint("window-gap-size", 2);
+    configSync._autoExport();
+
+    expect(configMgr._settingsProps.appearance["window-gap-size"]).toBe(2);
   });
 
   describe("no export when config not loaded", () => {

@@ -36,6 +36,10 @@ is deliberate: it costs no exception on the hot path, and records which API arri
   `custom_frame_extents`), and Mutter's own constraints convert them with `client_rect_to_frame_rect`;
   `getMinFrameSize` does the same.
 
+- `monitors-changing`, `get_monitors` and `get_logical_monitors` of the monitor manager, and a
+  monitor's connector: **public from 49** (`Compat.monitorConnectors`). Until 49.5 a logical
+  monitor can list a monitor that is gone in place of the one there now.
+
 ## Adding a new shim
 
 1. Add an exported function to `compat.js` with version dispatch.

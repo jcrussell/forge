@@ -37,9 +37,14 @@ that changes a default reaches everyone who didn't change it.
   exception: a Preferences row stores the default value, which stays until a Reset, an export or an
   import clears it (`clearStoredDefaults`).
 - **Never overwrite what couldn't be read.** Forge falls back to the defaults. It backs up a
-  malformed `rules.json` before writing it, and doesn't write an unreadable `overrides.css`. The next
-  export still overwrites a `settings.json` or `keybindings.json` that Forge refused to import
-  (forge-sxir).
+  malformed `rules.json` before writing it, and doesn't write an unreadable `overrides.css`.
+  Auto-sync leaves a `settings.json` or `keybindings.json` that Forge refused to import alone, also
+  after a restart (`config-sync-mtimes` marks it), until it imports or the user exports by hand. It
+  skips a file edited by hand only once: the second change after the edit writes over it. What an
+  export finds in the file and can't use (`_unusableEntries`) it writes back.
+- **Say what was ignored.** `notifyConfigProblems` (`lib/extension/config-notice.js`) shows one
+  notification at each login and on reload for all the JSON files, until they are right. It
+  doesn't repeat itself when GNOME turns Forge off and on during the session.
 
 ## Changing a file's layout
 
@@ -55,7 +60,9 @@ the rest of the code knows only the current paths.
   works can move unchanged, as `settings.json` and `keybindings.json` do.
 - **What it does with a converted file.** It renames the old one aside in its own directory
   (`<name>.migrated`, or `.bak` if it couldn't be read), never over an earlier one, so deleting the new file means "back to
-  defaults". A file already at the new path wins, and the old one is set aside unread.
+  defaults". A file already at the new path wins, and the old one is set aside unread. The
+  exception is a `settings.json` or `keybindings.json` at the old path that Forge synced last, which
+  an older Forge exported after a downgrade: that one wins.
 - **What it reports.** Old files the user should look at, in a notification from the shell or a
   toast in Preferences.
 - **Telling a removed default from a new one.** A default missing from an old copy was either
@@ -86,6 +93,5 @@ too: `.window-tabbed-border.window-tabbed-bg`.
 **Two processes write the file.** Preferences writes it and bumps `css-updated`, and the shell then
 reloads St. The shell writes only `focus-border-radius` and `tabbed-tab-margin`
 (`syncSettingsToCss()`, at `enable()` and when either key changes), so a value set by `gsettings`
-or a `settings.json` import reaches the stylesheet without Preferences. The shell re-reads the
-file before writing. Preferences doesn't: it writes from the copy it loaded when it opened, so a
-hand edit made meanwhile is lost on its next save.
+or a `settings.json` import reaches the stylesheet without Preferences. Both re-read the file before
+each edit, so neither drops what the other, or the user, wrote meanwhile.

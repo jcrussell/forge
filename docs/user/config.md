@@ -6,7 +6,8 @@ Forge can mirror your settings to `settings.json` and your keybindings to `keybi
 and export.
 
 - **Export:** Preferences → Portability → Export current settings. This also turns on **Auto-sync changes**,
-  which rewrites the files whenever a setting changes.
+  which rewrites the files whenever a setting changes. It leaves alone a file
+  that Forge couldn't import, until you correct it and reload, or export over it.
 - **Reload:** `Super+Shift+r` re-reads all three JSON files and applies the window rules to the open windows.
   Preferences → Portability → Import from files re-reads only `settings.json` and `keybindings.json`. Neither
   reloads the stylesheet or rebuilds the tree.
@@ -20,8 +21,11 @@ To move a setup to another machine, export, copy the `*.json` files to the same 
 
 Each file holds only what you changed from Forge's defaults, so a later release's defaults still reach you.
 
-Importing a file makes Forge match it: a setting or binding it doesn't list goes back to its default. A binding
-whose value isn't a list is skipped, and a file that isn't in the format Forge writes isn't imported at all.
+Importing a file makes Forge match it: a setting or binding it doesn't list goes back to its default. Forge skips
+a name it doesn't know and leaves it in the file. It also skips a value the setting can't hold, which stays until
+the setting has a value to write there. A file that isn't in the format Forge writes isn't imported at all.
+
+At login and on reload, a notification says what Forge can't use in the three files.
 
 This describes files marked `"version": 2`. [Older files](upgrading.md#settings-and-keybindings-files) change
 only what they list.

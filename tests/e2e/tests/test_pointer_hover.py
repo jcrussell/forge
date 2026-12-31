@@ -189,6 +189,21 @@ def test_menu_of_an_app_stays_open(desk, tiles):
     )
 
 
+def test_held_button_keeps_the_focus(desk, tiles):
+    """A button pressed on one tile and held over the next, as when selecting text, leaves
+    the focus, and so does its release. The next tile the pointer enters takes it."""
+    left, middle, right = tiles
+    desk.sp.simulate_mouse_button(1, True)
+    try:
+        desk.hover(middle)
+        assert desk.stays(_focus(desk)) == left["title"]
+    finally:
+        desk.sp.simulate_mouse_button(1, False)
+    assert desk.stays(_focus(desk)) == left["title"]
+    desk.hover(right)
+    desk.expect_focus(right, "the pointer moved onto it with no button down")
+
+
 def test_workspace_switch_under_a_still_pointer(desk, tiles, restore_settings, launch_window):
     """After a workspace switch the window that had the focus there has it again, not the
     one under the pointer. Then the pointer moves on and focuses as before."""

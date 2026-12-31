@@ -8,7 +8,7 @@
 import { vi } from "vitest";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { _parentActor } from "../gnome/St.js";
-import { Workspace, Rectangle } from "../gnome/Meta.js";
+import { Workspace, Rectangle, crash } from "../gnome/Meta.js";
 import { addSignalSupport, JS_EMITTER } from "./signalMixin.js";
 
 /**
@@ -20,12 +20,16 @@ export const DEFAULT_MONITOR_GEOMETRY = { x: 0, y: 0, width: 1920, height: 1080 
  * Create a mock display object
  * @param {Object} options - Configuration options
  * @param {number} [options.monitorCount=1] - Number of monitors
+ * @param {(string | string[])[]} [options.connectors] - The connector of each monitor, or the
+ *   connectors of one that mirrors several; by default DP-1, DP-2, ...
  * @param {Object[]} [options.monitorGeometries] - Array of monitor geometries
  * @param {Function} [options.getFocusWindow] - Custom get_focus_window implementation
  * @returns {Object} Mock display object
  */
 export function createMockDisplay(options = {}) {
   const { monitorCount = 1, monitorGeometries = null, getFocusWindow = () => null } = options;
+  const connectors =
+    options.connectors ?? Array.from({ length: monitorCount }, (_, i) => `DP-${i + 1}`);
 
   // Generate geometries for each monitor if not provided
   const geometries =
@@ -38,8 +42,10 @@ export function createMockDisplay(options = {}) {
     }));
 
   const display = {
+    // Test hook: the connectors of the monitors there are (changeMonitors)
+    _connectors: connectors,
     get_workspace_manager: vi.fn(),
-    get_n_monitors: vi.fn(() => monitorCount),
+    get_n_monitors: vi.fn(() => display._connectors.length),
     get_focus_window: vi.fn(getFocusWindow),
     get_current_monitor: vi.fn(() => 0),
     get_current_time: vi.fn(() => 12345),
@@ -68,11 +74,60 @@ export function createMockDisplay(options = {}) {
     }),
     get_monitor_scale: vi.fn(() => 1),
     get_primary_monitor: vi.fn(() => 0),
-    get_monitor_neighbor_index: vi.fn(() => -1),
+    get_monitor_neighbor_index: vi.fn((index) => {
+      if (index < 0 || index >= display.get_n_monitors())
+        crash(`get_monitor_neighbor_index(${index})`);
+      return -1;
+    }),
     get_tab_list: vi.fn(() => []),
     sort_windows_by_stacking: vi.fn((windows) => windows),
   };
   return addSignalSupport(display, "Meta.Display");
+}
+
+/**
+ * Create a mock monitor manager (global.backend.get_monitor_manager()). A connector keeps
+ * its Meta.Monitor object from one configuration to the next.
+ * @param {Object} display - The mock display, whose connectors it has
+ * @returns {Object} Mock monitor manager
+ */
+export function createMockMonitorManager(display) {
+  const known = new Map();
+  const monitor = (connector) => {
+    if (!known.has(connector)) known.set(connector, { get_connector: () => connector });
+    return known.get(connector);
+  };
+  const manager = {
+    get_monitors: vi.fn(() => display._connectors.flat().map(monitor)),
+    get_logical_monitors: vi.fn(() =>
+      display._connectors.map((connector, i) => ({
+        get_number: () => i,
+        get_monitors: () => [connector].flat().map(monitor),
+      }))
+    ),
+  };
+  return addSignalSupport(manager, "Meta.MonitorManager");
+}
+
+/**
+ * The monitors change to those on `connectors`, as Mutter tells of it (GNOME 49 to 51):
+ * monitors-changing with every window still where it was, each window's move in the order of
+ * `moves`, monitors-changed, then the new work areas. Mutter can tell of a window that
+ * stays on its monitor too. With no monitor left the windows are on none, untold.
+ * @param {(string | string[])[]} connectors
+ * @param {[Object, number][]} moves - Each window and the monitor it is on afterwards
+ */
+export function changeMonitors(connectors, moves) {
+  const { display } = global;
+  const manager = global.backend.get_monitor_manager();
+  display._connectors = connectors;
+  manager.emit("monitors-changing", manager);
+  for (const [metaWindow, monitor] of moves) {
+    metaWindow._monitor = monitor;
+    if (monitor >= 0) display.emit("window-entered-monitor", display, monitor, metaWindow);
+  }
+  manager.emit("monitors-changed", manager);
+  display.emit("workareas-changed", display);
 }
 
 /**
@@ -301,6 +356,8 @@ export function installGnomeGlobals(options = {}) {
   // Install globals
   global.display = display;
   global.workspace_manager = workspaceManager;
+  const monitorManager = createMockMonitorManager(display);
+  global.backend = { get_monitor_manager: () => monitorManager };
   // Shell window-manager (minimize/unminimize/show-tile-preview signals).
   global.window_manager = addSignalSupport({}, "Shell.WM");
 
@@ -335,6 +392,7 @@ export function installGnomeGlobals(options = {}) {
     vi.clearAllTimers();
     delete global.display;
     delete global.workspace_manager;
+    delete global.backend;
     delete global.window_manager;
     delete global.window_group;
     delete global.stage;

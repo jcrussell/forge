@@ -79,6 +79,19 @@ export function source_remove(id) {
   return true;
 }
 
+export class Variant {
+  constructor(type, value) {
+    this._type = type;
+    this._value = value;
+  }
+  get_type_string() {
+    return this._type;
+  }
+  recursiveUnpack() {
+    return this._value;
+  }
+}
+
 export const Source = {
   remove: (id) => true,
 };
@@ -113,6 +126,7 @@ export default {
   idle_add,
   source_remove,
   Source,
+  Variant,
   mkdir_with_parents,
   get_monotonic_time,
 };

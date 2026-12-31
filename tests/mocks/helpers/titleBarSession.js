@@ -35,6 +35,7 @@ const EVENTS = Object.entries({
   destroyLate: 2,
   focus: 4,
   click: 2,
+  closeTab: 2,
   move: 5,
   swap: 3,
   swapLast: 1,
@@ -246,6 +247,13 @@ export function runTitleBarSession(seed, { steps = 40, onSettled = () => {} } = 
       const strip = node && stripOf(wm.tree, node.parentNode);
       const tab = strip?.visible && tabOf(wm.tree, node);
       if (tab && strip.contains(tab)) tab.get_child_at_index(1).emit("clicked");
+    },
+    // Also of a window that plays its close animation: its tab is still there
+    closeTab: () => {
+      const node = wm.tree.findNode(pick([...metas, ...closing]));
+      const tab = node && tabOf(wm.tree, node);
+      const closeButton = tab?.get_child_at_index(2);
+      closeButton?.emit("clicked", closeButton);
     },
     move: () => command("Move", { direction: pick(DIRECTIONS) }),
     swap: () => command("Swap", { direction: pick(DIRECTIONS) }),

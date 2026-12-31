@@ -14,10 +14,14 @@ const rule = (wmClass) => ({ wmClass, mode: "float" });
 
 /** In-memory files by path; a path never written doesn't exist. */
 let disk;
-function onDisk(path, content, { symlink = false } = {}) {
+function onDisk(path, content, { symlink = false, mtime = 0 } = {}) {
   const file = memoryFile(path, content);
   file.symlink = symlink;
-  file.query_info = vi.fn(() => ({ get_is_symlink: () => file.symlink }));
+  file.query_info = vi.fn(() => ({
+    get_is_symlink: () => file.symlink,
+    get_attribute_uint64: () => Math.floor(mtime),
+    get_attribute_uint32: () => Math.round((mtime % 1) * 1000000),
+  }));
   file.get_parent = () => fileAt(path.slice(0, path.lastIndexOf("/")));
   file.move = vi.fn((dest) => {
     onDisk(dest.get_path(), file.content(), { symlink: file.symlink });
@@ -112,6 +116,47 @@ describe("migrateConfig", () => {
     expect(contentAt(`${conf}/${name}`)).toBe("new");
     expect(contentAt(`${conf}/${oldPath}.migrated`)).toBe("old");
     expect(setAside).toEqual([`${conf}/${oldPath}.migrated`]);
+  });
+
+  // An older Forge, after a downgrade, exports to the old path and records it (forge-87rd).
+  it.each(["settings", "keybindings"])("the %s.json an older Forge synced last wins", (name) => {
+    onDisk(`${conf}/config/${name}.json`, "exported after the downgrade", { mtime: 5.2 });
+    onDisk(`${conf}/${name}.json`, "from before", { mtime: 5.1 });
+    const settings = new Settings();
+    settings.set_uint("config-version", 1);
+    settings.set_string("config-sync-mtimes", JSON.stringify({ [name]: 5200000 }));
+
+    const { setAside } = run(settings);
+
+    expect(contentAt(`${conf}/${name}.json`)).toBe("exported after the downgrade");
+    expect(contentAt(`${conf}/${name}.json.migrated`)).toBe("from before");
+    expect(contentAt(`${conf}/config/${name}.json`)).toBeUndefined();
+    expect(setAside).toEqual([`${conf}/${name}.json.migrated`]);
+  });
+
+  // v2026.11 records the old-path file at every start, downgrade or not.
+  it("on the first upgrade a settings.json the user put at the new path wins", () => {
+    onDisk(`${conf}/config/settings.json`, "this machine's", { mtime: 5 });
+    onDisk(`${conf}/settings.json`, "from the dotfiles", { mtime: 9 });
+    const settings = new Settings();
+    settings.set_string("config-sync-mtimes", JSON.stringify({ settings: 5000000 }));
+
+    const { setAside } = run(settings);
+
+    expect(contentAt(`${conf}/settings.json`)).toBe("from the dotfiles");
+    expect(setAside).toEqual([`${conf}/config/settings.json.migrated`]);
+  });
+
+  it("an old-layout settings.json from elsewhere does not win, however new", () => {
+    onDisk(`${conf}/config/settings.json`, "a stale checkout", { mtime: 9 });
+    onDisk(`${conf}/settings.json`, "the user's", { mtime: 5 });
+    const settings = new Settings();
+    settings.set_uint("config-version", 1);
+    settings.set_string("config-sync-mtimes", JSON.stringify({ settings: 5000000 }));
+
+    run(settings);
+
+    expect(contentAt(`${conf}/settings.json`)).toBe("the user's");
   });
 
   it("never overwrites an earlier set-aside copy", () => {

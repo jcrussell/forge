@@ -5,6 +5,8 @@ import { Settings as MockSettings } from "../../mocks/gnome/Gio.js";
 
 // The order enable() touches the config files in.
 const fileOrder = vi.hoisted(() => []);
+/** What Forge can't use in the config files. */
+const problems = vi.hoisted(() => []);
 
 // Stub the managers so enable() runs to the end; this test is about the signal
 // handlers extension.js itself connects.
@@ -34,6 +36,7 @@ vi.mock("../../../lib/extension/extension-theme-manager.js", () => ({
 }));
 vi.mock("../../../lib/shared/config-sync.js", () => ({
   ConfigSync: class {
+    problems = problems;
     init() {
       fileOrder.push("import");
     }
@@ -108,6 +111,25 @@ describe("ForgeExtension signal lifecycle", () => {
     const [title, body] = Main.notify.mock.calls[0];
     expect(title).toContain("~/.config/forge");
     expect(body).toContain("/old/settings.json.migrated\n/old/rules.json.migrated");
+  });
+
+  it("says once what it can't use in the config files, though GNOME enables it again", () => {
+    problems.push({ file: "settings.json", ignored: ["behavior.typo"] });
+    Main.notify.mockClear();
+    const restart = () => {
+      ext.enable();
+      ext.disable();
+    };
+    restart();
+    restart();
+    expect(Main.notify).toHaveBeenCalledOnce();
+    expect(Main.notify.mock.calls[0][1]).toContain("behavior.typo");
+
+    problems.push({ file: "keybindings.json", ignored: [] });
+    restart();
+    problems.length = 0;
+    expect(Main.notify).toHaveBeenCalledTimes(2);
+    expect(Main.notify.mock.calls[1][1]).toMatch(/^keybindings.json: [^\n]*$/);
   });
 
   it("ignores a session update after disable()", () => {

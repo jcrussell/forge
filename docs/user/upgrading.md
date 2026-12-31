@@ -25,7 +25,8 @@ Forge moves your files the next time it starts:
 
 `settings.json` and `keybindings.json` move. The other two are converted, and the old file is renamed
 `.migrated` where it is and not read again. If a file is already at the new
-path, that one wins and the old one is set aside unread. An earlier `.migrated` file is kept, and the next one
+path, that one wins and the old one is set aside unread; a `settings.json` or `keybindings.json`
+that an older Forge exported after a downgrade is the exception, and replaces the newer Forge's file. An earlier `.migrated` file is kept, and the next one
 is `.migrated.2`.
 
 When Forge leaves a file you should look at, it lists it in a notification, or in Preferences if that opens

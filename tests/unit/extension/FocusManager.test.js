@@ -119,6 +119,25 @@ describe("FocusManager", () => {
       expect(focusSpy).toHaveBeenCalledWith(12345);
     });
 
+    // forge-lcdu: a button held in a menu that lies over the next tile
+    it.each([1, 2, 3, 4, 5])("leaves the focus while button %i is held", (button) => {
+      const LOCK_AND_NUM_LOCK = 2 | 16;
+      const poll = (x, buttons = 0) => {
+        global.get_pointer.mockReturnValue([x, 540, LOCK_AND_NUM_LOCK | buttons]);
+        wm()._focusWindowUnderPointer();
+      };
+      poll(480);
+      const focusSpy = vi.spyOn(right, "focus");
+
+      poll(1440, 1 << (7 + button));
+      poll(1440); // released
+      expect(focusSpy).not.toHaveBeenCalled();
+
+      poll(480);
+      poll(1440);
+      expect(focusSpy).toHaveBeenCalledWith(12345);
+    });
+
     it("keeps a new window's focus when the layout shifts under a still pointer", () => {
       wm()._focusWindowUnderPointer(); // pointer over left
       ctx.display.focus_window = other; // a new window opens and takes focus
