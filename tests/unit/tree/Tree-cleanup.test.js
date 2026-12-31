@@ -5,6 +5,7 @@ import {
   createMockWindow,
   createTreeFixture,
   getWorkspaceAndMonitor,
+  stripOf,
 } from "../../mocks/helpers/index.js";
 import { MotionDirection } from "../../mocks/gnome/Meta.js";
 import { Bin } from "../../mocks/gnome/St.js";
@@ -16,7 +17,7 @@ import { Bin } from "../../mocks/gnome/St.js";
  * - All windows in a container are closed
  * - Container has only one child remaining
  * - Parent layout adjustments after child removal
- * - cleanTree() behavior
+ * - render() leaving the structure to the operations
  */
 describe("Tree Cleanup and Container Management", () => {
   let ctx;
@@ -26,8 +27,6 @@ describe("Tree Cleanup and Container Management", () => {
       fullExtWm: true,
       settings: { "auto-exit-tabbed": true },
     });
-    // Setup currentMonWsNode for tests
-    ctx.extWm.currentMonWsNode = ctx.tree.nodeWorkpaces[0].getNodeByType(NODE_TYPES.MONITOR)[0];
   });
 
   describe("removeNode - Basic Removal", () => {
@@ -218,32 +217,26 @@ describe("Tree Cleanup and Container Management", () => {
       expect(container.childNodes).toHaveLength(2);
     });
 
-    // Bug #3 (forge): a STACKED CON now owns node.decoration (an St.BoxLayout in
-    // global.window_group) and tab actors, exactly like TABBED. removeChild()
-    // only tore down the decoration when node.isTabbed(), so removing a STACKED
-    // container leaked the decoration / left a ghost header column. removeChild
-    // must destroy + null the decoration for STACKED containers too.
-    it("should destroy and null a removed STACKED container's decoration", () => {
+    // Bug #3 (forge): a removed STACKED container left a ghost header column.
+    it("should destroy a removed STACKED container's strip", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
       const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
       container.layout = LAYOUT_TYPES.STACKED;
-
-      const window1 = createMockWindow();
-      const window2 = createMockWindow();
-      ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, window1);
-      ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, window2);
-
-      // A CON builds its decoration in the Node constructor.
-      const decoration = container.decoration;
-      expect(decoration).toBeTruthy();
-      const destroySpy = vi.spyOn(decoration, "destroy");
+      [1, 2].forEach((id) => {
+        const window = createMockWindow({ id });
+        ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, window).mode = "TILE";
+      });
+      ctx.tree.processNode(ctx.tree);
+      const strip = stripOf(ctx.tree, container);
+      expect(global.window_group.contains(strip)).toBe(true);
 
       // Directly remove the STACKED container from its parent.
       monitor.removeChild(container);
+      ctx.tree.processNode(ctx.tree);
 
-      expect(destroySpy).toHaveBeenCalled();
-      expect(container.decoration).toBeNull();
+      expect(global.window_group.contains(strip)).toBe(false);
+      expect(stripOf(ctx.tree, container)).toBeNull();
     });
 
     it("should not auto-exit tabbed when setting is disabled", () => {
@@ -414,38 +407,7 @@ describe("Tree Cleanup and Container Management", () => {
     });
   });
 
-  describe("cleanTree - Orphan Container Removal", () => {
-    it("should remove empty containers", () => {
-      const { monitor } = getWorkspaceAndMonitor(ctx);
-
-      // Create empty container directly (bypassing normal flow)
-      const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
-      // Don't add any children
-
-      // Manually remove all children to make it empty
-      while (container.childNodes.length > 0) {
-        container.removeChild(container.firstChild);
-      }
-
-      ctx.tree.cleanTree();
-
-      expect(monitor.childNodes).not.toContain(container);
-    });
-
-    it("should not remove containers with children", () => {
-      const { monitor } = getWorkspaceAndMonitor(ctx);
-
-      const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
-      const window = createMockWindow();
-      ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, window);
-
-      ctx.tree.cleanTree();
-
-      expect(monitor.childNodes).toContain(container);
-    });
-  });
-
-  describe("cleanTree - Nested Container Flattening", () => {
+  describe("flattenChains - Nested Container Flattening (forge-90vk)", () => {
     it("should flatten nested single-child containers", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
@@ -459,7 +421,7 @@ describe("Tree Cleanup and Container Management", () => {
       const window = createMockWindow();
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container2);
 
       // The nested CON[CON[WINDOW]] should become CON[WINDOW]
       // container1 should contain the window directly
@@ -479,7 +441,7 @@ describe("Tree Cleanup and Container Management", () => {
       const window = createMockWindow();
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container2);
 
       // After flattening, the remaining container should have VSPLIT layout
       if (
@@ -501,7 +463,7 @@ describe("Tree Cleanup and Container Management", () => {
       const window = createMockWindow();
       ctx.tree.createNode(container3.nodeValue, NODE_TYPES.WINDOW, window);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container3);
 
       // Should flatten to a simpler structure
       const allCons = ctx.tree.getNodeByType(NODE_TYPES.CON);
@@ -524,7 +486,7 @@ describe("Tree Cleanup and Container Management", () => {
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window1);
       ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, window2);
 
-      ctx.tree.cleanTree();
+      ctx.tree.flattenChains(container2);
 
       // The windows should still be grouped together (either in container1 or container2)
       // After flattening, the parent will contain the windows directly or still have container2
@@ -535,53 +497,33 @@ describe("Tree Cleanup and Container Management", () => {
     });
   });
 
-  describe("cleanTree - mutation return value + render re-apply (forge-tdap)", () => {
-    it("returns true when it flattens a nested single-child container", () => {
+  describe("render leaves the structure to the operations", () => {
+    it("lays the tree out once and takes no node out of it", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
-
-      const container1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
-      const container2 = ctx.tree.createNode(container1.nodeValue, NODE_TYPES.CON, new Bin());
-      ctx.tree.createNode(container2.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
-
-      // Flatten-only mutation (no orphan/invalid removal) must still report it changed.
-      expect(ctx.tree.cleanTree()).toBe(true);
-    });
-
-    it("returns false when the tree needs no cleanup", () => {
-      const { monitor } = getWorkspaceAndMonitor(ctx);
-
-      const container1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
-      ctx.tree.createNode(container1.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
-
-      // Settle any pre-existing structure, then a steady-state pass mutates nothing.
-      ctx.tree.cleanTree();
-      expect(ctx.tree.cleanTree()).toBe(false);
-    });
-
-    // render()'s control flow: re-layout exactly once iff cleanTree() reports a
-    // mutation. Stub the layout passes so this exercises the gate in isolation
-    // (a hand-built nested tree isn't fully renderable). apply() is non-recursive,
-    // so its call count equals the number of layout passes render() performed.
-    it("render() re-applies layout when cleanTree reports a mutation", () => {
+      const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      ctx.tree.createNode(container.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
       vi.spyOn(ctx.tree, "processNode").mockImplementation(() => {});
       const applySpy = vi.spyOn(ctx.tree, "apply").mockImplementation(() => {});
-      vi.spyOn(ctx.tree, "cleanTree").mockReturnValue(true);
-
-      ctx.tree.render();
-
-      // Initial pass + one re-layout because cleanTree() reported a mutation
-      // (the flatten-only case previously skipped this, leaving stale renderRects).
-      expect(applySpy).toHaveBeenCalledTimes(2);
-    });
-
-    it("render() applies layout once when cleanTree reports no mutation", () => {
-      vi.spyOn(ctx.tree, "processNode").mockImplementation(() => {});
-      const applySpy = vi.spyOn(ctx.tree, "apply").mockImplementation(() => {});
-      vi.spyOn(ctx.tree, "cleanTree").mockReturnValue(false);
 
       ctx.tree.render();
 
       expect(applySpy).toHaveBeenCalledTimes(1);
+      expect(monitor.childNodes).toEqual([container]);
+    });
+
+    it("gives an empty container no space, should one be left in the tree", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const node = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, createMockWindow());
+      node.mode = WINDOW_MODES.TILE;
+      ctx.tree.render();
+      const alone = { ...node.rect };
+      expect(alone.width).toBeGreaterThan(0);
+
+      ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
+      ctx.tree.render();
+
+      expect({ ...node.rect }).toEqual(alone);
+      expect(ctx.tree.verifyIntegrity().map((v) => v.rule)).toContain("empty-con");
     });
   });
 
@@ -597,7 +539,7 @@ describe("Tree Cleanup and Container Management", () => {
       ctx.tree.removeNode(node1);
 
       // Tree should still be valid
-      expect(ctx.tree.nodeWorkpaces[0]).toBeDefined();
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0]).toBeDefined();
       expect(monitor.childNodes).toContain(node2);
       expect(node2.parentNode).toBe(monitor);
     });
@@ -629,11 +571,11 @@ describe("Tree Cleanup and Container Management", () => {
 
       // Monitor should be empty but still valid
       expect(monitor.childNodes).toHaveLength(0);
-      expect(ctx.tree.nodeWorkpaces[0]).toBeDefined();
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0]).toBeDefined();
     });
   });
 
-  describe("resetSiblingPercent", () => {
+  describe("resetShares", () => {
     it("should reset all sibling percents to 0", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
@@ -649,7 +591,7 @@ describe("Tree Cleanup and Container Management", () => {
       node2.percent = 0.3;
       node3.percent = 0.2;
 
-      ctx.tree.resetSiblingPercent(container);
+      ctx.tree.resetShares(container);
 
       expect(node1.percent).toBe(0);
       expect(node2.percent).toBe(0);

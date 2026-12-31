@@ -24,9 +24,8 @@ make e2e-test      # e2e tests: real GNOME Shell in Docker
 make check         # ruff, Prettier, ESLint, typecheck, unit tests
 ```
 
-How to write tests that can fail: [tests/README.md](tests/README.md) (unit) and
-[tests/e2e/README.md](tests/e2e/README.md) (e2e). To find your way around the code,
-start at [docs/](docs/README.md#developer-reference).
+How to write tests that can fail: [testing.md](docs/dev/testing.md). To find your way
+around the code, start at [docs/](docs/README.md#developer-reference).
 
 ## Style
 
@@ -76,7 +75,7 @@ wrong way is reimplemented.
   | Layout or structure is wrong              | tree mutations in `tree.js` ([architecture.md](docs/dev/architecture.md)) |
   | New user action                           | command dispatch ([architecture.md](docs/dev/architecture.md#command-dispatch-flow)) |
   | Signals, timers, actors                   | tracked IDs released in `disable()` ([hazards.md](docs/dev/hazards.md)) |
-  | Per-user behavior                         | GSettings or the config files ([architecture.md](docs/dev/architecture.md#configuration-sources)) |
+  | Per-user behavior                         | GSettings or the config files ([config.md](docs/dev/config.md)) |
 
 - **Fix it at the right layer.** A tree bug gets fixed in the tree, not
   special-cased in a command handler or a signal callback.
@@ -88,8 +87,8 @@ wrong way is reimplemented.
 ### 3. Correctness
 
 - The new tests fail without your change and pass with it. Use a unit test that drives
-  real `lib/` code ([tests/README.md](tests/README.md)), or an e2e test when the bug
-  only shows in a real shell ([what belongs there](tests/e2e/README.md#what-belongs-here)).
+  real `lib/` code, or an e2e test when the bug only shows in a real shell
+  ([testing.md](docs/dev/testing.md#unit-or-e2e)).
 - `make check` passes. The pre-commit hook formats and lints staged files and runs
   related tests; the pre-push hook runs `make check` on the working tree, so commit
   or stash unfinished work first. CI also enforces the coverage floor, builds the zip and runs

@@ -25,7 +25,6 @@ describe("Bug forge-mhje: auto-split ignores invalid / already-tracked windows",
   beforeEach(() => {
     ctx = createWindowManagerFixture({ settings: { "auto-split-enabled": true } });
     wm().renderTree = vi.fn();
-    wm().queueEvent = vi.fn();
     wm().postProcessWindow = vi.fn();
   });
 

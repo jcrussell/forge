@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import GLib from "gi://GLib";
 import { createWindowManagerFixture } from "../mocks/helpers/testFixtures.js";
+import { holdFreeze } from "../mocks/helpers/index.js";
 
 let ctx, wm;
 const realIdleAdd = GLib.idle_add;
@@ -36,7 +37,9 @@ function flush() {
  * tree.render() reflowed the sibling tiled windows into the vacated slot mid-drag
  * — exactly the reflow the freeze exists to prevent.
  *
- * Fix: re-check _freezeRender at the top of the idle body. The default GLib mock
+ * Fix: re-check the freeze at the top of the idle body. The freeze is now a tile
+ * drag's MOVE_TILE state (holdFreeze), and a force render a one-shot flag the
+ * next idle consumes. The default GLib mock
  * runs idle_add synchronously, so we defer it and flush manually to reproduce the
  * schedule-time-vs-fire-time gap (mirrors bug-531's harness).
  */
@@ -46,18 +49,18 @@ describe("Bug forge-opsl: a freeze applied after scheduling suppresses the queue
 
     // Unfrozen force render schedules the idle (no re-freeze owed).
     wm.renderTree("focus", true);
-    expect(wm._renderTreeSrcId).not.toBe(0);
+    expect(wm.timers.has("render")).toBe(true);
 
     // A different path freezes AFTER scheduling (grab-op-begin) — it does not
     // cancel the queued idle.
-    wm.freezeRender();
+    holdFreeze(wm);
 
     flush();
 
     // Pre-fix the idle ignored the freeze and reflowed the siblings; post-fix it
     // re-checks _freezeRender and bails before tree.render().
     expect(renderSpy).not.toHaveBeenCalled();
-    expect(wm._renderTreeSrcId).toBe(0);
+    expect(wm.timers.has("render")).toBe(false);
   });
 
   it("still renders normally when no freeze intervenes", () => {
@@ -81,32 +84,32 @@ describe("Bug forge-ds8f: a force render's re-freeze survives a pending idle", (
   it("(a) re-freezes after a force render joins an idle scheduled before the freeze", () => {
     const renderSpy = vi.spyOn(wm.tree, "render");
     wm.renderTree("focus", true); // scheduled unfrozen, before grab-op-begin
-    wm.freezeRender(); // grab-op-begin
+    holdFreeze(wm); // grab-op-begin
 
     wm.renderTree("window-create", true); // joins the pending idle
     flush();
 
     expect(renderSpy).toHaveBeenCalledTimes(1);
-    expect(wm._freezeRender).toBe(true);
+    expect(wm.renderFrozen).toBe(true);
   });
 
   it("(b) does not re-freeze when the freeze ends before the idle fires", () => {
-    wm.freezeRender(); // grab-op-begin
+    holdFreeze(wm); // grab-op-begin
     wm.renderTree("window-create", true);
-    wm.unfreezeRender(); // grab-op-end
+    wm.grab.release(); // grab-op-end
 
     flush();
 
-    expect(wm._freezeRender).toBe(false);
+    expect(wm.renderFrozen).toBe(false);
   });
 
   it("re-freezes after a force render through a freeze (control)", () => {
     const renderSpy = vi.spyOn(wm.tree, "render");
-    wm.freezeRender();
+    holdFreeze(wm);
     wm.renderTree("window-create", true);
     flush();
 
     expect(renderSpy).toHaveBeenCalledTimes(1);
-    expect(wm._freezeRender).toBe(true);
+    expect(wm.renderFrozen).toBe(true);
   });
 });

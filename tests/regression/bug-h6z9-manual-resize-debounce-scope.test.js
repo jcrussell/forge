@@ -5,11 +5,12 @@ import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  nodeGrab,
 } from "../mocks/helpers/index.js";
 import { Rectangle, GrabOp } from "../mocks/gnome/Meta.js";
 
 /**
- * forge-h6z9: the debounced keyboard-resize grab-end (_manualResizeEndId) was a
+ * forge-h6z9: the debounced keyboard-resize grab-end (the manual-resize-end timer) was a
  * single instance-wide timer not scoped to its window/grab.
  *
  * (1) Restart-across-windows: a keyboard resize on window A armed the timer; a
@@ -72,31 +73,31 @@ describe("forge-h6z9: manual resize debounce scoped to its window/grab", () => {
   it("flushes window A's grab when a resize on window B re-arms within the debounce", () => {
     focus(winA);
     wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-    expect(nodeA.grabMode).toBeTruthy();
-    expect(nodeA.initRect).toBeTruthy();
+    expect(nodeGrab(wm(), nodeA).state).toBeTruthy();
+    expect(nodeGrab(wm(), nodeA).initRect).toBeTruthy();
 
     // Focus drifts to B and a second resize fires within the debounce window.
     focus(winB);
     wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
 
     // A's grab state must be flushed, not stranded.
-    expect(nodeA.grabMode).toBeNull();
-    expect(nodeA.initRect).toBeNull();
+    expect(nodeGrab(wm(), nodeA).state).toBeNull();
+    expect(nodeGrab(wm(), nodeA).initRect).toBeNull();
 
     // B is now the one tracked by the pending end.
-    expect(nodeB.grabMode).toBeTruthy();
-    expect(nodeB.initRect).toBeTruthy();
+    expect(nodeGrab(wm(), nodeB).state).toBeTruthy();
+    expect(nodeGrab(wm(), nodeB).initRect).toBeTruthy();
   });
 
   it("_handleGrabOpBegin cancels a pending manual-resize end so it can't fire into a new grab", () => {
     focus(winA);
     wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-    expect(wm()._manualResizeEndId).toBeTruthy();
+    expect(wm().timers.has("manual-resize-end")).toBe(true);
 
     // A real pointer grab begins on the same window <120ms later.
     wm()._handleGrabOpBegin(ctx.display, winA, GrabOp.MOVING);
 
-    expect(wm()._manualResizeEndId).toBeFalsy();
+    expect(wm().timers.has("manual-resize-end")).toBe(false);
   });
 
   // forge-zr6f: the cross product h6z9 left uncovered. Its flush lived inside
@@ -107,15 +108,15 @@ describe("forge-h6z9: manual resize debounce scoped to its window/grab", () => {
     it("clears A's grab state instead of stranding grabMode", () => {
       focus(winA);
       wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-      expect(nodeA.grabMode).toBeTruthy();
+      expect(nodeGrab(wm(), nodeA).state).toBeTruthy();
 
       // User clicks/drags window B within the 120ms debounce. Mutter emits
       // grab-op-begin with focus already moved to B.
       focus(winB);
       wm()._handleGrabOpBegin(ctx.display, winB, GrabOp.MOVING);
 
-      expect(nodeA.grabMode).toBeNull();
-      expect(nodeA.initRect).toBeNull();
+      expect(nodeGrab(wm(), nodeA).state).toBeNull();
+      expect(nodeGrab(wm(), nodeA).initRect).toBeNull();
     });
 
     it("leaves A reachable by move() again (the user-visible symptom)", () => {
@@ -135,19 +136,15 @@ describe("forge-h6z9: manual resize debounce scoped to its window/grab", () => {
       expect(commit).toHaveBeenCalled();
     });
 
-    it("does NOT flush on same-window key auto-repeat (accumulation preserved)", () => {
+    it("a same-window key auto-repeat goes on resizing, with one end pending", () => {
       focus(winA);
-      wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-      const firstInit = nodeA.initRect;
-
-      // Key held: resize() re-enters _handleGrabOpBegin for the SAME window.
-      wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-      wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-
-      // Identity, not equality: a flush would null it and re-anchor to the
-      // already-grown frame, which is the forge-12f/forge-5v6 breakage.
-      expect(nodeA.initRect).toBe(firstInit);
-      expect(nodeA.grabMode).toBeTruthy();
+      const { width } = winA.get_frame_rect();
+      for (let press = 1; press <= 3; press++) {
+        wm().resize(GrabOp.KEYBOARD_RESIZING_E, 10);
+        expect(nodeGrab(wm(), nodeA).state).toBe("KEY_RESIZE");
+        expect(wm().timers.has("manual-resize-end")).toBe(true);
+        expect(winA.get_frame_rect().width).toBe(width + 10 * press);
+      }
     });
   });
 });

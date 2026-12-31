@@ -10,15 +10,14 @@ import {
 /**
  * forge-2s5b / forge-5k87: Meta.WorkspaceManager.reorder_workspace() changes
  * workspace indices WITHOUT emitting workspace-added/removed and WITHOUT
- * per-window workspace-changed, so the tree's index-keyed nodes (ws{n},
- * mo{m}ws{n}) point at the wrong workspaces. Reloading the tree fixed the keys
- * but rebuilt every workspace flat: splits and percents were lost.
+ * per-window workspace-changed. When the tree keyed its nodes by index
+ * (ws{n}, mo{m}ws{n}) they then pointed at the wrong workspaces, and reloading
+ * the tree rebuilt every workspace flat: splits and percents were lost.
  *
- * The workspace signal map holds each node's Meta.Workspace, so a reorder now
- * renames each workspace node and its monitor nodes to the new index and sorts
- * the root's children: every node, layout and percent is kept. When the active
- * index moves, Mutter emits active-workspace-changed BEFORE workspaces-reordered;
- * that handler renames the nodes first, so it never acts on the stale keys.
+ * Each workspace node holds its Meta.Workspace, so a reorder only sorts the
+ * root's children back into index order: every node, layout and percent is
+ * kept. When the active index moves, Mutter emits active-workspace-changed
+ * BEFORE workspaces-reordered; that handler sorts first.
  */
 describe("forge-2s5b: workspaces-reordered keeps the tree", () => {
   let ctx, tree, wm;
@@ -39,8 +38,8 @@ describe("forge-2s5b: workspaces-reordered keeps the tree", () => {
 
   /** ws0's monitor: VSPLIT [A .3, TABBED[B, C] .7] */
   function buildWs0() {
-    const wsNode = tree.findNode("ws0");
-    const monitor = tree.findNode("mo0ws0");
+    const wsNode = tree.workspaceNode(ctx.workspaces[0]);
+    const monitor = tree.monitorNode(ctx.workspaces[0], 0);
     monitor.layout = LAYOUT_TYPES.VSPLIT;
     const a = createWindowNode(tree, monitor, {
       windowOverrides: { workspace: ctx.workspaces[0] },
@@ -53,37 +52,33 @@ describe("forge-2s5b: workspaces-reordered keeps the tree", () => {
     return { wsNode, monitor, a, group };
   }
 
-  it("keeps every node and percent and renames the nodes to the new indices", () => {
+  it("keeps every node and percent and sorts the nodes into the new order", () => {
     const [ws0, ws1, ws2] = ctx.workspaces;
     const { wsNode, monitor, a, group } = buildWs0();
-    const ws1Node = tree.findNode("ws1");
-    const ws2Node = tree.findNode("ws2");
+    const ws1Node = tree.workspaceNode(ws1);
+    const ws2Node = tree.workspaceNode(ws2);
     const reload = vi.spyOn(wm, "reloadTree");
 
     ctx.workspaceManager.reorder_workspace(ws0, 2);
 
     expect(reload).not.toHaveBeenCalled();
     expect(tree.childNodes).toEqual([ws1Node, ws2Node, wsNode]);
-    expect(tree.childNodes.map((n) => n.nodeValue)).toEqual(["ws0", "ws1", "ws2"]);
-    expect(tree.findNode("ws2")).toBe(wsNode);
-    expect(tree.findNode("mo0ws2")).toBe(monitor);
-    expect(tree.findNode("mo0ws0")).toBe(ws1Node.childNodes[0]);
+    expect(tree.childNodes.map((n) => n.nodeValue)).toEqual([ws1, ws2, ws0]);
+    expect(tree.workspaceNode(ws0)).toBe(wsNode);
+    expect(tree.monitorNode(ws0, 0)).toBe(monitor);
     expect(monitor.layout).toBe(LAYOUT_TYPES.VSPLIT);
     expect(monitor.childNodes).toEqual([a, group]);
     expect(group.layout).toBe(LAYOUT_TYPES.TABBED);
     expect([a.percent, group.percent]).toEqual([0.3, 0.7]);
     expect(tree.verifyIntegrity()).toEqual([]);
-    // The signal map follows the workspaces to their new indices
-    const signals = tree.workspaceManager._workspaceSignals;
-    expect([0, 1, 2].map((i) => signals.get(i).workspace)).toEqual([ws1, ws2, ws0]);
   });
 
-  it("renames the nodes before active-workspace-changed acts on them", () => {
+  it("sorts the nodes before active-workspace-changed acts on them", () => {
     const [ws0] = ctx.workspaces;
     const { wsNode } = buildWs0();
     let seen;
     vi.spyOn(wm, "_rehomeStickyWindows").mockImplementation(() => {
-      seen = tree.findNode(`ws${ctx.workspaceManager.get_active_workspace_index()}`);
+      seen = tree.childNodes[ctx.workspaceManager.get_active_workspace_index()];
     });
 
     // ws0 is active, so moving it emits active-workspace-changed first
@@ -105,20 +100,8 @@ describe("forge-2s5b: workspaces-reordered keeps the tree", () => {
     const node = wm.findNodeWindow(metaWindow);
     expect(monitor.contains(node)).toBe(true);
     for (const ws of [ws1, ws2]) {
-      expect(tree.findNode(`mo0ws${ws.index()}`).getNodeByType(NODE_TYPES.WINDOW)).toEqual([]);
+      expect(tree.monitorNode(ws, 0).getNodeByType(NODE_TYPES.WINDOW)).toEqual([]);
     }
-  });
-
-  it("rebuilds the tree when a workspace node has no workspace in the signal map", () => {
-    const [ws0] = ctx.workspaces;
-    tree.workspaceManager.unbindWorkspaceSignals(1);
-    const destroy = vi.spyOn(tree.workspaceManager, "destroy");
-    const reload = vi.spyOn(wm, "reloadTree").mockImplementation(() => {});
-
-    ctx.workspaceManager.reorder_workspace(ws0, 2);
-
-    expect(destroy).toHaveBeenCalled();
-    expect(reload).toHaveBeenCalledWith("workspaces-reordered");
   });
 });
 

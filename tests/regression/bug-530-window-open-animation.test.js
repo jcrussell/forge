@@ -7,6 +7,7 @@ import {
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
 import { Rectangle } from "../mocks/gnome/Meta.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * Bug #530 regression: move() called windowActor.remove_all_transitions()
@@ -98,13 +99,13 @@ describe("Bug #530: first placement preserves the window-open animation", () => 
     const spy = vi.spyOn(meta.get_compositor_private(), "remove_all_transitions");
     const moveResizeSpy = vi.spyOn(meta, "move_resize_frame");
     meta.firstRender = true;
-    meta.forgeAwaitingFirstFrame = true;
+    windowState(meta).awaitingFirstFrame = true;
 
     ctx.tree.render("before-first-frame");
     expect(moveResizeSpy).not.toHaveBeenCalled();
     expect(meta.firstRender).toBe(true);
 
-    meta.forgeAwaitingFirstFrame = false;
+    windowState(meta).awaitingFirstFrame = false;
     ctx.tree.render("window-first-frame");
     expect(moveResizeSpy).toHaveBeenCalled();
     expect(spy).not.toHaveBeenCalled();

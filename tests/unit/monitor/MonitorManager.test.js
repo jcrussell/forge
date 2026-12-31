@@ -1,256 +1,88 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { MonitorManager } from "../../../lib/extension/monitor.js";
-import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
-import { installGnomeGlobals } from "../../mocks/helpers/index.js";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
+import { Workspace } from "../../mocks/gnome/Meta.js";
+import { createTreeFixture } from "../../mocks/helpers/index.js";
 
 /**
- * MonitorManager unit tests
- *
- * Tests for the MonitorManager class which handles monitor-related operations:
- * - addMonitor(): Create monitor nodes for a workspace
- * - getMonitorCount(): Get the number of monitors
- * - getMonitorNode(): Get monitor node by workspace/monitor index
+ * MonitorManager unit tests, on a real Tree:
+ * - addMonitor(): a MONITOR node per monitor under a workspace node, carrying
+ *   its monitor index, split to suit the monitor's shape
  */
 describe("MonitorManager", () => {
-  let monitorManager;
-  let mockTree;
-  let mockExtWm;
-  let ctx;
+  let ctx, tree, monitorManager;
 
-  beforeEach(() => {
-    // Set up GNOME globals with 2 monitors (default geometry: 1920x1080 per monitor)
-    ctx = installGnomeGlobals({
-      display: { monitorCount: 2 },
+  const setup = (monitorGeometries) => {
+    ctx = createTreeFixture({
+      globals: { display: { monitorCount: monitorGeometries.length, monitorGeometries } },
     });
+    tree = ctx.tree;
+    monitorManager = tree._monitorManager;
+  };
+  const landscape = (x) => ({ x, y: 0, width: 1920, height: 1080 });
+  const portrait = (x) => ({ x, y: 0, width: 1080, height: 1920 });
 
-    // Create mock tree
-    mockTree = {
-      _nodes: new Map(),
-      createNode: vi.fn((parentValue, type, nodeValue) => {
-        const node = {
-          nodeValue,
-          nodeType: type,
-          layout: null,
-          actorBin: null,
-        };
-        mockTree._nodes.set(nodeValue, node);
-        return node;
-      }),
-      findNode: vi.fn((nodeValue) => mockTree._nodes.get(nodeValue) || null),
-    };
+  /** A workspace node with no monitors yet */
+  const bareWorkspaceNode = () => {
+    const ws = new Workspace();
+    ws._list = ctx.workspaces;
+    ctx.workspaces.push(ws);
+    const wsNode = new Node(NODE_TYPES.WORKSPACE, ws);
+    tree.appendChild(wsNode);
+    return wsNode;
+  };
 
-    // Create mock WindowManager
-    mockExtWm = {
-      determineSplitLayout: vi.fn(() => LAYOUT_TYPES.HSPLIT),
-      // Mirrors the real helper: portrait (height > width) -> VSPLIT.
-      determineSplitLayoutForRect: vi.fn((rect) =>
-        rect && rect.width < rect.height ? LAYOUT_TYPES.VSPLIT : LAYOUT_TYPES.HSPLIT
-      ),
-    };
-
-    // Create MonitorManager instance
-    monitorManager = new MonitorManager(mockTree, mockExtWm);
-  });
+  beforeEach(() => setup([landscape(0), landscape(1920)]));
 
   afterEach(() => {
     ctx.cleanup();
   });
 
-  describe("getMonitorCount()", () => {
-    it("should return the number of monitors from display", () => {
-      expect(monitorManager.getMonitorCount()).toBe(2);
-      expect(global.display.get_n_monitors).toHaveBeenCalled();
-    });
-
-    it("should return updated count when monitors change", () => {
-      global.display.get_n_monitors.mockReturnValue(3);
-
-      expect(monitorManager.getMonitorCount()).toBe(3);
-    });
-
-    it("should return 1 for single monitor setup", () => {
-      global.display.get_n_monitors.mockReturnValue(1);
-
-      expect(monitorManager.getMonitorCount()).toBe(1);
-    });
-  });
-
   describe("addMonitor()", () => {
-    it("should create monitor node for single monitor", () => {
-      global.display.get_n_monitors.mockReturnValue(1);
+    it("adds one monitor node per monitor, carrying its index", () => {
+      const wsNode = bareWorkspaceNode();
 
-      monitorManager.addMonitor(0);
+      monitorManager.addMonitor(wsNode);
 
-      expect(mockTree.createNode).toHaveBeenCalledWith("ws0", NODE_TYPES.MONITOR, "mo0ws0");
+      expect(wsNode.childNodes.map((n) => [n.nodeType, n.monitorIndex])).toEqual([
+        [NODE_TYPES.MONITOR, 0],
+        [NODE_TYPES.MONITOR, 1],
+      ]);
+      expect(tree.monitorNode(wsNode.nodeValue, 1)).toBe(wsNode.childNodes[1]);
     });
 
-    it("should create monitor nodes for all monitors", () => {
-      global.display.get_n_monitors.mockReturnValue(2);
+    it("gives each monitor node a bin of its own, parented in window_group", () => {
+      const wsNode = bareWorkspaceNode();
 
-      monitorManager.addMonitor(0);
+      monitorManager.addMonitor(wsNode);
 
-      expect(mockTree.createNode).toHaveBeenCalledTimes(2);
-      expect(mockTree.createNode).toHaveBeenCalledWith("ws0", NODE_TYPES.MONITOR, "mo0ws0");
-      expect(mockTree.createNode).toHaveBeenCalledWith("ws0", NODE_TYPES.MONITOR, "mo1ws0");
+      const [m0, m1] = wsNode.childNodes;
+      expect(m0.actorBin).not.toBe(m1.actorBin);
+      for (const node of [m0, m1]) {
+        expect(node.actor).toBe(node.actorBin);
+        expect(tree.findNode(node.nodeValue)).toBe(node);
+        expect(global.window_group.contains(node.actorBin)).toBe(true);
+      }
     });
 
-    it("should set layout on monitor nodes", () => {
-      global.display.get_n_monitors.mockReturnValue(1);
+    it("splits each monitor to suit its own shape (#311)", () => {
+      ctx.cleanup();
+      setup([landscape(0), portrait(1920)]);
 
-      monitorManager.addMonitor(0);
-
-      const monitorNode = mockTree._nodes.get("mo0ws0");
-      expect(monitorNode.layout).toBe(LAYOUT_TYPES.HSPLIT);
+      const [m0, m1] = tree.workspaceNode(ctx.workspaces[0]).childNodes;
+      expect(m0.layout).toBe(LAYOUT_TYPES.HSPLIT);
+      expect(m1.layout).toBe(LAYOUT_TYPES.VSPLIT);
     });
 
-    it("should create actorBin for each monitor node", () => {
-      global.display.get_n_monitors.mockReturnValue(1);
+    it("adds three monitor nodes on each workspace of a three-monitor setup", () => {
+      ctx.cleanup();
+      setup([landscape(0), landscape(1920), landscape(3840)]);
 
-      monitorManager.addMonitor(0);
+      tree.addWorkspace(ctx.workspaceManager.append_new_workspace(false, 0));
 
-      const monitorNode = mockTree._nodes.get("mo0ws0");
-      expect(monitorNode.actorBin).toBeDefined();
-    });
-
-    it("should add actorBin to window_group", () => {
-      global.display.get_n_monitors.mockReturnValue(1);
-
-      monitorManager.addMonitor(0);
-
-      expect(global.window_group.add_child).toHaveBeenCalled();
-    });
-
-    it("should not add duplicate actorBin to window_group", () => {
-      global.display.get_n_monitors.mockReturnValue(1);
-
-      // Simulate actorBin already in window_group
-      const existingBin = {};
-      global.window_group._children.push(existingBin);
-      global.window_group.contains.mockReturnValue(true);
-
-      monitorManager.addMonitor(0);
-
-      // contains() reports the bin already present, so the dedup guard at
-      // monitor.js:69 must skip add_child — otherwise duplicate actors / a
-      // Clutter "actor already has a parent" error.
-      expect(global.window_group.add_child).not.toHaveBeenCalled();
-    });
-
-    it("should use correct naming convention: mo{monitorIndex}ws{workspaceIndex}", () => {
-      global.display.get_n_monitors.mockReturnValue(3);
-
-      monitorManager.addMonitor(2);
-
-      expect(mockTree.createNode).toHaveBeenCalledWith("ws2", NODE_TYPES.MONITOR, "mo0ws2");
-      expect(mockTree.createNode).toHaveBeenCalledWith("ws2", NODE_TYPES.MONITOR, "mo1ws2");
-      expect(mockTree.createNode).toHaveBeenCalledWith("ws2", NODE_TYPES.MONITOR, "mo2ws2");
-    });
-
-    it("should determine split layout per monitor using each monitor's geometry", () => {
-      global.display.get_n_monitors.mockReturnValue(2);
-
-      monitorManager.addMonitor(0);
-
-      // Bug #311: the per-monitor (rect-aware) helper is used, once per monitor.
-      expect(mockExtWm.determineSplitLayoutForRect).toHaveBeenCalledTimes(2);
-      expect(global.display.get_monitor_geometry).toHaveBeenCalledWith(0);
-      expect(global.display.get_monitor_geometry).toHaveBeenCalledWith(1);
-    });
-  });
-
-  describe("getMonitorNode()", () => {
-    beforeEach(() => {
-      // Set up some monitor nodes
-      global.display.get_n_monitors.mockReturnValue(2);
-      monitorManager.addMonitor(0);
-      monitorManager.addMonitor(1);
-    });
-
-    it("should find monitor node by workspace and monitor index", () => {
-      const node = monitorManager.getMonitorNode(0, 0);
-
-      expect(mockTree.findNode).toHaveBeenCalledWith("mo0ws0");
-      expect(node).toBeDefined();
-      expect(node.nodeValue).toBe("mo0ws0");
-    });
-
-    it("should find monitor node on different workspace", () => {
-      const node = monitorManager.getMonitorNode(1, 0);
-
-      expect(mockTree.findNode).toHaveBeenCalledWith("mo0ws1");
-      expect(node.nodeValue).toBe("mo0ws1");
-    });
-
-    it("should find second monitor on workspace", () => {
-      const node = monitorManager.getMonitorNode(0, 1);
-
-      expect(mockTree.findNode).toHaveBeenCalledWith("mo1ws0");
-      expect(node.nodeValue).toBe("mo1ws0");
-    });
-
-    it("should return null for non-existent monitor node", () => {
-      const node = monitorManager.getMonitorNode(99, 0);
-
-      expect(mockTree.findNode).toHaveBeenCalledWith("mo0ws99");
-      expect(node).toBeNull();
-    });
-
-    it("should return null for non-existent monitor index", () => {
-      const node = monitorManager.getMonitorNode(0, 99);
-
-      expect(mockTree.findNode).toHaveBeenCalledWith("mo99ws0");
-      expect(node).toBeNull();
-    });
-  });
-
-  describe("multi-monitor scenarios", () => {
-    it("should handle single monitor setup", () => {
-      global.display.get_n_monitors.mockReturnValue(1);
-
-      monitorManager.addMonitor(0);
-
-      expect(mockTree._nodes.size).toBe(1);
-      expect(mockTree._nodes.has("mo0ws0")).toBe(true);
-    });
-
-    it("should handle dual monitor setup", () => {
-      global.display.get_n_monitors.mockReturnValue(2);
-
-      monitorManager.addMonitor(0);
-
-      expect(mockTree._nodes.size).toBe(2);
-      expect(mockTree._nodes.has("mo0ws0")).toBe(true);
-      expect(mockTree._nodes.has("mo1ws0")).toBe(true);
-    });
-
-    it("should handle triple monitor setup", () => {
-      global.display.get_n_monitors.mockReturnValue(3);
-
-      monitorManager.addMonitor(0);
-
-      expect(mockTree._nodes.size).toBe(3);
-      expect(mockTree._nodes.has("mo0ws0")).toBe(true);
-      expect(mockTree._nodes.has("mo1ws0")).toBe(true);
-      expect(mockTree._nodes.has("mo2ws0")).toBe(true);
-    });
-
-    it("should create monitors for multiple workspaces", () => {
-      global.display.get_n_monitors.mockReturnValue(2);
-
-      monitorManager.addMonitor(0);
-      monitorManager.addMonitor(1);
-      monitorManager.addMonitor(2);
-
-      expect(mockTree._nodes.size).toBe(6);
-      // Workspace 0
-      expect(mockTree._nodes.has("mo0ws0")).toBe(true);
-      expect(mockTree._nodes.has("mo1ws0")).toBe(true);
-      // Workspace 1
-      expect(mockTree._nodes.has("mo0ws1")).toBe(true);
-      expect(mockTree._nodes.has("mo1ws1")).toBe(true);
-      // Workspace 2
-      expect(mockTree._nodes.has("mo0ws2")).toBe(true);
-      expect(mockTree._nodes.has("mo1ws2")).toBe(true);
+      for (const ws of ctx.workspaces) {
+        expect(tree.workspaceNode(ws).childNodes.map((n) => n.monitorIndex)).toEqual([0, 1, 2]);
+      }
+      expect(tree.verifyIntegrity()).toEqual([]);
     });
   });
 });

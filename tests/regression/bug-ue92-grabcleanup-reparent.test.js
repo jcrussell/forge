@@ -18,13 +18,18 @@ import { GrabOp } from "../mocks/gnome/Meta.js";
  * container is no longer on the parentNode chain and never gets its stale
  * initRect cleared. The next tab resize inside that container then anchors on the
  * pre-drag rect (container.initRect || container.rect) and jumps, and the jump is
- * baked in by _normalizeSiblingPercents.
+ * baked in by the shares the resize sets.
  *
  * Fix: record the exact ancestors snapshotted at grab-begin and clear those in
- * cleanup, independent of any reparent.
+ * cleanup, independent of any reparent. The snapshots now live in the grab
+ * (pairInitRects, keyed by node), taken when the resize first reaches a node;
+ * release() drops them whole.
  */
-describe("forge-ue92: _grabCleanup clears the pre-reparent container snapshot", () => {
+describe("forge-ue92: the grab's release clears the pre-reparent container snapshot", () => {
   let ctx;
+
+  // The grab keeps the containers' snapshots, keyed by the container, until it lets go
+  const snapshotOf = (container) => ctx.windowManager.grab.pairInitRects?.get(container) ?? null;
 
   beforeEach(() => {
     ctx = createWindowManagerFixture();
@@ -71,7 +76,21 @@ describe("forge-ue92: _grabCleanup clears the pre-reparent container snapshot", 
     container.appendChild(nodeA);
     container.appendChild(nodeB);
 
+    // The group's neighbour across the edge
+    const nodeC = new Node(NODE_TYPES.WINDOW, createMockWindow({ id: 4003, title: "C" }));
+    nodeC.settings = ctx.tree.settings;
+    nodeC.mode = WINDOW_MODES.TILE;
+    nodeC.percent = 0.5;
+    nodeC.rect = { x: 450, y: 0, width: 450, height: 600 };
+    monitor.appendChild(nodeC);
+
     return { monitor, container, nodeA, nodeB, winA };
+  }
+
+  // Grab tab A's right edge and move it: the resize reaches the container
+  function resizeTab(nodeA, winA) {
+    ctx.windowManager._handleGrabOpBegin(ctx.display, winA, GrabOp.RESIZING_E);
+    expect(ctx.windowManager._handleResizing(nodeA)).toBe(true);
   }
 
   it("clears the original container's initRect after a tab is dragged out", () => {
@@ -79,30 +98,31 @@ describe("forge-ue92: _grabCleanup clears the pre-reparent container snapshot", 
     ctx.display.get_focus_window.mockReturnValue(winA);
 
     // Grab begins while nodeA is still inside the tabbed container.
-    ctx.windowManager._handleGrabOpBegin(ctx.display, winA, GrabOp.RESIZING_E);
-    expect(container.initRect).toBeTruthy(); // container was snapshotted
+    resizeTab(nodeA, winA);
+    expect(snapshotOf(container)).toBeTruthy(); // container was snapshotted
 
     // The drag reparents nodeA OUT of the container (what moveWindowToPointer does
-    // at grab end, before _grabCleanup runs).
-    monitor.appendChild(nodeA);
+    // at grab end, before the grab lets go).
+    ctx.tree.detach(nodeA);
+    ctx.tree.attach(nodeA, monitor);
     expect(nodeA.parentNode).toBe(monitor);
 
-    ctx.windowManager._grabCleanup(nodeA);
+    ctx.windowManager.grab.release();
 
     // The now-detached container's stale snapshot must still be cleared.
-    expect(container.initRect).toBeNull();
+    expect(snapshotOf(container)).toBeNull();
   });
 
   it("still clears the container snapshot on a plain in-place resize (no regression)", () => {
     const { container, nodeA, winA } = buildTabbedWithTwoTabs();
     ctx.display.get_focus_window.mockReturnValue(winA);
 
-    ctx.windowManager._handleGrabOpBegin(ctx.display, winA, GrabOp.RESIZING_E);
-    expect(container.initRect).toBeTruthy();
+    resizeTab(nodeA, winA);
+    expect(snapshotOf(container)).toBeTruthy();
 
     // No reparent this time — cleanup on the still-nested node.
-    ctx.windowManager._grabCleanup(nodeA);
+    ctx.windowManager.grab.release();
 
-    expect(container.initRect).toBeNull();
+    expect(snapshotOf(container)).toBeNull();
   });
 });

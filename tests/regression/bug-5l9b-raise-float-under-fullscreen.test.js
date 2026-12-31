@@ -1,10 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { WINDOW_MODES } from "../../lib/extension/window.js";
-import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
+import {
+  captureTimeouts,
+  createMockWindow,
+  createWindowManagerFixture,
+} from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-5l9b (CI e2e on cc27b2d, F39/GNOME 45): the "focus" handler queues a
- * raise-float event that fires ~220ms later (queueEvent timeout). When it
+ * raise-float event that fires ~220ms later. When it
  * landed after _reconcileFullscreenFloatDemotion() had demoted the focused
  * float (unmake_above + lower), fw.raise() restacked the float back over the
  * fullscreen window WITHOUT setting is_above() — so the reconcile on the next
@@ -12,8 +18,7 @@ import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/i
  * float stayed over the fullscreen surface. Same hole in the untiled-workspace
  * rehome path's float raise.
  *
- * Fix: both raise sites skip a float whose node carries
- * _aboveDemotedForFullscreen.
+ * Fix: both raise sites skip a float whose pin state is DEMOTED.
  */
 describe("forge-5l9b: queued raise-float must not undo the fullscreen demotion", () => {
   let ctx;
@@ -42,7 +47,7 @@ describe("forge-5l9b: queued raise-float must not undo the fullscreen demotion",
     const node = wm().tree.findNode(win);
     node.mode = WINDOW_MODES.FLOAT;
     win.make_above();
-    win._forgeSetAbove = true;
+    windowState(win).pin = PIN.FORGE;
     return { win, node };
   }
 
@@ -50,14 +55,13 @@ describe("forge-5l9b: queued raise-float must not undo the fullscreen demotion",
   // (GLib timeouts don't run in tests, so we invoke it directly — same
   // pattern as bug-d5mm-focus-restack).
   function fireFocusAndGetRaiseFloat(metaWindow) {
-    const captured = [];
-    vi.spyOn(wm(), "queueEvent").mockImplementation((eventObj) => captured.push(eventObj));
+    const captured = captureTimeouts(wm());
     ctx.display.get_focus_window.mockReturnValue(metaWindow);
     metaWindow.emit("focus", metaWindow);
-    const raiseFloat = captured.find((e) => e.name === "raise-float");
+    const raiseFloat = captured.get("raise-float");
     expect(raiseFloat).toBeDefined();
-    vi.mocked(wm().queueEvent).mockRestore();
-    return raiseFloat.callback;
+    vi.mocked(wm().timers.timeout).mockRestore();
+    return raiseFloat;
   }
 
   it("skips raise() for a float demoted under a fullscreen window", () => {
@@ -72,7 +76,7 @@ describe("forge-5l9b: queued raise-float must not undo the fullscreen demotion",
     other.make_fullscreen();
     wm()._reconcileFullscreenFloatDemotion();
     expect(float.win.is_above()).toBe(false);
-    expect(float.node._aboveDemotedForFullscreen).toBe(true);
+    expect(windowState(float.node.nodeValue).pin).toBe(PIN.DEMOTED);
 
     const raiseSpy = vi.spyOn(float.win, "raise");
     raiseFloatCallback();
@@ -100,7 +104,7 @@ describe("forge-5l9b: queued raise-float must not undo the fullscreen demotion",
     wm()._reconcileFullscreenFloatDemotion();
     other.unmake_fullscreen();
     wm()._reconcileFullscreenFloatDemotion();
-    expect(float.node._aboveDemotedForFullscreen).toBeFalsy();
+    expect(windowState(float.node.nodeValue).pin).not.toBe(PIN.DEMOTED);
 
     const raiseFloatCallback = fireFocusAndGetRaiseFloat(float.win);
     const raiseSpy = vi.spyOn(float.win, "raise");

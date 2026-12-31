@@ -60,10 +60,24 @@ def _fullscreen_stacked_above_float(shell_proxy) -> str:
     )
 
 
-def _above_ids(shell_proxy) -> list:
-    return shell_proxy.eval(
-        "(function(){" + _NORMAL_WINS + "return JSON.stringify("
-        "wins.filter(w=>w.is_above()).map(w=>String(w.get_id())));})();"
+def test_a_minimized_fullscreen_window_covers_no_float(shell_proxy, restore_settings, two_windows):
+    """The float is on top again once the fullscreen window is minimized (forge-mbsq)."""
+    restore_settings.set_float_always_on_top(True)
+    shell_proxy.ensure_focus()
+    shell_proxy.invoke_forge_action(FLOAT_TOGGLE)
+    wait_for(lambda: _count_above_normal(shell_proxy), predicate=lambda n: n == 1)
+    assert _fullscreen_a_tiled_window(shell_proxy) == "ok"
+    wait_for(lambda: _count_above_normal(shell_proxy), predicate=lambda n: n == 0)
+
+    shell_proxy.eval(
+        "(function(){"
+        + _NORMAL_WINS
+        + "wins.find(w=>w.is_fullscreen()).minimize();return 'ok';})()"
+    )
+    wait_for(
+        lambda: _count_above_normal(shell_proxy),
+        predicate=lambda n: n == 1,
+        message="the float stays lowered for a minimized window",
     )
 
 

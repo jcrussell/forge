@@ -42,8 +42,8 @@ describe("Bug #311: Per-monitor default split orientation (multi-monitor)", () =
     ctx = setup();
     ctx.display.get_current_monitor.mockReturnValue(0); // landscape focused
 
-    const landscapeNode = ctx.tree.findNode("mo0ws0");
-    const portraitNode = ctx.tree.findNode("mo1ws0");
+    const landscapeNode = ctx.tree.monitorNode(ctx.workspaces[0], 0);
+    const portraitNode = ctx.tree.monitorNode(ctx.workspaces[0], 1);
 
     expect(landscapeNode).toBeTruthy();
     expect(portraitNode).toBeTruthy();
@@ -58,25 +58,28 @@ describe("Bug #311: Per-monitor default split orientation (multi-monitor)", () =
     ctx = setup();
     ctx.display.get_current_monitor.mockReturnValue(0);
 
-    // Drive the real path for a new workspace index.
-    ctx.tree.addWorkspace(1);
-    ctx.tree.addMonitor(1);
+    // Drive the real path for a new workspace.
+    ctx.tree.addWorkspace(ctx.workspaceManager.append_new_workspace(false, 0));
 
-    expect(ctx.tree.findNode("mo0ws1").layout).toBe(LAYOUT_TYPES.HSPLIT);
-    expect(ctx.tree.findNode("mo1ws1").layout).toBe(LAYOUT_TYPES.VSPLIT);
+    expect(ctx.tree.monitorNode(ctx.workspaces[1], 0).layout).toBe(LAYOUT_TYPES.HSPLIT);
+    expect(ctx.tree.monitorNode(ctx.workspaces[1], 1).layout).toBe(LAYOUT_TYPES.VSPLIT);
   });
 
   it("resets an emptied portrait monitor to its own orientation, not the focused one", () => {
     ctx = setup();
     ctx.display.get_current_monitor.mockReturnValue(0); // landscape focused
 
-    const portrait = ctx.tree.findNode("mo1ws0");
+    const portrait = ctx.tree.monitorNode(ctx.workspaces[0], 1);
     portrait.rect = { x: 1920, y: 0, width: 1080, height: 1920 }; // set by render IRL
     // User toggled the portrait monitor to a horizontal split...
     portrait.layout = LAYOUT_TYPES.HSPLIT;
 
     const win = createMockWindow({ wm_class: "TestApp", id: 7001, title: "W" });
-    const node = ctx.tree.createNode("mo1ws0", NODE_TYPES.WINDOW, win);
+    const node = ctx.tree.createNode(
+      ctx.tree.monitorNode(ctx.workspaces[0], 1).nodeValue,
+      NODE_TYPES.WINDOW,
+      win
+    );
 
     // ...then the last window leaves: layout resets to the monitor's own default.
     ctx.tree.removeNode(node);

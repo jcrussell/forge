@@ -1,7 +1,7 @@
 # Weekly fuzzer run for Forge
 # Drives seeded random action sequences against a real GNOME Shell and checks the
 # tree, the layout against the compositor, and the shell log after every step
-# (tests/e2e/README.md, "Fuzzing"). Not a merge gate: sessions are long and each
+# (docs/dev/fuzzing.md). Not a merge gate: sessions are long and each
 # run uses new seeds, so a failure is a finding to file, with its repro in the
 # uploaded results. Failures are not shrunk here (one recurring finding would replay
 # for hours); shrink the ones worth filing locally from their seed.

@@ -168,18 +168,35 @@ describe("shares", () => {
       check("H[A:837 B:437 C:638]");
     });
 
-    it("a move into a container and out evens both out", () => {
+    // forge-f0ci: as when a window closes there and one opens here
+    it("a move into a container and out keeps the others' proportions", () => {
       screen.build("H[A B V[C D]]");
       screen.command("A", "WindowResizeRight", { amount: 200 });
       screen.command("C", "WindowResizeBottom", { amount: 100 });
       check("H[A:837 B:437 V[C:620 D:420]:638]");
       screen.move("B", "Right"); // to the top of the column: it comes from the left
-      check("H[A V[B C D]]");
-      screen.command("A", "WindowResizeRight", { amount: 200 });
-      screen.command("C", "WindowResizeBottom", { amount: 100 });
-      check(`H[A:1156 V[B:${HEIGHT / 3} C:${HEIGHT / 3 + 100} D:${HEIGHT / 3 - 100}]:756]`);
+      check(`H[A:837 V[B:${HEIGHT / 3} C:${(620 * 2) / 3} D:${(420 * 2) / 3}]:638]`);
       screen.move("B", "Left");
-      check("H[A B V[C D]]");
+      const scale = ((2 / 3) * WIDTH) / (837 + 638);
+      check(`H[A:${837 * scale} B:${THIRD} V[C:620 D:420]:${638 * scale}]`);
+    });
+
+    it.each([
+      // Along its own row: it leaves, and the others make room for it again
+      ["C", "A", "left", (w) => `H[C:${THIRD} A:${w * 837} B:${w * 437}]`],
+      ["C", "A", "top", () => "H[V[C A]:837 B:437]"],
+      ["C", "A", "center", () => "H[T[A C]:837 B:437]"],
+    ])("a drop of %s on %s, %s, keeps the others' proportions", (letter, target, zone, after) => {
+      buildUneven();
+      screen.drop(letter, target, zone);
+      check(after((2 * THIRD) / (837 + 437)));
+    });
+
+    it("a swap drop leaves the places their sizes, as a swap does", () => {
+      screen.set("dnd-center-layout", "swap");
+      buildUneven();
+      screen.drop("A", "B", "center");
+      check("H[B:837 A:437 C:638]");
     });
 
     it("reset evens out the split and the one around it", () => {
@@ -257,6 +274,23 @@ describe("shares", () => {
       screen.command("C", "WindowExpand", { amount: 60 });
       check(`H[A:${THIRD} B:${THIRD - 60} C:${THIRD + 60}]`);
     });
+
+    it("a held expand key stops at the neighbour (forge-n25a)", () => {
+      screen.build("H[A B C]");
+      const { A } = screen.frames();
+      for (let i = 0; i < 12; i++) screen.command("B", "WindowExpand", { amount: 60 });
+      expect(screen.frames().A).toEqual(A);
+    });
+
+    it.each(["minimize", "float"])(
+      "expand beside a window that does not tile trades with the next one (%s, forge-zyqo)",
+      (leave) => {
+        screen.build("H[A B C]");
+        screen[leave]("B");
+        screen.command("A", "WindowExpand", { amount: 80 });
+        check(`H[A:${WIDTH / 2 + 80} C:${WIDTH / 2 - 80}]`);
+      }
+    );
   });
 
   describe("groups", () => {
@@ -282,10 +316,10 @@ describe("shares", () => {
       check("H[A:1156 C:756]");
     });
 
-    it("leaving a group evens out where the window lands", () => {
+    it("a window that leaves a group takes an equal share where it lands", () => {
       buildColumn("T[B C D]");
       screen.move("C", "Up");
-      check("H[C A T[B D]]");
+      check(`H[C:${THIRD} A:${(1156 * 2) / 3} T[B D]:${(756 * 2) / 3}]`);
     });
 
     it("monocle and back leaves one even column", () => {

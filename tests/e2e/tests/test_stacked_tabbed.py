@@ -9,51 +9,6 @@ from framework.constants import Tolerance
 from framework.wait import wait_for, wait_for_layout
 
 
-def _assert_windows_within_workspace(shell_proxy):
-    """Every tiled window sits within the workspace bounds (real geometry, not just >0).
-
-    forge-izt: 'valid dimensions' must mean on-screen and inside the work area —
-    a regression that pushed a stacked/tabbed window off-screen or to a zero size
-    would slip past a bare width/height > 0 check. Same-class windows + id-less
-    get_windows() mean we iterate rects directly rather than look up by wmClass.
-    """
-    ws = shell_proxy.get_workspace_rect()
-    windows = shell_proxy.get_windows()
-    assert len(windows) >= 2, "both windows should survive the toggle"
-    for w in windows:
-        r = w.get("rect", {})
-        assert r.get("width", 0) > 0 and r.get("height", 0) > 0, f"window collapsed: {r}"
-        assert r["x"] >= ws["x"] - Tolerance.POSITION, f"window left of workspace: {r} vs {ws}"
-        assert r["y"] >= ws["y"] - Tolerance.POSITION, f"window above workspace: {r} vs {ws}"
-        assert r["x"] + r["width"] <= ws["x"] + ws["width"] + Tolerance.SIZE, (
-            f"window past workspace right edge: {r} vs {ws}"
-        )
-        assert r["y"] + r["height"] <= ws["y"] + ws["height"] + Tolerance.SIZE, (
-            f"window past workspace bottom edge: {r} vs {ws}"
-        )
-
-
-def _layout_node_child_count(shell_proxy, layout):
-    """Child count of the first container with the given layout (STACKED/TABBED), else -1.
-
-    Walks shell_proxy.get_forge_tree(). Used to confirm a flat-monitor toggle wraps ONLY
-    the focused window (single-child CON) rather than converting the whole monitor container.
-    """
-
-    def walk(node):
-        if not isinstance(node, dict):
-            return -1
-        if node.get("layout") == layout:
-            return len(node.get("children") or [])
-        for child in node.get("children") or []:
-            found = walk(child)
-            if found >= 0:
-                return found
-        return -1
-
-    return walk(shell_proxy.get_forge_tree())
-
-
 @pytest.fixture(autouse=True)
 def _enable_stacked_tabbed_modes(restore_settings):
     """Pin stacked + tabbed tiling ON for every test in this module.

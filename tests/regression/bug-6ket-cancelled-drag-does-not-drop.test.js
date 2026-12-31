@@ -48,8 +48,8 @@ describe("a cancelled drag does not drop", () => {
     setPointer(1840, 540);
     a.nodeValue.move_frame(true, 1500, 0);
     wm.updateMetaPositionSize(a.nodeValue, "position-changed");
-    expect(wm.nodeWinAtPointer).toBe(c);
-    expect(a.previewHint).toBeTruthy();
+    expect(wm.grab.target).toBe(c);
+    expect(wm.grab.preview).toBeTruthy();
   };
 
   const end = () => wm._handleGrabOpEnd(ctx.display, a.nodeValue, GrabOp.MOVING_UNCONSTRAINED);
@@ -67,8 +67,8 @@ describe("a cancelled drag does not drop", () => {
 
     expect(monitor.childNodes).toEqual([a, b, c]);
     expect(a.mode).toBe(WINDOW_MODES.TILE);
-    expect(a.previewHint).toBeNull();
-    expect(wm.nodeWinAtPointer).toBeNull();
-    expect(wm._grabStartFrame).toBeNull();
+    expect(wm.grab.preview).toBeNull();
+    expect(wm.grab.target).toBeNull();
+    expect(wm.grab.startFrame).toBeNull();
   });
 });

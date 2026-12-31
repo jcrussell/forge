@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import St from "gi://St";
 import { Node, NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
-import { createTreeFixture } from "../mocks/helpers/index.js";
+import { createTreeFixture, stripOf } from "../mocks/helpers/index.js";
 
 /**
  * forge-5qp1: Stacked layout — children fully overlap (no header offset) when
  * the tab decoration is disabled.
  *
- * When `showtab-decoration-enabled` is OFF, processNode sets
- * params.stackedHeight = 0, so every stacked child receives the FULL container
+ * When `showtab-decoration-enabled` is OFF, the title
+ * bars take no height, so every stacked child receives the FULL container
  * rect (no vertical title-bar offset) and the decoration host is hidden. This
  * is intentional and consistent with TABBED mode (which also hides its bar when
  * the setting is off). Siblings can still be cycled by keyboard
@@ -19,13 +19,16 @@ describe("forge-5qp1: stacked overlap when tab decoration disabled", () => {
   let ctx;
 
   beforeEach(() => {
-    ctx = createTreeFixture({ fullExtWm: true });
+    ctx = createTreeFixture({
+      fullExtWm: true,
+      settings: { "showtab-decoration-enabled": false },
+    });
     ctx.extWm.calculateGaps = () => 0;
   });
 
   afterEach(() => ctx.cleanup());
 
-  it("gives every stacked child the full container rect when stackedHeight is 0", () => {
+  it("gives every stacked child the full container rect when the title bars are off", () => {
     const container = new Node(NODE_TYPES.CON, new St.Bin());
     container.layout = LAYOUT_TYPES.STACKED;
     container.rect = { x: 0, y: 0, width: 1000, height: 800 };
@@ -35,12 +38,7 @@ describe("forge-5qp1: stacked overlap when tab decoration disabled", () => {
     const child3 = new Node(NODE_TYPES.CON, new St.Bin());
     container.childNodes = [child1, child2, child3];
 
-    // stackedHeight 0 mirrors showtab-decoration-enabled = false.
-    const params = { stackedHeight: 0, tiledChildren: [child1, child2, child3] };
-
-    ctx.tree.processStacked(container, child1, params, 0);
-    ctx.tree.processStacked(container, child2, params, 1);
-    ctx.tree.processStacked(container, child3, params, 2);
+    ctx.tree._placeChildren(container, [child1, child2, child3]);
 
     // No header offset: each child fully overlaps the whole container.
     [child1, child2, child3].forEach((child) => {
@@ -51,7 +49,7 @@ describe("forge-5qp1: stacked overlap when tab decoration disabled", () => {
     });
   });
 
-  it("hides the decoration host when stackedHeight is 0", () => {
+  it("hides the decoration host when the title bars are off", () => {
     const container = new Node(NODE_TYPES.CON, new St.Bin());
     container.layout = LAYOUT_TYPES.STACKED;
     container.rect = { x: 0, y: 0, width: 1000, height: 800 };
@@ -60,13 +58,11 @@ describe("forge-5qp1: stacked overlap when tab decoration disabled", () => {
     const sibling = new Node(NODE_TYPES.CON, new St.Bin());
     container.childNodes = [child, sibling];
 
-    ctx.tree.processStacked(
-      container,
-      child,
-      { stackedHeight: 0, tiledChildren: [child, sibling] },
-      0
-    );
+    const tiledChildren = [child, sibling];
+    const barSize = ctx.tree._placeChildren(container, tiledChildren);
+    const rect = ctx.tree._stripRect({ node: container, tiledChildren, barSize });
+    ctx.tree.titleBars.place(container, tiledChildren, rect, false);
 
-    expect(container.decoration.visible).toBe(false);
+    expect(stripOf(ctx.tree, container).visible).toBe(false);
   });
 });

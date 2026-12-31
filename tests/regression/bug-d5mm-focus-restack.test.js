@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createMockWindow,
+  captureTimeouts,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
@@ -32,13 +33,12 @@ describe("forge-d5mm: focus handler re-stacks the focused window", () => {
   // Capture the queued "focus-update" callback fired by the metaWindow "focus"
   // signal (GLib timeouts don't run in tests, so we invoke it directly).
   function fireFocusAndGetUpdate(metaWindow) {
-    const captured = [];
-    vi.spyOn(wm(), "queueEvent").mockImplementation((eventObj) => captured.push(eventObj));
+    const captured = captureTimeouts(wm());
     ctx.display.get_focus_window.mockReturnValue(metaWindow);
     metaWindow.emit("focus", metaWindow);
-    const update = captured.find((e) => e.name === "focus-update");
+    const update = captured.get("focus-update");
     expect(update).toBeDefined();
-    return update.callback;
+    return update;
   }
 
   it("passes the focused node to updateGroupFocus (not undefined)", () => {

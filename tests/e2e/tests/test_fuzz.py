@@ -200,8 +200,8 @@ def test_fuzz_session(fuzz_engine):
 def test_fuzz_replay(fuzz_engine):
     """Deterministically replay a saved repro and assert its rule reproduces.
 
-    This is how a fuzz-found bug graduates into a permanent regression test: point
-    FORGE_FUZZ_REPLAY at the committed repro-<seed>.min.json. Skipped when unset.
+    Point FORGE_FUZZ_REPLAY at a repro-<seed>.min.json to confirm an open bug or check a
+    fix by hand (docs/dev/fuzzing.md). Skipped when unset.
     """
     replay_path = os.environ.get("FORGE_FUZZ_REPLAY")
     if not replay_path:

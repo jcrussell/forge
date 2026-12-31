@@ -1,22 +1,18 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { NODE_TYPES, LAYOUT_TYPES } from "../../lib/extension/tree.js";
+import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createTreeFixture,
   getWorkspaceAndMonitor,
   createWindowNode,
   createContainerNode,
+  stripOf,
 } from "../mocks/helpers/index.js";
+import { takeLoggedErrors } from "../mocks/helpers/logError.js";
 
 /**
- * Bug forge-ogmd: the processStacked/processTabbed self-heal catch blocks set
- * node.decoration = null on a render-time throw to force recreation, but never
- * destroyed the existing St.BoxLayout first. _createDecoration's
- * window_group.contains() guard tests the NEW actor (always false), so the old
- * header stayed parented in window_group forever — one orphaned BoxLayout leaked
- * per self-heal.
- *
- * Fix: _destroyDecoration() tears the orphan down (in its own try/catch so a
- * second throw on a finalized actor can't escape the render loop) before nulling.
+ * Bug forge-ogmd: the title bars' self-heal dropped a strip that threw during a
+ * render without destroying it, so the old St.BoxLayout stayed parented in
+ * window_group forever, one per self-heal.
  */
 describe("Bug forge-ogmd: a decoration that throws mid-update is destroyed before recreation", () => {
   let ctx;
@@ -26,7 +22,6 @@ describe("Bug forge-ogmd: a decoration that throws mid-update is destroyed befor
       fullExtWm: true,
       settings: { "tiling-mode-enabled": true, "showtab-decoration-enabled": true },
     });
-    ctx.extWm.currentMonWsNode = ctx.tree.nodeWorkpaces[0].getNodeByType(NODE_TYPES.MONITOR)[0];
   });
 
   const drives = (layout) => {
@@ -37,7 +32,7 @@ describe("Bug forge-ogmd: a decoration that throws mid-update is destroyed befor
 
     // First render lays out the decoration cleanly and creates the actor.
     ctx.tree.processNode(monitor);
-    const deco = con.decoration;
+    const deco = stripOf(ctx.tree, con);
     expect(deco).toBeTruthy();
 
     // Make the next decoration update throw, and watch the orphan teardown.
@@ -52,18 +47,21 @@ describe("Bug forge-ogmd: a decoration that throws mid-update is destroyed befor
     };
 
     expect(() => ctx.tree.processNode(monitor)).not.toThrow();
-    return { con, destroyed: () => destroyed };
+    expect(takeLoggedErrors()).toHaveLength(1);
+    return { con, deco, destroyed: () => destroyed };
   };
 
   it("destroys the orphaned STACKED decoration on a render-time throw", () => {
-    const { con, destroyed } = drives(LAYOUT_TYPES.STACKED);
+    const { con, deco, destroyed } = drives(LAYOUT_TYPES.STACKED);
     expect(destroyed()).toBe(1);
-    expect(con.decoration).toBe(null);
+    expect(stripOf(ctx.tree, con)).toBeNull();
+    expect(global.window_group.contains(deco)).toBe(false);
   });
 
   it("destroys the orphaned TABBED decoration on a render-time throw", () => {
-    const { con, destroyed } = drives(LAYOUT_TYPES.TABBED);
+    const { con, deco, destroyed } = drives(LAYOUT_TYPES.TABBED);
     expect(destroyed()).toBe(1);
-    expect(con.decoration).toBe(null);
+    expect(stripOf(ctx.tree, con)).toBeNull();
+    expect(global.window_group.contains(deco)).toBe(false);
   });
 });

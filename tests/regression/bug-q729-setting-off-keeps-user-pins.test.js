@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createMockWindow, createWindowManagerFixture } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-q729: turning float-always-on-top-enabled off unpinned every float
@@ -21,7 +23,7 @@ describe("forge-q729: turning float-always-on-top off lifts only Forge's pins", 
     wm.processFloats();
     expect(wm.findNodeWindow(userFloat).isFloat()).toBe(true);
     expect(forgeFloat.is_above()).toBe(true);
-    expect(forgeFloat._forgeSetAbove).toBe(true);
+    expect(windowState(forgeFloat).pin).toBe(PIN.FORGE);
 
     ctx.settings.set_boolean("float-always-on-top-enabled", false);
     wm._onSettingsChanged("float-always-on-top-enabled");
@@ -29,7 +31,7 @@ describe("forge-q729: turning float-always-on-top off lifts only Forge's pins", 
     wm.processFloats();
 
     expect(forgeFloat.is_above()).toBe(false);
-    expect(forgeFloat._forgeSetAbove).toBe(false);
+    expect(windowState(forgeFloat).pin).toBe(PIN.NONE);
     expect(wm.findNodeWindow(forgeFloat).isFloat()).toBe(true);
     expect(userFloat.is_above()).toBe(true);
     expect(wm.findNodeWindow(userFloat).isFloat()).toBe(true);
@@ -48,16 +50,16 @@ describe("forge-q729: turning float-always-on-top off lifts only Forge's pins", 
     wm.trackWindow(ctx.display, win);
     wm.processFloats();
     const node = wm.findNodeWindow(win);
-    expect(win._forgeSetAbove).toBe(true);
+    expect(windowState(win).pin).toBe(PIN.FORGE);
     // As _reconcileFullscreenFloatDemotion leaves it: Forge's pin, lowered.
     wm._withSuppressedAboveHandler(() => win.unmake_above());
-    node._aboveDemotedForFullscreen = true;
+    windowState(node.nodeValue).pin = PIN.DEMOTED;
 
     ctx.settings.set_boolean("float-always-on-top-enabled", false);
     wm._onSettingsChanged("float-always-on-top-enabled");
 
-    expect(win._forgeSetAbove).toBe(false);
-    expect(node._aboveDemotedForFullscreen).toBe(false);
+    expect(windowState(win).pin).toBe(PIN.NONE);
+    expect(windowState(node.nodeValue).pin).not.toBe(PIN.DEMOTED);
     ctx.cleanup();
   });
 });

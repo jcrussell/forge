@@ -1,22 +1,13 @@
 """
 Class-wide float toggle tests for Forge (forge-a34.2).
 
-FloatClassToggle (Shift+Super+c) floats/tiles ALL windows of a wm_class by
-pushing/removing a persistent class-wide override (wmId undefined). This is the
-exact mechanism behind the past "snap class-wide float leak" bug
-(forge-qh2/forge-fc6, fixed in 2c088c4): a class-wide override that
-windowDestroy could never clear. These tests guard the symmetric toggle
-(float-all -> tile-all leaves NO residual override) and that the override is
-scoped to exactly the toggled class.
+FloatClassToggle (Shift+Super+c) floats every window of a class by adding a
+class-wide override. These tests check that all of them float, and that none
+ends up under the tile that takes its place.
 
-Two scoping rules matter here:
-  * config/windows.json ships ~40 default overrides (Calculator, Conky, ...), several
-    class-wide float, so EVERY override assertion is scoped to the editor's
-    wm_class via _editor_class_float() — never the total count.
-  * A leaked class-wide override (wmId undefined) is never removed by
-    windowDestroy/clean_workspace, so the _strip_editor_float fixture removes
-    any residual on teardown — a failed test must not float the editor for the
-    rest of the session.
+Neither closing the windows nor clean_workspace removes a class-wide override, so
+the _strip_editor_float fixture does: a failed test must not float the test
+windows for the rest of the session.
 
 Dispatch is the default dbus lane (invoke_forge_action), which the acceptance
 criteria permits in lieu of the Shift+Super+c keybinding.
@@ -29,27 +20,6 @@ from framework.wait import wait_for
 CLASS_FLOAT_ACTION = {"name": "FloatClassToggle", **DEFAULT_FLOAT_LAYOUT}
 # A second tiled class from the app palette, for the scoping test.
 OTHER_APP = "forge-test-window-b"
-
-
-def _is_editor_class_float(override: dict, wm_class: str) -> bool:
-    """True if `override` is a class-wide float override for wm_class.
-
-    Class-wide = matches wm_class with NO per-instance wmId and NO wmTitle,
-    mode 'float' — exactly what addFloatOverride(meta, withWmId=false) writes.
-    """
-    return (
-        override.get("wmClass") == wm_class
-        and not override.get("wmId")
-        and not override.get("wmTitle")
-        and override.get("mode") == "float"
-    )
-
-
-def _count_editor_class_float(shell_proxy, wm_class: str) -> int:
-    overrides = shell_proxy.get_float_overrides()
-    if not isinstance(overrides, list):
-        return 0
-    return sum(1 for o in overrides if _is_editor_class_float(o, wm_class))
 
 
 @pytest.fixture

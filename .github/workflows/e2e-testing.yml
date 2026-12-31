@@ -83,6 +83,7 @@ jobs:
         run: |
           npm ci
           make build
+          make e2e-contract
 
       - name: Build E2E container
         run: |

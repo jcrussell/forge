@@ -94,6 +94,17 @@ describe("Feature forge-zlg: golden-ratio resize", () => {
       expect(nodes[1].percent).toBeCloseTo(GOLDEN, 3);
       expect(nodes[0].percent).toBeCloseTo(1 - GOLDEN, 3);
     });
+
+    it("leaves the pair 100 px when its golden complement is smaller", () => {
+      const { nodes } = buildHorizontalSplit(3);
+      nodes[0].percent = 0.76;
+      nodes[1].percent = nodes[2].percent = 0.12; // 108 px each of 900
+
+      ctx.windowManager._goldenRatioAgainstPair(nodes[1]);
+
+      expect(nodes[1].percent * 900).toBeCloseTo(116, 3);
+      expect(nodes[2].percent * 900).toBeCloseTo(100, 3);
+    });
   });
 
   describe("guards (no-op cases)", () => {

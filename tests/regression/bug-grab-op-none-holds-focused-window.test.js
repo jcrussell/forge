@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { GRAB_STATES } from "../../lib/extension/grab.js";
 import { LAYOUT_TYPES } from "../../lib/extension/tree.js";
 import {
   createWindowManagerFixture,
@@ -47,19 +48,18 @@ describe("a grab-op-begin with no grab op is not a grab", () => {
     wm.move(a.nodeValue, { x: 0, y: 0, width: 640, height: 1080 });
 
     expect(spy).toHaveBeenCalled();
-    expect(a.grabMode).toBeFalsy();
-    expect(wm._draggedNodeWindow).toBeFalsy();
+    expect(wm.grab.state).toBe(GRAB_STATES.IDLE);
+    expect(wm.grab.holds(a)).toBe(false);
   });
 
   it("leaves a keyboard resize to its own debounced end", () => {
     wm.resize(GrabOp.KEYBOARD_RESIZING_E, 10);
-    const pendingEnd = wm._manualResizeEndId;
-    expect(pendingEnd).toBeTruthy();
+    expect(wm.timers.has("manual-resize-end")).toBe(true);
 
     wm._handleGrabOpBegin(ctx.display, null, GrabOp.NONE);
 
-    expect(wm._manualResizeEndId).toBe(pendingEnd);
-    expect(wm.grabOp).toBe(GrabOp.KEYBOARD_RESIZING_E);
+    expect(wm.timers.has("manual-resize-end")).toBe(true);
+    expect(wm.grab.op).toBe(GrabOp.KEYBOARD_RESIZING_E);
   });
 
   it("still holds a window under a real grab (control)", () => {

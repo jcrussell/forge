@@ -38,11 +38,3 @@ Two things to know when you edit the file by hand:
 - Your rule also wins over a bundled rule for a state of the same element. A
   `background-color` or `color` on `.window-tabbed-tab` applies to the active tab too;
   set `.window-tabbed-tab-active` as well to keep it distinct.
-
-Forge before v2026.12 loaded a full copy, `~/.config/forge/stylesheet/forge/stylesheet.css`.
-On the first start of a newer Forge, every value in that copy that differs from the bundled
-stylesheet moves to `overrides.css`, and the copy is renamed
-`stylesheet.css.migrated`. Cheatsheet rules, and selectors or properties the bundled
-stylesheet doesn't have, are not carried over; copy them from the `.migrated` file
-into `overrides.css` if you want them. If the copy had a syntax error, Forge reads what
-comes before it and lists the `.migrated` file in a notification.

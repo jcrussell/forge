@@ -18,12 +18,13 @@ import { Rectangle } from "../mocks/gnome/Meta.js";
  *
  * Root Cause: Windows start with `percent = 0.0`. During resize, only 2 windows
  * get percentages set (focused + resize pair). The third window stays at
- * `percent = 0.0`. `_normalizeSiblingPercents()` skipped windows with
- * `percent <= 0`, but `computeSizes()` used default `1/N` for them, causing
- * total > 1.0 and overflow.
+ * `percent = 0.0`. The normalization skipped windows with `percent <= 0`, but
+ * `computeSizes()` used default `1/N` for them, causing total > 1.0 and
+ * overflow.
  *
- * Fix: `_normalizeSiblingPercents()` now initializes missing percentages based
- * on current rect proportions before normalizing.
+ * Fix: a resize starts from every tile's share, a missing one taken from its
+ * rect (`WindowManager._shareMap`), and gives them all through
+ * `Tree.setShares`, which normalizes.
  */
 describe("Bug: Three-window resize overflow", () => {
   let ctx;
@@ -36,7 +37,10 @@ describe("Bug: Three-window resize overflow", () => {
     ctx.cleanup();
   });
 
-  describe("_normalizeSiblingPercents initialization", () => {
+  // What a resize does before it moves the pair: every tile's share, set again
+  const normalize = (parent) => ctx.tree.setShares(parent, ctx.windowManager._shareMap(parent));
+
+  describe("_shareMap initialization", () => {
     it("should initialize zero-percent children based on current rect", () => {
       // Create parent with 3 children where one has percent = 0
       const { monitor } = getWorkspaceAndMonitor(ctx);
@@ -81,7 +85,7 @@ describe("Bug: Three-window resize overflow", () => {
       nodeWindow2.rect = { x: 300, y: 0, width: 300, height: 600 };
       nodeWindow3.rect = { x: 600, y: 0, width: 300, height: 600 };
 
-      ctx.windowManager._normalizeSiblingPercents(monitor);
+      normalize(monitor);
 
       // All children should now have valid percentages
       expect(nodeWindow1.percent).toBeGreaterThan(0);
@@ -132,7 +136,7 @@ describe("Bug: Three-window resize overflow", () => {
       nodeWindow2.rect = { x: 300, y: 0, width: 450, height: 600 };
       nodeWindow3.rect = { x: 750, y: 0, width: 150, height: 600 };
 
-      ctx.windowManager._normalizeSiblingPercents(monitor);
+      normalize(monitor);
 
       // window1 should be initialized based on its rect (300/900 = 0.333)
       expect(nodeWindow1.percent).toBeGreaterThan(0);
@@ -174,7 +178,7 @@ describe("Bug: Three-window resize overflow", () => {
       nodeWindow1.rect = { x: 0, y: 0, width: 900, height: 200 };
       nodeWindow2.rect = { x: 0, y: 200, width: 900, height: 400 };
 
-      ctx.windowManager._normalizeSiblingPercents(monitor);
+      normalize(monitor);
 
       expect(nodeWindow1.percent).toBeGreaterThan(0);
       expect(nodeWindow2.percent).toBeGreaterThan(0);
@@ -219,7 +223,7 @@ describe("Bug: Three-window resize overflow", () => {
       nodeWindow2.rect = null;
       nodeWindow3.rect = null;
 
-      ctx.windowManager._normalizeSiblingPercents(monitor);
+      normalize(monitor);
 
       // All should get equal distribution (1/3 each)
       expect(nodeWindow1.percent).toBeCloseTo(1 / 3, 3);
@@ -295,7 +299,7 @@ describe("Bug: Three-window resize overflow", () => {
       nodeWindow3.rect = { x: 600, y: 0, width: 300, height: 600 };
 
       // First normalize (this is the fix)
-      ctx.windowManager._normalizeSiblingPercents(monitor);
+      normalize(monitor);
 
       // Now compute sizes
       const children = [nodeWindow1, nodeWindow2, nodeWindow3];
@@ -307,18 +311,14 @@ describe("Bug: Three-window resize overflow", () => {
     });
   });
 
-  describe("_normalizeSiblingPercents guards", () => {
-    it("should handle a null parent gracefully", () => {
-      expect(() => ctx.windowManager._normalizeSiblingPercents(null)).not.toThrow();
-    });
-
+  describe("_shareMap guards", () => {
     it("should handle a parent with a single child", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const window1 = createMockWindow({ wm_class: "TestApp", id: 1001, title: "Window 1" });
       const node = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, window1);
       node.percent = 1.0;
 
-      expect(() => ctx.windowManager._normalizeSiblingPercents(monitor)).not.toThrow();
+      expect(() => normalize(monitor)).not.toThrow();
     });
   });
 });

@@ -9,9 +9,9 @@ import {
 import { MotionDirection } from "../mocks/gnome/Meta.js";
 
 /**
- * forge-s7ri: Tree.move()'s edge-wrap branch and MONITOR fallback both used
- * extWm.currentMonWsNode, which resolves via display.get_current_monitor() — the
- * monitor under the POINTER, not the focused node's monitor. With the pointer on
+ * forge-s7ri: Tree.move()'s edge-wrap branch and MONITOR fallback both used the
+ * monitor of display.get_current_monitor(), which is the one under the POINTER,
+ * not the focused node's monitor. With the pointer on
  * a different monitor than the focused window, a keyboard move at a display edge
  * appended the window to the pointer's monitor, teleporting it across monitors.
  *
@@ -30,8 +30,7 @@ describe("forge-s7ri: edge move keeps the window on its own monitor", () => {
     });
     monA = getWorkspaceAndMonitor(ctx, 0, 0).monitor;
     monB = getWorkspaceAndMonitor(ctx, 0, 1).monitor;
-    // Pointer-derived node points at monitor A — the source of the bug.
-    ctx.extWm.currentMonWsNode = monA;
+    global.display.get_current_monitor.mockReturnValue(0); // the pointer is on monitor A
   });
 
   afterEach(() => {

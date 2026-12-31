@@ -4,6 +4,7 @@ import {
   getWorkspaceAndMonitor,
   createHorizontalLayout,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 // Window minimum sizes come from Meta.Window.get_min_size(), Mutter 50+ (compat.md)
 vi.mock("resource:///org/gnome/shell/misc/config.js", () => ({ PACKAGE_VERSION: "50.0" }));
@@ -28,7 +29,7 @@ describe("forge-awf4: a tiled window that leaves its requested frame is rendered
     const { monitor } = getWorkspaceAndMonitor(ctx);
     [first, second] = createHorizontalLayout(ctx.tree, monitor, 2);
     second.metaWindow.move_resize_frame(true, 960, 0, 960, 1080);
-    second.metaWindow._forgeRequestedRect = { x: 960, y: 0, width: 960, height: 1080 };
+    windowState(second.metaWindow).requestedRect = { x: 960, y: 0, width: 960, height: 1080 };
     renderTree = vi.spyOn(ctx.windowManager, "renderTree").mockImplementation(() => {});
   });
 
@@ -70,7 +71,7 @@ describe("forge-awf4: a tiled window that leaves its requested frame is rendered
 
   it("not when the app holds the frame at its minimum size", () => {
     ctx.display.get_focus_window.mockReturnValue(null);
-    second.metaWindow._forgeRequestedRect = { x: 960, y: 0, width: 400, height: 1080 };
+    windowState(second.metaWindow).requestedRect = { x: 960, y: 0, width: 400, height: 1080 };
     second.metaWindow.move_resize_frame(true, 960, 0, 500, 1080);
     second.metaWindow._size_hints = { min_width: 500, min_height: 100 };
 

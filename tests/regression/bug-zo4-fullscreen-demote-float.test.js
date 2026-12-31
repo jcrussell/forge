@@ -7,6 +7,8 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-zo4 (#460): always-on-top floats render over a fullscreen window.
@@ -17,7 +19,7 @@ import {
  *
  * Fix: _reconcileFullscreenFloatDemotion() unmake_above()'s Forge-pinned floats
  * on a monitor that has a (non-dialog) fullscreen window, tagging them with a
- * transient _aboveDemotedForFullscreen flag, and re-pins them once that monitor
+ * DEMOTED pin state (pin.js), and re-pins them once that monitor
  * has no fullscreen window left. Dialogs/transients and user-pinned floats are
  * never touched.
  */
@@ -42,7 +44,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     node.mode = mode;
     if (forgeAbove) {
       win.make_above();
-      win._forgeSetAbove = true;
+      windowState(win).pin = PIN.FORGE;
     }
     return { win, node };
   }
@@ -56,9 +58,9 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager._reconcileFullscreenFloatDemotion();
 
     expect(float.win.is_above()).toBe(false);
-    expect(float.node._aboveDemotedForFullscreen).toBe(true);
+    expect(windowState(float.node.nodeValue).pin).toBe(PIN.DEMOTED);
     // The pin intent is preserved so the float can be restored.
-    expect(float.win._forgeSetAbove).toBe(true);
+    expect(windowState(float.win).pin).toBe(PIN.DEMOTED);
   });
 
   it("lowers the demoted float so it drops below the fullscreen window", () => {
@@ -85,7 +87,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager._reconcileFullscreenFloatDemotion();
 
     expect(float.win.is_above()).toBe(true);
-    expect(float.node._aboveDemotedForFullscreen).toBeFalsy();
+    expect(windowState(float.node.nodeValue).pin).not.toBe(PIN.DEMOTED);
   });
 
   it("keeps the float demoted until the LAST fullscreen window exits (refcount)", () => {
@@ -121,10 +123,10 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager._reconcileFullscreenFloatDemotion();
 
     expect(dialog.win.is_above()).toBe(true);
-    expect(dialog.node._aboveDemotedForFullscreen).toBeFalsy();
+    expect(windowState(dialog.node.nodeValue).pin).not.toBe(PIN.DEMOTED);
   });
 
-  it("does not clobber a user-pinned float (no _forgeSetAbove)", () => {
+  it("does not clobber a user-pinned float (Forge holds no pin)", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx, 0, 0);
     const userFloat = addWindow(monitor, { mode: WINDOW_MODES.FLOAT });
     userFloat.win.make_above(); // user pin, Forge did not set it
@@ -134,7 +136,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager._reconcileFullscreenFloatDemotion();
 
     expect(userFloat.win.is_above()).toBe(true);
-    expect(userFloat.node._aboveDemotedForFullscreen).toBeFalsy();
+    expect(windowState(userFloat.node.nodeValue).pin).not.toBe(PIN.DEMOTED);
   });
 
   it("only demotes floats on the monitor with the fullscreen window", () => {
@@ -148,7 +150,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
 
     // Float on monitor 0 is untouched; the fullscreen is on monitor 1.
     expect(float0.win.is_above()).toBe(true);
-    expect(float0.node._aboveDemotedForFullscreen).toBeFalsy();
+    expect(windowState(float0.node.nodeValue).pin).not.toBe(PIN.DEMOTED);
   });
 
   it("unpins a float that itself goes fullscreen, without lowering it (forge-bidd)", () => {
@@ -160,7 +162,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager._reconcileFullscreenFloatDemotion();
 
     expect(float.win.is_above()).toBe(false);
-    expect(float.node._aboveDemotedForFullscreen).toBe(true);
+    expect(windowState(float.node.nodeValue).pin).toBe(PIN.DEMOTED);
     expect(lowerSpy).not.toHaveBeenCalled();
   });
 
@@ -200,7 +202,7 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager.windowDestroy(fs.node.actor);
 
     expect(float.win.is_above()).toBe(true);
-    expect(float.node._aboveDemotedForFullscreen).toBeFalsy();
+    expect(windowState(float.node.nodeValue).pin).not.toBe(PIN.DEMOTED);
   });
 
   it("leaves a demoted float unpinned on disable() (forge-74yh)", () => {
@@ -215,8 +217,8 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
     ctx.windowManager.disable();
 
     expect(float.win.is_above()).toBe(false);
-    expect(float.win._forgeSetAbove).toBe(false);
-    expect(float.node._aboveDemotedForFullscreen).toBeFalsy();
+    expect(windowState(float.win).pin).toBe(PIN.NONE);
+    expect(windowState(float.node.nodeValue).pin).not.toBe(PIN.DEMOTED);
   });
 
   it("suppresses _handleUserAboveChange while it toggles above itself", () => {
@@ -232,5 +234,65 @@ describe("forge-zo4: demote always-on-top floats under a fullscreen window", () 
 
     // Forge's own unmake_above must not be mistaken for a user toggle.
     expect(renderSpy).not.toHaveBeenCalledWith("notify-above");
+  });
+
+  // forge-mbsq: any fullscreen window of the monitor counted, on any workspace and
+  // minimized or not
+  describe("only a fullscreen window that covers it", () => {
+    const pinned = (win) => win.is_above() && windowState(win).pin === PIN.FORGE;
+    let float, other;
+
+    beforeEach(() => {
+      ctx.cleanup();
+      ctx = createWindowManagerFixture({
+        globals: { workspaceManager: { workspaceCount: 2 } },
+        settings: { "float-always-on-top-enabled": true },
+      });
+      const { monitor } = getWorkspaceAndMonitor(ctx, 0, 0);
+      const workspace = ctx.workspaces[0];
+      float = addWindow(monitor, { mode: WINDOW_MODES.FLOAT, forgeAbove: true, workspace }).win;
+      other = addWindow(monitor, { workspace }).win;
+      other.make_fullscreen();
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(false);
+    });
+
+    it("not a minimized one", () => {
+      other.minimized = true;
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(true);
+      other.minimized = false;
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(false);
+    });
+
+    it.each(["fullscreen window", "float"])("not when the %s is on another workspace", (moved) => {
+      (moved === "float" ? float : other).change_workspace(ctx.workspaces[1]);
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(true);
+    });
+
+    it("one on every workspace does", () => {
+      other._on_all_workspaces = true;
+      float.change_workspace(ctx.workspaces[1]);
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(pinned(float)).toBe(false);
+    });
+
+    // forge-q4q8: the pin was taken for Forge's and lowered again
+    it("a pin the user gives a lowered float is the user's", () => {
+      ctx.windowManager.renderTree = vi.fn();
+      float.make_above();
+      ctx.windowManager._handleUserAboveChange(float);
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      expect(float.is_above()).toBe(true);
+
+      other.unmake_fullscreen();
+      ctx.windowManager._reconcileFullscreenFloatDemotion();
+      ctx.settings.set_boolean("float-always-on-top-enabled", false);
+      ctx.windowManager._onSettingsChanged("float-always-on-top-enabled");
+      expect(float.is_above()).toBe(true);
+      expect(windowState(float).pin).toBe(PIN.NONE);
+    });
   });
 });

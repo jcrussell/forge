@@ -3,6 +3,7 @@ import St from "gi://St";
 import { Tree, Node, NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import { Bin } from "../../mocks/gnome/St.js";
+import { Workspace } from "../../mocks/gnome/Meta.js";
 import {
   createMockWindow,
   createTreeFixture,
@@ -25,7 +26,7 @@ describe("Tree", () => {
   describe("Constructor", () => {
     it("should initialize workspaces", () => {
       // Should have created workspace nodes
-      const workspaces = ctx.tree.nodeWorkpaces;
+      const workspaces = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE);
       expect(workspaces.length).toBeGreaterThan(0);
     });
   });
@@ -38,7 +39,7 @@ describe("Tree", () => {
     });
 
     it("should find workspace node", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
+      const workspaces = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE);
       if (workspaces.length > 0) {
         const ws = workspaces[0];
         const found = ctx.tree.findNode(ws.nodeValue);
@@ -88,7 +89,7 @@ describe("Tree", () => {
     });
 
     it("should set node settings from tree", () => {
-      const workspace = ctx.tree.nodeWorkpaces[0];
+      const workspace = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0];
       const newNode = ctx.tree.createNode(workspace.nodeValue, NODE_TYPES.CON, new St.Bin());
 
       expect(newNode.settings).toBe(ctx.tree.settings);
@@ -123,24 +124,6 @@ describe("Tree", () => {
     });
   });
 
-  describe("nodeWorkspaces", () => {
-    it("should return all workspace nodes", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
-
-      expect(Array.isArray(workspaces)).toBe(true);
-      workspaces.forEach((ws) => {
-        expect(ws.nodeType).toBe(NODE_TYPES.WORKSPACE);
-      });
-    });
-
-    it("should find workspaces initialized in constructor", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
-
-      // Should have at least one workspace (from mock returning 1)
-      expect(workspaces.length).toBeGreaterThanOrEqual(1);
-    });
-  });
-
   describe("nodeWindows", () => {
     it("should return empty array when no windows", () => {
       const windows = ctx.tree.nodeWindows;
@@ -164,89 +147,109 @@ describe("Tree", () => {
     });
   });
 
-  describe("addWorkspace", () => {
-    it("should add new workspace", () => {
-      ctx.workspaceManager.get_n_workspaces.mockReturnValue(2);
-      ctx.workspaceManager.get_workspace_by_index.mockImplementation((i) => ({
-        index: () => i,
-      }));
+  describe("workspaceNode and monitorNode", () => {
+    beforeEach(() => {
+      ctx = createTreeFixture({
+        globals: { display: { monitorCount: 2 }, workspaceManager: { workspaceCount: 2 } },
+      });
+    });
 
-      const initialCount = ctx.tree.nodeWorkpaces.length;
-      const result = ctx.tree.addWorkspace(1);
+    it("find the nodes of a workspace and of a monitor on it", () => {
+      const [ws0, ws1] = ctx.workspaces;
+      const ws1Node = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[1];
+
+      expect(ctx.tree.workspaceNode(ws1)).toBe(ws1Node);
+      expect(ctx.tree.monitorNode(ws1, 1)).toBe(getWorkspaceAndMonitor(ctx, 1, 1).monitor);
+      expect(ctx.tree.monitorNode(ws0, 0)).toBe(getWorkspaceAndMonitor(ctx, 0, 0).monitor);
+    });
+
+    it("find nothing for no workspace or a monitor that has no node", () => {
+      expect(ctx.tree.workspaceNode(null)).toBeNull();
+      expect(ctx.tree.monitorNode(null, 0)).toBeNull();
+      expect(ctx.tree.monitorNode(ctx.workspaces[0], 2)).toBeNull();
+      expect(ctx.tree.monitorNode(ctx.workspaces[0], -1)).toBeNull();
+    });
+  });
+
+  describe("addWorkspace", () => {
+    /** A workspace Mutter has appended, not yet in the tree */
+    const appendWorkspace = () => {
+      const ws = new Workspace();
+      ws._list = ctx.workspaces;
+      ctx.workspaces.push(ws);
+      return ws;
+    };
+
+    it("should add new workspace", () => {
+      const ws = appendWorkspace();
+
+      const initialCount = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length;
+      const result = ctx.tree.addWorkspace(ws);
 
       expect(result).toBe(true);
-      expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount + 1);
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length).toBe(initialCount + 1);
+      expect(ctx.tree.workspaceNode(ws).nodeValue).toBe(ws);
     });
 
     it("should not add duplicate workspace", () => {
-      const initialCount = ctx.tree.nodeWorkpaces.length;
+      const initialCount = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length;
 
-      // Try to add workspace that already exists (index 0)
-      const result = ctx.tree.addWorkspace(0);
+      const result = ctx.tree.addWorkspace(ctx.workspaces[0]);
 
       expect(result).toBe(false);
-      expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount);
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length).toBe(initialCount);
     });
 
     it("should set workspace layout to HSPLIT", () => {
-      ctx.workspaceManager.get_n_workspaces.mockReturnValue(2);
+      const ws = appendWorkspace();
 
-      ctx.tree.addWorkspace(1);
-      const workspace = ctx.tree.findNode("ws1");
+      ctx.tree.addWorkspace(ws);
 
-      if (workspace) {
-        expect(workspace.layout).toBe(LAYOUT_TYPES.HSPLIT);
-      }
+      expect(ctx.tree.workspaceNode(ws).layout).toBe(LAYOUT_TYPES.HSPLIT);
     });
 
     it("should create monitors for workspace", () => {
-      ctx.workspaceManager.get_n_workspaces.mockReturnValue(2);
       global.display.get_n_monitors.mockReturnValue(2);
+      const ws = appendWorkspace();
 
-      ctx.tree.addWorkspace(1);
-      const workspace = ctx.tree.findNode("ws1");
+      ctx.tree.addWorkspace(ws);
 
-      if (workspace) {
-        const monitors = workspace.getNodeByType(NODE_TYPES.MONITOR);
-        expect(monitors.length).toBe(2);
-      }
+      const monitors = ctx.tree.workspaceNode(ws).getNodeByType(NODE_TYPES.MONITOR);
+      expect(monitors.map((m) => m.monitorIndex)).toEqual([0, 1]);
+    });
+
+    it("places the node at its workspace's index", () => {
+      const ws = new Workspace();
+      ws._list = ctx.workspaces;
+      ctx.workspaces.unshift(ws);
+
+      ctx.tree.addWorkspace(ws);
+
+      expect(ctx.tree.childNodes.map((n) => n.nodeValue)).toEqual(ctx.workspaces);
     });
   });
 
   describe("removeWorkspace", () => {
     it("should remove existing workspace", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
-      const initialCount = workspaces.length;
+      const initialCount = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length;
 
-      if (initialCount > 0) {
-        const result = ctx.tree.removeWorkspace(0);
+      ctx.tree.removeWorkspace(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0]);
 
-        expect(result).toBe(true);
-        expect(ctx.tree.nodeWorkpaces.length).toBe(initialCount - 1);
-      }
-    });
-
-    it("should return false for non-existent workspace", () => {
-      const result = ctx.tree.removeWorkspace(999);
-
-      expect(result).toBe(false);
+      expect(ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE).length).toBe(initialCount - 1);
     });
 
     it("should remove workspace from tree", () => {
-      const workspaces = ctx.tree.nodeWorkpaces;
+      const ws = ctx.workspaces[0];
 
-      if (workspaces.length > 0) {
-        ctx.tree.removeWorkspace(0);
+      ctx.tree.removeWorkspace(ctx.tree.workspaceNode(ws));
 
-        const found = ctx.tree.findNode("ws0");
-        expect(found).toBeNull();
-      }
+      expect(ctx.tree.workspaceNode(ws)).toBeNull();
     });
   });
 
   describe("Tree Structure Integrity", () => {
     it("should maintain parent-child relationships", () => {
-      const workspace = ctx.tree.nodeWorkpaces[0];
+      const workspace = ctx.tree.getNodeByType(NODE_TYPES.WORKSPACE)[0];
       const monitors = workspace.getNodeByType(NODE_TYPES.MONITOR);
 
       monitors.forEach((monitor) => {

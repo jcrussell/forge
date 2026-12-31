@@ -56,57 +56,6 @@ class InputSimulator:
         "Alt": "alt",
     }
 
-    # Forge keybinding definitions (action -> keys)
-    FORGE_BINDINGS = {
-        # Focus navigation
-        "focus_left": ("super", "h"),
-        "focus_down": ("super", "j"),
-        "focus_up": ("super", "k"),
-        "focus_right": ("super", "l"),
-        # Window swap
-        "swap_left": ("ctrl+super", "h"),
-        "swap_down": ("ctrl+super", "j"),
-        "swap_up": ("ctrl+super", "k"),
-        "swap_right": ("ctrl+super", "l"),
-        # Window move to container
-        "move_left": ("shift+super", "h"),
-        "move_down": ("shift+super", "j"),
-        "move_up": ("shift+super", "k"),
-        "move_right": ("shift+super", "l"),
-        # Float toggle
-        "float_toggle": ("super", "c"),
-        # Layout toggles
-        "layout_toggle": ("super", "g"),
-        "split_vertical": ("super", "v"),
-        "split_horizontal": ("super", "z"),
-        # Stacked/Tabbed
-        "stacked_toggle": ("shift+super", "s"),
-        "tabbed_toggle": ("shift+super", "t"),
-        # Workspace operations
-        "workspace_prev": ("super", "Page_Up"),
-        "workspace_next": ("super", "Page_Down"),
-        "workspace_tile_toggle": ("shift+super", "w"),
-        # Move window between workspaces
-        "move_window_next_ws": ("shift+super", "Page_Down"),
-        "move_window_prev_ws": ("shift+super", "Page_Up"),
-        # Resize
-        "resize_left_increase": ("ctrl+super", "y"),
-        "resize_left_decrease": ("ctrl+shift+super", "o"),
-        "resize_right_increase": ("ctrl+super", "o"),
-        "resize_right_decrease": ("ctrl+shift+super", "y"),
-        "resize_bottom_increase": ("ctrl+super", "u"),
-        "resize_bottom_decrease": ("ctrl+shift+super", "i"),
-        "resize_top_increase": ("ctrl+super", "i"),
-        "resize_top_decrease": ("ctrl+shift+super", "u"),
-        "reset_sizes": ("super", "equal"),
-        # Snap layouts
-        "snap_center": ("ctrl+alt", "c"),
-        "snap_one_third_left": ("ctrl+alt", "d"),
-        "snap_two_third_left": ("ctrl+alt", "e"),
-        "snap_one_third_right": ("ctrl+alt", "g"),
-        "snap_two_third_right": ("ctrl+alt", "t"),
-    }
-
     def __init__(
         self,
         display: Optional[str] = None,
@@ -130,8 +79,8 @@ class InputSimulator:
                 their request:
                   "dbus" (default): invoke_forge_action via Shell.Eval.
                   "keybinding": simulate_key_combo via Clutter VirtualInputDevice.
-                Methods without a forge action equivalent (close_active_window,
-                type_text, workspace_*, etc.) always use the synthetic key path
+                Methods without a forge action equivalent (workspace_*,
+                etc.) always use the synthetic key path
                 regardless of dispatch_mode.
         """
         self._display = display
@@ -255,36 +204,6 @@ class InputSimulator:
             self._run_xdotool("key", "--delay", str(self._key_delay), key_spec)
         time.sleep(Timing.KEY_AFTER_PRESS)
 
-    def key_down(self, key: str) -> None:
-        """Press a key down without releasing.
-
-        CAUTION: a key_down with no matching key_up leaves a held key/modifier
-        that contaminates every later test's input (the keyboard analogue of the
-        stranded-pointer bug, forge-4b6). Any caller MUST pair this with key_up in
-        a try/finally. Currently unused — prefer key()/simulate_key_combo, which
-        press-and-release atomically.
-        """
-        self._run_xdotool("keydown", key)
-
-    def key_up(self, key: str) -> None:
-        """Release a key. See key_down for the pairing requirement."""
-        self._run_xdotool("keyup", key)
-
-    def type_text(self, text: str, delay: int = 12) -> None:
-        """
-        Type text character by character.
-
-        Args:
-            text: Text to type.
-            delay: Delay between characters in milliseconds.
-        """
-        if self._shell_proxy:
-            for char in text:
-                self._shell_proxy.simulate_key_combo(char)
-                time.sleep(delay / 1000.0)
-        else:
-            self._run_xdotool("type", "--delay", str(delay), text)
-
     # Forge-specific keybinding methods
 
     def focus_left(self) -> None:
@@ -307,33 +226,9 @@ class InputSimulator:
         """Swap window left (Ctrl+Super+h / Swap direction=Left)."""
         self._dispatch("Swap", "ctrl+super+h", direction="Left")
 
-    def swap_down(self) -> None:
-        """Swap window down (Ctrl+Super+j / Swap direction=Down)."""
-        self._dispatch("Swap", "ctrl+super+j", direction="Down")
-
-    def swap_up(self) -> None:
-        """Swap window up (Ctrl+Super+k / Swap direction=Up)."""
-        self._dispatch("Swap", "ctrl+super+k", direction="Up")
-
     def swap_right(self) -> None:
         """Swap window right (Ctrl+Super+l / Swap direction=Right)."""
         self._dispatch("Swap", "ctrl+super+l", direction="Right")
-
-    def move_left(self) -> None:
-        """Move window left (Shift+Super+h / Move direction=Left)."""
-        self._dispatch("Move", "shift+super+h", direction="Left")
-
-    def move_down(self) -> None:
-        """Move window down (Shift+Super+j / Move direction=Down)."""
-        self._dispatch("Move", "shift+super+j", direction="Down")
-
-    def move_up(self) -> None:
-        """Move window up (Shift+Super+k / Move direction=Up)."""
-        self._dispatch("Move", "shift+super+k", direction="Up")
-
-    def move_right(self) -> None:
-        """Move window right (Shift+Super+l / Move direction=Right)."""
-        self._dispatch("Move", "shift+super+l", direction="Right")
 
     def toggle_float(self) -> None:
         """Toggle floating mode for focused window (Super+c / FloatToggle).
@@ -348,14 +243,6 @@ class InputSimulator:
     def toggle_layout(self) -> None:
         """Toggle between horizontal and vertical split (Super+g / LayoutToggle)."""
         self._dispatch("LayoutToggle", "super+g")
-
-    def split_vertical(self) -> None:
-        """Set vertical split mode (Super+v / Split orientation=vertical)."""
-        self._dispatch("Split", "super+v", orientation="vertical")
-
-    def split_horizontal(self) -> None:
-        """Set horizontal split mode (Super+z / Split orientation=horizontal)."""
-        self._dispatch("Split", "super+z", orientation="horizontal")
 
     def toggle_stacked(self) -> None:
         """Toggle stacked layout (Shift+Super+s / LayoutStackedToggle)."""
@@ -374,78 +261,6 @@ class InputSimulator:
     def workspace_next(self) -> None:
         """Press Super+Page_Down to go to next workspace."""
         self.key("super+Page_Down")
-
-    def workspace_tile_toggle(self) -> None:
-        """Press Shift+Super+w to toggle workspace tiling."""
-        self.key("shift+super+w")
-
-    def move_window_next_ws(self) -> None:
-        """Press Shift+Super+Page_Down to move window to next workspace."""
-        self.key("shift+super+Page_Down")
-
-    def move_window_prev_ws(self) -> None:
-        """Press Shift+Super+Page_Up to move window to previous workspace."""
-        self.key("shift+super+Page_Up")
-
-    # Resize methods
-
-    def resize_left_increase(self) -> None:
-        """Press Ctrl+Super+y to increase left resize."""
-        self.key("ctrl+super+y")
-
-    def resize_left_decrease(self) -> None:
-        """Press Ctrl+Shift+Super+o to decrease left resize."""
-        self.key("ctrl+shift+super+o")
-
-    def resize_right_increase(self) -> None:
-        """Press Ctrl+Super+o to increase right resize."""
-        self.key("ctrl+super+o")
-
-    def resize_right_decrease(self) -> None:
-        """Press Ctrl+Shift+Super+y to decrease right resize."""
-        self.key("ctrl+shift+super+y")
-
-    def resize_bottom_increase(self) -> None:
-        """Press Ctrl+Super+u to increase bottom resize."""
-        self.key("ctrl+super+u")
-
-    def resize_bottom_decrease(self) -> None:
-        """Press Ctrl+Shift+Super+i to decrease bottom resize."""
-        self.key("ctrl+shift+super+i")
-
-    def resize_top_increase(self) -> None:
-        """Press Ctrl+Super+i to increase top resize."""
-        self.key("ctrl+super+i")
-
-    def resize_top_decrease(self) -> None:
-        """Press Ctrl+Shift+Super+u to decrease top resize."""
-        self.key("ctrl+shift+super+u")
-
-    def reset_sizes(self) -> None:
-        """Press Super+= to reset window sizes to equal."""
-        self.key("super+equal")
-
-    # Snap layout methods
-
-    def snap_center(self) -> None:
-        """Press Ctrl+Alt+c to snap window to center."""
-        self.key("ctrl+alt+c")
-
-    def snap_one_third_left(self) -> None:
-        """Press Ctrl+Alt+d to snap window to left third."""
-        self.key("ctrl+alt+d")
-
-    def snap_two_third_left(self) -> None:
-        """Press Ctrl+Alt+e to snap window to left two-thirds."""
-        self.key("ctrl+alt+e")
-
-    def snap_one_third_right(self) -> None:
-        """Press Ctrl+Alt+g to snap window to right third."""
-        self.key("ctrl+alt+g")
-
-    def snap_two_third_right(self) -> None:
-        """Press Ctrl+Alt+t to snap window to right two-thirds."""
-        self.key("ctrl+alt+t")
 
     # Mouse operations
 
@@ -505,54 +320,3 @@ class InputSimulator:
         else:
             self._run_xdotool("windowactivate", window_id)
         time.sleep(Timing.KEY_AFTER_PRESS)
-
-    def get_active_window(self) -> str:
-        """
-        Get the currently active window ID.
-
-        Returns:
-            X11 window ID as string, or 'clutter' in Clutter mode.
-        """
-        if self._shell_proxy:
-            return "clutter"
-        return self._run_xdotool("getactivewindow")
-
-    def search_window(self, name: str) -> list:
-        """
-        Search for windows by name.
-
-        Args:
-            name: Window name pattern.
-
-        Returns:
-            List of matching window IDs.
-        """
-        if self._shell_proxy:
-            return []
-        try:
-            output = self._run_xdotool("search", "--name", name)
-            return output.split("\n") if output else []
-        except InputSimulatorError:
-            return []
-
-    def close_active_window(self) -> None:
-        """Close the currently active window."""
-        self.key("alt+F4")
-        time.sleep(Timing.WINDOW_CLOSE)
-
-    def execute_forge_action(self, action_name: str) -> None:
-        """
-        Execute a Forge action by name.
-
-        Args:
-            action_name: One of the FORGE_BINDINGS keys.
-
-        Raises:
-            InputSimulatorError: If action is not recognized.
-        """
-        if action_name not in self.FORGE_BINDINGS:
-            raise InputSimulatorError(f"Unknown Forge action: {action_name}")
-
-        modifiers, key = self.FORGE_BINDINGS[action_name]
-        key_spec = f"{modifiers}+{key}" if modifiers else key
-        self.key(key_spec)

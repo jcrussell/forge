@@ -6,6 +6,7 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
   setPointer,
+  holdDrag,
 } from "../../mocks/helpers/index.js";
 import { Rectangle } from "../../mocks/gnome/Meta.js";
 
@@ -52,12 +53,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
 
       // Dragged window
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point to left edge region (0-30% of width)
       setPointer(100, 540); // Left region
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -96,12 +97,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow2.mode = WINDOW_MODES.TILE;
 
       const nodeWindow3 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow3);
-      nodeWindow3.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow3);
 
       // Point to left edge of window1
       setPointer(100, 270);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow3, false);
 
@@ -128,12 +129,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point to right edge region (70-100% of width)
       setPointer(1800, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -156,11 +157,11 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       setPointer(1800, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -190,12 +191,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point to top edge region (0-30% of height)
       setPointer(960, 100);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -227,12 +228,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow2.mode = WINDOW_MODES.TILE;
 
       const nodeWindow3 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow3);
-      nodeWindow3.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow3);
 
       // Point to top edge of window1
       setPointer(480, 100);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow3, false);
 
@@ -258,12 +259,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point to bottom edge region (70-100% of height)
       setPointer(960, 1000);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -286,11 +287,11 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       setPointer(960, 1000);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -325,12 +326,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point to center region (30-70% of both dimensions)
       setPointer(480, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       const swapSpy = vi.spyOn(ctx.tree, "swapPairs");
 
@@ -362,11 +363,11 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       setPointer(960, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -397,11 +398,11 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       setPointer(960, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -431,8 +432,8 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
-      nodeWindow2.previewHint = {
+      holdDrag(wm(), nodeWindow2);
+      wm().grab.preview = {
         set_style_class_name: vi.fn(),
         set_position: vi.fn(),
         set_size: vi.fn(),
@@ -442,7 +443,7 @@ describe("WindowManager - Drag and Drop Tiling", () => {
 
       setPointer(100, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       const childCountBefore = monitor.childNodes.length;
 
@@ -474,7 +475,7 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       const previewHint = {
         set_style_class_name: vi.fn(),
@@ -483,11 +484,11 @@ describe("WindowManager - Drag and Drop Tiling", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      nodeWindow2.previewHint = previewHint;
+      wm().grab.preview = previewHint;
 
       setPointer(100, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, true);
 
@@ -521,19 +522,17 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow2.mode = WINDOW_MODES.TILE;
 
       const nodeWindow3 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow3);
-      nodeWindow3.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow3);
 
       // Point to left edge
       setPointer(100, 540);
 
-      wm().nodeWinAtPointer = nodeWindow1;
-
-      const splitSpy = vi.spyOn(ctx.tree, "split");
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow3, false);
 
-      // Should have called split to detach window
-      expect(splitSpy).toHaveBeenCalled();
+      // Out of the stack's order, first: the stacked monitor is the group
+      expect(monitor.childNodes).toEqual([nodeWindow3, nodeWindow1, nodeWindow2]);
     });
 
     it("should keep stacked container valid after window detachment", () => {
@@ -560,27 +559,22 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow2.mode = WINDOW_MODES.TILE;
 
       const nodeWindow3 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow3);
-      nodeWindow3.mode = WINDOW_MODES.GRAB_TILE;
-
-      // Set detachWindow flag
-      nodeWindow3.detachWindow = true;
+      holdDrag(wm(), nodeWindow3);
 
       setPointer(100, 540);
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow3, false);
 
-      // The dragged window is detached into a new HSPLIT container under the
-      // monitor (the drop re-creates the node, so locate it by metaWindow).
-      const draggedNode = ctx.tree.findNode(metaWindow3);
-      expect(draggedNode).not.toBeNull();
-      expect(draggedNode.parentNode.nodeType).toBe(NODE_TYPES.CON);
-      expect(draggedNode.parentNode.layout).toBe(LAYOUT_TYPES.HSPLIT);
+      // The dragged window keeps its node and lands on the monitor itself
+      expect(ctx.tree.findNode(metaWindow3)).toBe(nodeWindow3);
+      expect(nodeWindow3.parentNode).toBe(monitor);
+      expect(ctx.tree.verifyIntegrity()).toEqual([]);
 
-      // The stacked container keeps exactly the two non-dragged windows and stays
-      // a direct-child parent of both (not collapsed into a 1-child invalid state).
+      // The stacked container keeps the two non-dragged windows in their order
+      // and stays a direct-child parent of both.
       expect(monitor.layout).toBe(LAYOUT_TYPES.STACKED);
-      const stackedWindows = monitor.childNodes.filter((c) => c.nodeType === NODE_TYPES.WINDOW);
+      const stackedWindows = monitor.childNodes.filter((c) => c !== nodeWindow3);
       expect(stackedWindows).toEqual([nodeWindow1, nodeWindow2]);
     });
   });
@@ -595,12 +589,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
 
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow1);
-      nodeWindow1.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow1);
 
       setPointer(960, 540);
 
       // Window pointing to itself
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       const initialParent = nodeWindow1.parentNode;
       const initialChildCount = initialParent.childNodes.length;
@@ -630,12 +624,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point at 29% of width (within left region)
       setPointer(290, 500);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -658,12 +652,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point at 71% of width (within right region)
       setPointer(710, 500);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       wm().moveWindowToPointer(nodeWindow2, false);
 
@@ -692,12 +686,12 @@ describe("WindowManager - Drag and Drop Tiling", () => {
       nodeWindow1.mode = WINDOW_MODES.TILE;
 
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
-      nodeWindow2.mode = WINDOW_MODES.GRAB_TILE;
+      holdDrag(wm(), nodeWindow2);
 
       // Point at 50% of both dimensions (center region)
       setPointer(500, 500);
 
-      wm().nodeWinAtPointer = nodeWindow1;
+      wm().grab.target = nodeWindow1;
 
       const swapSpy = vi.spyOn(ctx.tree, "swapPairs");
 

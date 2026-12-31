@@ -12,14 +12,14 @@ import { Bin } from "../../mocks/gnome/St.js";
 
 /**
  * forge-mfss: the e2e fuzz oracle (bridge.js fuzzCheckInvariants) flagged
- * STACKED[HSPLIT[..]] as con-single-con-child, but cleanTree keeps a stacked/tabbed
+ * STACKED[HSPLIT[..]] as con-single-con-child, but the flatten keeps a stacked/tabbed
  * group whose only child is a split on purpose (forge-in5v). Closing W1 in
  * STACKED[W1, HSPLIT[W2, W3]] reaches that shape. The oracle must agree with
- * cleanTree's flatten rule: whatever cleanTree leaves is not a violation.
+ * the flatten rule (Tree._isConChain): whatever the flatten leaves is not a violation.
  */
 const BRIDGE_JS = fileURLToPath(new URL("../../e2e/framework/bridge.js", import.meta.url));
 
-describe("forge-mfss: fuzz oracle agrees with cleanTree's flatten rule", () => {
+describe("forge-mfss: fuzz oracle agrees with the flatten rule", () => {
   let ctx;
   let bridge;
 
@@ -83,14 +83,13 @@ describe("forge-mfss: fuzz oracle agrees with cleanTree's flatten rule", () => {
     split.appendChild(tileWin(9103));
 
     ctx.tree.removeNode(w1);
-    ctx.tree.cleanTree();
-    expect(group.childNodes).toEqual([split]); // cleanTree keeps it (forge-in5v)
+    expect(group.childNodes).toEqual([split]); // the flatten keeps it (forge-in5v)
 
     bridge = loadBridge();
     expect(singleConRules()).toEqual([]);
   });
 
-  it("still flags a split CON wrapping a single CON (cleanTree would flatten it)", () => {
+  it("still flags a split CON wrapping a single CON (the flatten would flatten it)", () => {
     ctx = createTreeFixture({ fullExtWm: true });
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const outer = con(LAYOUT_TYPES.VSPLIT);

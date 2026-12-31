@@ -5,6 +5,8 @@ import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  holdDrag,
+  setGrab,
 } from "../mocks/helpers/index.js";
 import { GrabOp } from "../mocks/gnome/Meta.js";
 
@@ -13,7 +15,7 @@ import { GrabOp } from "../mocks/gnome/Meta.js";
  *
  * When focus is lost at grab-end (window destroyed mid-drag, monitor crossing, compositor
  * grab), _handleGrabOpEnd returns early on `!focusMetaWindow` BEFORE releasing the dragged
- * window's previewHint, orphaning the overlay actor permanently.
+ * window's preview, orphaning the overlay actor permanently.
  */
 describe("Bug #175: Drag preview hint is always released at grab-end", () => {
   let ctx;
@@ -36,31 +38,30 @@ describe("Bug #175: Drag preview hint is always released at grab-end", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
     const metaWindow = createMockWindow({ workspace: ctx.workspaces[0] });
     const node = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
-    node.mode = WINDOW_MODES.GRAB_TILE;
-    node.previewHint = makePreviewHint();
+    node.mode = WINDOW_MODES.TILE;
+    holdDrag(wm(), node);
+    setGrab(wm(), { preview: makePreviewHint() });
     return node;
   }
 
   it("releases the dragged window's preview hint even when focus is lost (focusMetaWindow null)", () => {
     const dragged = makeGrabbedNode();
-    wm()._draggedNodeWindow = dragged;
 
     // Default mock: global.display.get_focus_window() returns null -> focusMetaWindow is null.
     expect(wm().focusMetaWindow).toBeNull();
 
-    const hint = dragged.previewHint;
+    const hint = wm().grab.preview;
     wm()._handleGrabOpEnd(ctx.display, null, GrabOp.MOVING_UNCONSTRAINED);
 
     expect(hint.destroy).toHaveBeenCalledTimes(1);
-    expect(dragged.previewHint).toBeNull();
-    expect(wm()._draggedNodeWindow).toBeNull();
+    expect(wm().grab.preview).toBeNull();
+    expect(wm().grab.node).toBeNull();
   });
 
   it("ends the drag for the window when the drop throws", () => {
     const dragged = makeGrabbedNode();
-    const hint = dragged.previewHint;
-    wm()._draggedNodeWindow = dragged;
-    wm().grabOp = GrabOp.MOVING_UNCONSTRAINED;
+    const hint = wm().grab.preview;
+    wm().grab.op = GrabOp.MOVING_UNCONSTRAINED;
     ctx.display.get_focus_window.mockReturnValue(dragged.nodeValue);
     ctx.extension.keybindings = { allowDragDropTile: () => true };
     vi.spyOn(wm(), "moveWindowToPointer").mockImplementation(() => {
@@ -74,18 +75,17 @@ describe("Bug #175: Drag preview hint is always released at grab-end", () => {
 
     expect(dragged.mode).toBe(WINDOW_MODES.TILE);
     expect(hint.destroy).toHaveBeenCalledTimes(1);
-    expect(wm().grabOp).toBeNull();
+    expect(wm().grab.op).toBeNull();
     expect(renderTree).toHaveBeenCalledWith("grab-op-end");
   });
 
   it("sweeps any leftover preview hint when the extension is disabled mid-drag", () => {
     const dragged = makeGrabbedNode();
-    const hint = dragged.previewHint;
-    wm()._draggedNodeWindow = dragged;
+    const hint = wm().grab.preview;
 
     wm().disable();
 
     expect(hint.destroy).toHaveBeenCalledTimes(1);
-    expect(dragged.previewHint).toBeNull();
+    expect(wm().grab.preview).toBeNull();
   });
 });

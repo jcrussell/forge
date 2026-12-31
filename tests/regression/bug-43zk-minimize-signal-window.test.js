@@ -18,7 +18,7 @@ import { Bin } from "../mocks/gnome/St.js";
  *
  * Fix: pass the signal actor's meta_window into _onMinimizeChange and resolve the
  * node from it (falling back to focus when absent). Since forge-dm2a the window
- * gives up its share (dropShare) instead of resetting its container.
+ * gives up its share (Tree.settle of its container) instead of resetting it.
  */
 describe("Bug forge-43zk: minimize changes the signal window's container", () => {
   let ctx;
@@ -50,11 +50,11 @@ describe("Bug forge-43zk: minimize changes the signal window's container", () =>
     global.display.get_focus_window.mockReturnValue(conA.a.nodeValue);
     conB.a.nodeValue.minimized = true;
 
-    const dropSpy = vi.spyOn(ctx.tree, "dropShare");
+    const settle = vi.spyOn(ctx.tree, "settle");
 
     wm()._onMinimizeChange("minimize", { hideBorders: true, metaWindow: conB.a.nodeValue });
 
-    expect(dropSpy).toHaveBeenCalledWith(conB.a);
-    expect(dropSpy).not.toHaveBeenCalledWith(conA.a);
+    expect(settle).toHaveBeenCalledWith(conB.con);
+    expect(settle).not.toHaveBeenCalledWith(conA.con);
   });
 });

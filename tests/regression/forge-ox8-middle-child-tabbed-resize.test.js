@@ -12,8 +12,7 @@ import { Rectangle, GrabOp } from "../mocks/gnome/Meta.js";
 /**
  * forge-ox8 (#64): resize a tabbed/stacked container that is a MIDDLE child —
  * i.e. it has split siblings on BOTH sides. This is the scenario #64 asks about,
- * which the #497 fix (forge-pak, _resizeContainerAgainstSibling) should already
- * cover via nextVisible(container, direction): dragging right resizes against the
+ * on top of the #497 fix (forge-pak): dragging right resizes against the
  * RIGHT neighbor, dragging left resizes against the LEFT neighbor, and the
  * opposite (non-adjacent) sibling must stay untouched.
  *
@@ -89,9 +88,8 @@ describe("forge-ox8 (#64): resize a MIDDLE-child tabbed container", () => {
 
   // Drag WinA's RIGHT edge: frame grows by `growBy` at the right (RESIZING_E).
   function dragRight(nodeA, winA, growBy) {
-    nodeA.initRect = { x: 300, y: 0, width: 300, height: 600 };
-    nodeA.initGrabOp = GrabOp.RESIZING_E;
-    ctx.windowManager.grabOp = GrabOp.RESIZING_E;
+    ctx.windowManager.grab.initRect = { x: 300, y: 0, width: 300, height: 600 };
+    ctx.windowManager.grab.op = GrabOp.RESIZING_E;
     winA.get_frame_rect = () => new Rectangle({ x: 300, y: 0, width: 300 + growBy, height: 600 });
     ctx.display.get_focus_window.mockReturnValue(winA);
     ctx.windowManager._handleResizing(nodeA);
@@ -100,9 +98,8 @@ describe("forge-ox8 (#64): resize a MIDDLE-child tabbed container", () => {
   // Drag WinA's LEFT edge: frame grows by `growBy` at the left (RESIZING_W) —
   // x moves left, width increases.
   function dragLeft(nodeA, winA, growBy) {
-    nodeA.initRect = { x: 300, y: 0, width: 300, height: 600 };
-    nodeA.initGrabOp = GrabOp.RESIZING_W;
-    ctx.windowManager.grabOp = GrabOp.RESIZING_W;
+    ctx.windowManager.grab.initRect = { x: 300, y: 0, width: 300, height: 600 };
+    ctx.windowManager.grab.op = GrabOp.RESIZING_W;
     winA.get_frame_rect = () =>
       new Rectangle({ x: 300 - growBy, y: 0, width: 300 + growBy, height: 600 });
     ctx.display.get_focus_window.mockReturnValue(winA);
@@ -187,9 +184,8 @@ describe("forge-ox8 (#64): resize a MIDDLE-child tabbed container", () => {
     "resizes a %s group against a neighbour that is not its sibling",
     (layout) => {
       const v = buildNestedTabbed(layout);
-      v.nodeA.initRect = { x: 450, y: 0, width: 450, height: 300 };
-      v.nodeA.initGrabOp = GrabOp.RESIZING_W;
-      ctx.windowManager.grabOp = GrabOp.RESIZING_W;
+      ctx.windowManager.grab.initRect = { x: 450, y: 0, width: 450, height: 300 };
+      ctx.windowManager.grab.op = GrabOp.RESIZING_W;
       v.winA.get_frame_rect = () => new Rectangle({ x: 360, y: 0, width: 540, height: 300 });
       ctx.display.get_focus_window.mockReturnValue(v.winA);
 

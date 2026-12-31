@@ -54,7 +54,7 @@ describe("forge-leqs: tabbed re-home tabbed-focus guard + grabOp clearing", () =
 
   it("calls updateGroupFocus on re-home when no WINDOW_BASE grab is active (precedence fix)", () => {
     const { metaWindow } = setupRehomeScenario();
-    wm().grabOp = null; // no drag in progress
+    wm().grab.op = null; // no drag in progress
     const tabbedSpy = vi.spyOn(wm(), "updateGroupFocus");
 
     wm().updateMetaWorkspaceMonitor("test", 0, metaWindow);
@@ -64,7 +64,7 @@ describe("forge-leqs: tabbed re-home tabbed-focus guard + grabOp clearing", () =
 
   it("suppresses updateGroupFocus while a WINDOW_BASE drag is in progress", () => {
     const { metaWindow } = setupRehomeScenario();
-    wm().grabOp = GrabOp.WINDOW_BASE; // user is drag-moving by the decoration
+    wm().grab.op = GrabOp.WINDOW_BASE; // user is drag-moving by the decoration
     const tabbedSpy = vi.spyOn(wm(), "updateGroupFocus");
 
     wm().updateMetaWorkspaceMonitor("test", 0, metaWindow);
@@ -82,9 +82,9 @@ describe("forge-leqs: tabbed re-home tabbed-focus guard + grabOp clearing", () =
     vi.spyOn(wm(), "allowDragDropTile").mockReturnValue(false);
 
     wm()._handleGrabOpBegin(ctx.display, metaWindow, GrabOp.WINDOW_BASE);
-    expect(wm().grabOp).toBe(GrabOp.WINDOW_BASE);
+    expect(wm().grab.op).toBe(GrabOp.WINDOW_BASE);
 
     wm()._handleGrabOpEnd(ctx.display, metaWindow, GrabOp.WINDOW_BASE);
-    expect(wm().grabOp).toBeNull();
+    expect(wm().grab.op).toBeNull();
   });
 });

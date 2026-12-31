@@ -13,11 +13,11 @@ import { Bin } from "../mocks/gnome/St.js";
  * Bug forge-qxqb: tree.move's `next === -1` edge-wrap branch reparents the node to
  * its monitor and returns true EARLY, skipping the shared epilogue every other
  * structural-move path runs (resetSiblingPercent on both the old parent and the
- * target, plus resetLayoutSingleChild on the old parent). So the old container's
+ * target, plus the group rule on the old parent). So the old container's
  * survivors keep percents summing < 1 (Bug #330 fold then dumps the slack on one
- * child) and a stacked/tabbed old parent reduced to one child keeps its layout.
+ * child) and a tabbed old parent reduced to one child keeps its layout.
  *
- * Fix: run the epilogue (via _finishMove) before the edge-wrap early return.
+ * Fix: the edge-wrap settles both containers as every other move does (_relocate).
  */
 describe("Bug forge-qxqb: edge-wrap move runs the sibling-reset epilogue", () => {
   let ctx;
@@ -28,7 +28,7 @@ describe("Bug forge-qxqb: edge-wrap move runs the sibling-reset epilogue", () =>
 
   afterEach(() => ctx.cleanup());
 
-  it("resets the old container's percents when a resized child edge-wraps out", () => {
+  it("settles the shares on both sides when a resized child edge-wraps out", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
     monitor.layout = LAYOUT_TYPES.HSPLIT;
     const con = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new Bin());
@@ -47,9 +47,9 @@ describe("Bug forge-qxqb: edge-wrap move runs the sibling-reset epilogue", () =>
 
     ctx.tree.move(w1, MotionDirection.LEFT);
 
-    // The old VSPLIT container's survivor is reset (would keep .3 without the fix),
+    // The old VSPLIT container's survivor fills it (would keep .3 without the fix),
     // and the moved node no longer carries its old in-container percent.
-    expect(w2.percent).toBe(0);
+    expect(w2.percent).toBe(1);
     expect(w1.percent).toBe(0);
   });
 

@@ -52,7 +52,8 @@ describe("forge-xom3: stale sortedWindows entry during a tile drag", () => {
       workspace: workspace0(),
     });
     const draggedNode = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, draggedWin);
-    draggedNode.mode = WINDOW_MODES.GRAB_TILE;
+    draggedNode.mode = WINDOW_MODES.TILE;
+    ctx.tree.dragged = draggedNode;
 
     // A window that closed mid-drag: its wrapper is finalized so every method
     // throws. It is stack-sorted ABOVE the live window in the stale cache.
@@ -74,7 +75,7 @@ describe("forge-xom3: stale sortedWindows entry during a tile drag", () => {
     // Pointer hovering over the right half where both the dead and live
     // windows are located.
     setPointer(1400, 540);
-    wm()._grabStartPointer = [200, 200]; // pointer moved => use the live pointer
+    wm().grab.startPointer = [200, 200]; // pointer moved => use the live pointer
 
     let result;
     expect(() => {

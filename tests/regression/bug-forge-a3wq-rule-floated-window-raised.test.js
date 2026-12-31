@@ -6,6 +6,8 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
+import { windowState } from "../../lib/extension/utils.js";
+import { PIN } from "../../lib/extension/pin.js";
 
 /**
  * forge-a3wq: a tiled window that a rule starts to float keeps its frame, and
@@ -90,11 +92,34 @@ describe("forge-a3wq: a window a rule newly floats is raised above the tiles", (
     ctx.windowManager.processFloats();
 
     expect(raised).toEqual([]);
+
+    // forge-1jql: only the render that floated it raised it, so it stayed under the
+    // tiles once fullscreen ended
+    fullscreen.win.fullscreen = false;
+    ctx.windowManager.processFloats();
+    ctx.windowManager.processFloats();
+
+    expect(raised).toEqual([2]);
+  });
+
+  it("is not raised after fullscreen when it tiles again by then", () => {
+    const { node } = window("App", 2);
+    const fullscreen = window("Other", 3);
+    fullscreen.win.fullscreen = true;
+    floatClass("App");
+    ctx.windowManager.processFloats();
+    ctx.windowManager.windowProps = { overrides: [] };
+    ctx.windowManager.processFloats();
+    fullscreen.win.fullscreen = false;
+    ctx.windowManager.processFloats();
+
+    expect(node.mode).toBe(WINDOW_MODES.TILE);
+    expect(raised).toEqual([]);
   });
 
   it("leaves a float demoted under a fullscreen window where it is", () => {
     const { node } = window("App", 2);
-    node._aboveDemotedForFullscreen = true;
+    windowState(node.nodeValue).pin = PIN.DEMOTED;
     floatClass("App");
 
     ctx.windowManager.processFloats();

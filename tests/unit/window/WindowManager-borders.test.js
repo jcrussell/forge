@@ -1,28 +1,28 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { WINDOW_MODES } from "../../../lib/extension/window.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
+import { alignToScale } from "../../../lib/extension/arrange.js";
 import {
   createMockWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  setBorders,
+  tabOf,
 } from "../../mocks/helpers/index.js";
 import Meta, { Rectangle } from "../../mocks/gnome/Meta.js";
 import St from "../../mocks/gnome/St.js";
 
 const ACTIVE = "window-tabbed-tab-active";
 
-// A tab double that tracks its style classes like St.Widget does, so tests can
-// assert both the resulting state and how many restyles were requested.
-function makeTab({ active = false } = {}) {
-  const classes = new Set(["window-tabbed-tab"]);
-  if (active) classes.add(ACTIVE);
-  return {
-    _destroyed: false,
-    get_parent: vi.fn(() => ({ add_child: vi.fn() })),
-    has_style_class_name: vi.fn((name) => classes.has(name)),
-    add_style_class_name: vi.fn((name) => classes.add(name)),
-    remove_style_class_name: vi.fn((name) => classes.delete(name)),
-  };
+// The tab of `node` as a render builds it, its restyles spied on: a test asserts
+// both the resulting state and how many were requested.
+function builtTab(tree, node, { active = false } = {}) {
+  if (!tabOf(tree, node)) tree.processNode(tree);
+  const tab = tabOf(tree, node);
+  if (active) tab.add_style_class_name(ACTIVE);
+  vi.spyOn(tab, "add_style_class_name");
+  vi.spyOn(tab, "remove_style_class_name");
+  return tab;
 }
 
 /**
@@ -72,12 +72,15 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       const nodeWindow2 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow2);
       nodeWindow2.mode = WINDOW_MODES.TILE;
 
-      const hideActorBorderSpy = vi.spyOn(wm(), "hideActorBorder");
+      const borders = [metaWindow1, metaWindow2].map((metaWindow) => {
+        const pair = [new St.Bin(), new St.Bin()];
+        setBorders(wm(), metaWindow, ...pair);
+        return pair;
+      });
 
       wm().hideWindowBorders();
 
-      // Should have called hideActorBorder for each window
-      expect(hideActorBorderSpy).toHaveBeenCalled();
+      expect(borders.flat().map((border) => border.visible)).toEqual([false, false, false, false]);
     });
 
     it("should remove tab active class from tabbed windows", () => {
@@ -92,13 +95,11 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
       nodeWindow.mode = WINDOW_MODES.TILE;
 
-      // Create mock tab
-      const mockTab = makeTab({ active: true });
-      nodeWindow.tab = mockTab;
+      const tab = builtTab(ctx.tree, nodeWindow, { active: true });
 
       wm().hideWindowBorders();
 
-      expect(mockTab.remove_style_class_name).toHaveBeenCalledWith("window-tabbed-tab-active");
+      expect(tab.remove_style_class_name).toHaveBeenCalledWith("window-tabbed-tab-active");
     });
 
     // Bug #2 (forge): a STACKED container now uses the same tab-actor + active
@@ -119,12 +120,11 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
       nodeWindow.mode = WINDOW_MODES.TILE;
 
-      const mockTab = makeTab({ active: true });
-      nodeWindow.tab = mockTab;
+      const tab = builtTab(ctx.tree, nodeWindow, { active: true });
 
       wm().hideWindowBorders();
 
-      expect(mockTab.remove_style_class_name).toHaveBeenCalledWith("window-tabbed-tab-active");
+      expect(tab.remove_style_class_name).toHaveBeenCalledWith("window-tabbed-tab-active");
     });
   });
 
@@ -144,8 +144,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -183,8 +182,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -221,8 +219,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -231,7 +228,6 @@ describe("WindowManager - Borders and Focus Indicators", () => {
 
       const nodeWindow1 = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
       nodeWindow1.mode = WINDOW_MODES.TILE;
-      nodeWindow1.tab = makeTab();
 
       const metaWindow2 = createMockWindow({
         rect: new Rectangle({ x: 0, y: 0, width: 1920, height: 1080 }),
@@ -260,12 +256,11 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       const nodeWindow = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
       nodeWindow.mode = WINDOW_MODES.TILE;
 
-      const mockTab = makeTab();
-      nodeWindow.tab = mockTab;
+      const tab = builtTab(ctx.tree, nodeWindow);
 
-      wm().showWindowBorders();
+      wm().updateBorderLayout();
 
-      expect(mockTab.add_style_class_name).toHaveBeenCalledWith("window-tabbed-tab-active");
+      expect(tab.add_style_class_name).toHaveBeenCalledWith("window-tabbed-tab-active");
     });
   });
 
@@ -273,7 +268,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
   // highlighted by its click handler: keyboard/alt-tab focus of a window in the
   // split never lit it, and once clicked it stayed lit after focus moved away.
   describe("Nested split tab follows focus (forge-3e1x)", () => {
-    // TABBED[W1, CON:HSPLIT[W2, W3]], with header-tab doubles on W1 and the CON.
+    // TABBED[W1, CON:HSPLIT[W2, W3]], with header tabs on W1 and the CON.
     function buildNestedSplit() {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const tabbed = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, new St.Bin());
@@ -290,9 +285,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       split.layout = LAYOUT_TYPES.HSPLIT;
       tiled(split, "W2");
       tiled(split, "W3");
-      w1.tab = makeTab();
-      split.tab = makeTab();
-      return { meta, w1Tab: w1.tab, splitTab: split.tab };
+      return { meta, w1Tab: builtTab(ctx.tree, w1), splitTab: builtTab(ctx.tree, split) };
     }
 
     const focus = (metaWindow) => {
@@ -336,8 +329,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
       global.display.get_n_monitors.mockReturnValue(1);
@@ -380,8 +372,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow1.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow1, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow1);
       global.display.get_n_monitors.mockReturnValue(1);
@@ -430,8 +421,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow1.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow1, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow1);
       global.display.get_n_monitors.mockReturnValue(1);
@@ -483,8 +473,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -529,8 +518,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -578,8 +566,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -623,8 +610,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      const windowActor = metaWindow.get_compositor_private();
-      windowActor.border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
       global.display.get_n_monitors.mockReturnValue(2); // Multiple monitors
@@ -642,7 +628,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
   });
 
   // Bug #164 (forge-uqx): on Wayland HiDPI, move() aligns the window to buffer
-  // scale via _alignToBufferScale, but showWindowBorders() sized the border from
+  // scale via alignToScale, but showWindowBorders() sized the border from
   // the raw frame rect — so the border ended up offset/smaller than the window.
   describe("Bug #164: HiDPI buffer-scale border alignment", () => {
     beforeEach(() => {
@@ -672,7 +658,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      metaWindow.get_compositor_private().border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
 
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
@@ -696,7 +682,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
       // forge-hcbz: inset is now dpi-scaled (3 * 2 at this scale) to match the CSS
       // border-width St scales to 6 physical px.
       const inset = 3 * 2;
-      const align = (v) => wm()._alignToBufferScale(v, 2);
+      const align = (v) => alignToScale(v, 2);
       const ax = align(rawRect.x);
       const ay = align(rawRect.y);
       const aw = align(rawRect.width);
@@ -712,7 +698,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
     // integer HiDPI the border painted 3 physical px over window content on every
     // straight edge. The inset must scale by dpi() to match the drawn border width.
     it("scales the border inset by dpi() so the ring stays outside the window", () => {
-      // Already buffer-scale-aligned coords (all even) so _alignToBufferScale is
+      // Already buffer-scale-aligned coords (all even) so alignToScale is
       // identity here, isolating the inset-scaling behavior from the #164 alignment.
       const rect = new Rectangle({ x: 100, y: 100, width: 960, height: 540 });
       const metaWindow = createMockWindow({
@@ -729,7 +715,7 @@ describe("WindowManager - Borders and Focus Indicators", () => {
         show: vi.fn(),
         hide: vi.fn(),
       };
-      metaWindow.get_compositor_private().border = mockBorder;
+      setBorders(wm(), metaWindow, mockBorder);
       global.display.get_focus_window.mockReturnValue(metaWindow);
 
       const { monitor } = getWorkspaceAndMonitor(ctx);
@@ -801,56 +787,56 @@ describe("WindowManager - tab active class is only changed when focus changes", 
     "%s: an already-active focused tab is not restyled by updateBorderLayout",
     (layout) => {
       const [focused, other] = tabbedPair(layout);
-      focused.nodeWindow.tab = makeTab({ active: true });
-      other.nodeWindow.tab = makeTab();
+      const focusedTab = builtTab(ctx.tree, focused.nodeWindow, { active: true });
+      const otherTab = builtTab(ctx.tree, other.nodeWindow);
       global.display.get_focus_window.mockReturnValue(focused.metaWindow);
 
       wm().updateBorderLayout();
 
-      for (const { nodeWindow } of [focused, other]) {
-        expect(nodeWindow.tab.add_style_class_name).not.toHaveBeenCalled();
-        expect(nodeWindow.tab.remove_style_class_name).not.toHaveBeenCalled();
+      for (const tab of [focusedTab, otherTab]) {
+        expect(tab.add_style_class_name).not.toHaveBeenCalled();
+        expect(tab.remove_style_class_name).not.toHaveBeenCalled();
       }
-      expect(focused.nodeWindow.tab.has_style_class_name(ACTIVE)).toBe(true);
-      expect(other.nodeWindow.tab.has_style_class_name(ACTIVE)).toBe(false);
+      expect(focusedTab.has_style_class_name(ACTIVE)).toBe(true);
+      expect(otherTab.has_style_class_name(ACTIVE)).toBe(false);
     }
   );
 
   it("moves the active class exactly once when focus moves to a sibling", () => {
     const [previous, focused] = tabbedPair(LAYOUT_TYPES.TABBED);
-    previous.nodeWindow.tab = makeTab({ active: true });
-    focused.nodeWindow.tab = makeTab();
+    const previousTab = builtTab(ctx.tree, previous.nodeWindow, { active: true });
+    const focusedTab = builtTab(ctx.tree, focused.nodeWindow);
     global.display.get_focus_window.mockReturnValue(focused.metaWindow);
 
     wm().updateBorderLayout();
 
-    expect(previous.nodeWindow.tab.remove_style_class_name).toHaveBeenCalledOnce();
-    expect(previous.nodeWindow.tab.add_style_class_name).not.toHaveBeenCalled();
-    expect(focused.nodeWindow.tab.add_style_class_name).toHaveBeenCalledOnce();
-    expect(focused.nodeWindow.tab.remove_style_class_name).not.toHaveBeenCalled();
-    expect(previous.nodeWindow.tab.has_style_class_name(ACTIVE)).toBe(false);
-    expect(focused.nodeWindow.tab.has_style_class_name(ACTIVE)).toBe(true);
+    expect(previousTab.remove_style_class_name).toHaveBeenCalledOnce();
+    expect(previousTab.add_style_class_name).not.toHaveBeenCalled();
+    expect(focusedTab.add_style_class_name).toHaveBeenCalledOnce();
+    expect(focusedTab.remove_style_class_name).not.toHaveBeenCalled();
+    expect(previousTab.has_style_class_name(ACTIVE)).toBe(false);
+    expect(focusedTab.has_style_class_name(ACTIVE)).toBe(true);
   });
 
   it("hideWindowBorders on its own still clears every active tab", () => {
     const [a, b] = tabbedPair(LAYOUT_TYPES.TABBED);
-    a.nodeWindow.tab = makeTab({ active: true });
-    b.nodeWindow.tab = makeTab();
+    const aTab = builtTab(ctx.tree, a.nodeWindow, { active: true });
+    const bTab = builtTab(ctx.tree, b.nodeWindow);
     global.display.get_focus_window.mockReturnValue(a.metaWindow);
 
     wm().hideWindowBorders();
 
-    expect(a.nodeWindow.tab.has_style_class_name(ACTIVE)).toBe(false);
-    expect(b.nodeWindow.tab.remove_style_class_name).not.toHaveBeenCalled();
+    expect(aTab.has_style_class_name(ACTIVE)).toBe(false);
+    expect(bTab.remove_style_class_name).not.toHaveBeenCalled();
   });
 
   it("showWindowBorders does not re-add an active class that is already set", () => {
     const [focused] = tabbedPair(LAYOUT_TYPES.TABBED);
-    focused.nodeWindow.tab = makeTab({ active: true });
+    const focusedTab = builtTab(ctx.tree, focused.nodeWindow, { active: true });
     global.display.get_focus_window.mockReturnValue(focused.metaWindow);
 
     wm().showWindowBorders();
 
-    expect(focused.nodeWindow.tab.add_style_class_name).not.toHaveBeenCalled();
+    expect(focusedTab.add_style_class_name).not.toHaveBeenCalled();
   });
 });

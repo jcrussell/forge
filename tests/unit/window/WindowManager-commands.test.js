@@ -46,7 +46,6 @@ describe("WindowManager - Command System", () => {
     wm().renderTree = vi.fn();
     wm().move = vi.fn();
     wm().movePointerWith = vi.fn();
-    wm().unfreezeRender = vi.fn();
     wm().updateGroupFocus = vi.fn();
   });
 
@@ -122,14 +121,6 @@ describe("WindowManager - Command System", () => {
       expect(moveSpy).toHaveBeenCalledWith(nodeWindow, MotionDirection.RIGHT);
     });
 
-    it("should call unfreezeRender before move", () => {
-      const action = { name: "Move", direction: "left" };
-
-      wm().command(action);
-
-      expect(wm().unfreezeRender).toHaveBeenCalled();
-    });
-
     it("should render tree after move", () => {
       const action = { name: "Move", direction: "right" };
 
@@ -193,14 +184,6 @@ describe("WindowManager - Command System", () => {
       wm().command(action);
 
       expect(swapSpy).toHaveBeenCalledWith(nodeWindow, MotionDirection.RIGHT);
-    });
-
-    it("should call unfreezeRender before swap", () => {
-      const action = { name: "Swap", direction: "left" };
-
-      wm().command(action);
-
-      expect(wm().unfreezeRender).toHaveBeenCalled();
     });
 
     it("should raise window after swap", () => {

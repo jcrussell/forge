@@ -44,7 +44,7 @@ describe("WindowManager - Pointer & Focus Management", () => {
 
   afterEach(() => {
     // Clean up any GLib timeout that may have been created
-    if (wm()._pointerFocusTimeoutId) {
+    if (wm().timers.has("pointer-focus")) {
       vi.clearAllTimers();
     }
     ctx.cleanup();
@@ -263,7 +263,7 @@ describe("WindowManager - Pointer & Focus Management", () => {
       global.get_pointer.mockReturnValue([1500, 540]);
 
       // Set overview visible
-      global.Main.overview.visible = true;
+      ctx.overview.visible = true;
 
       const result = wm().canMovePointerInsideNodeWindow(nodeWindow);
 

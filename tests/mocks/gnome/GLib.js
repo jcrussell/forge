@@ -48,6 +48,7 @@ export const PRIORITY_DEFAULT_IDLE = 200;
 export const PRIORITY_HIGH = -100;
 export const PRIORITY_LOW = 100;
 
+export const SOURCE_CONTINUE = true;
 export const SOURCE_REMOVE = false;
 
 export function timeout_add(priority, interval, callback) {
@@ -57,12 +58,18 @@ export function timeout_add(priority, interval, callback) {
 
 export function idle_add(priority, callback) {
   // Runs the callback synchronously and returns 0 ("no pending source"). Real
-  // g_idle_add returns the id first and runs the callback later, so a callback
-  // that clears its own source id (renderTree's _renderTreeSrcId) leaves it 0.
-  // Returning a non-zero id after the callback already ran would overwrite that
-  // reset and make every later debounced call a no-op.
+  // g_idle_add returns the id first and runs the callback later. Here the
+  // callback has already run, and released its Timers key, by the time the id
+  // comes back, so no id may name a source still pending: a non-zero one would
+  // read as a live source to whoever kept it.
+  // As GLib does, it runs again for as long as it returns SOURCE_CONTINUE; a
+  // callback that never stops fails the test instead of hanging it.
   if (typeof callback === "function") {
-    callback();
+    let runs = 0;
+    while (callback() === SOURCE_CONTINUE) {
+      if (++runs > 100)
+        throw new Error("idle_add mock: the callback keeps returning SOURCE_CONTINUE");
+    }
   }
   return 0;
 }
@@ -100,6 +107,7 @@ export default {
   PRIORITY_DEFAULT_IDLE,
   PRIORITY_HIGH,
   PRIORITY_LOW,
+  SOURCE_CONTINUE,
   SOURCE_REMOVE,
   timeout_add,
   idle_add,

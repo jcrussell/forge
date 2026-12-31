@@ -13,10 +13,10 @@ import {
  *
  * trackWindow used to zero EVERY tiled sibling's percent when a window was added,
  * so computeSizes fell back to equal distribution and any user resizing was lost
- * (reproduced in real GNOME: [1227,669] -> [629,629,630]). Tree.insertChildPercent
- * now gives the newcomer a fair share while scaling the existing siblings to keep
- * their relative proportions, and keeps the equal-split default when nothing was
- * ever resized.
+ * (reproduced in real GNOME: [1227,669] -> [629,629,630]). Tree.settle now gives
+ * the newcomer (a tile with no share) a fair share while scaling the existing
+ * siblings to keep their relative proportions, and keeps the equal-split default
+ * when nothing was ever resized.
  */
 describe("Bug forge-7m3: adding a window preserves existing proportions", () => {
   let ctx, tree, monitor;
@@ -46,9 +46,9 @@ describe("Bug forge-7m3: adding a window preserves existing proportions", () => 
     const a = addWindow("A", 0.7);
     const b = addWindow("B", 0.3);
 
-    // New window arrives (FLOAT in production; percent assignment is what matters).
+    // New window tiles (processFloats settles its container).
     const c = addWindow("C", null);
-    tree.insertChildPercent(monitor, c);
+    tree.settle(monitor);
 
     // Newcomer gets an equal third; A and B keep their 0.7:0.3 ratio, all sum ~1.
     expect(c.percent).toBeCloseTo(1 / 3, 5);
@@ -63,7 +63,7 @@ describe("Bug forge-7m3: adding a window preserves existing proportions", () => 
     const b = addWindow("B", 0.0);
     const c = addWindow("C", null);
 
-    tree.insertChildPercent(monitor, c);
+    tree.settle(monitor);
 
     // All zero -> computeSizes equal fallback (unchanged default behavior).
     expect(a.percent).toBe(0.0);

@@ -46,10 +46,11 @@ describe("Cheatsheet", () => {
     // connects to), so give it signal support alongside the uiGroup.
     // The work area defaults to the whole monitor; a test overrides it to
     // model the top bar.
-    Main.layoutManager = addSignalSupport({
+    const layoutManager = {
       uiGroup,
       getWorkAreaForMonitor: vi.fn((index) => global.display.get_monitor_geometry(index)),
-    });
+    };
+    Main.layoutManager = addSignalSupport(layoutManager, "LayoutManager");
 
     mockExt = {
       kbdSettings: {

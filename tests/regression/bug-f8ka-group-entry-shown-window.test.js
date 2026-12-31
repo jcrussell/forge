@@ -6,6 +6,7 @@ import { FocusManager } from "../../lib/extension/focus.js";
 import {
   createMockWindow,
   createTreeFixture,
+  captureTimeouts,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
 } from "../mocks/helpers/index.js";
@@ -29,13 +30,11 @@ describe("forge-f8ka: entering a group lands on the window it shows", () => {
 
   beforeEach(() => {
     ctx = createTreeFixture({ fullExtWm: true });
-    ctx.extWm.queueEvent = vi.fn();
     ctx.extWm.renderTree = vi.fn();
     focusManager = new FocusManager(ctx.tree, ctx.extWm);
     ({ monitor } = getWorkspaceAndMonitor(ctx));
     monitor.layout = LAYOUT_TYPES.HSPLIT;
     monitor.rect = { x: 0, y: 0, width: 1920, height: 1080 };
-    ctx.extWm.currentMonWsNode = monitor;
   });
 
   afterEach(() => {
@@ -154,11 +153,10 @@ describe("forge-f8ka: every focus path records the shown window", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx, 0, 0);
     monitor.layout = LAYOUT_TYPES.TABBED;
 
-    const captured = [];
-    vi.spyOn(wm, "queueEvent").mockImplementation((eventObj) => captured.push(eventObj));
+    const captured = captureTimeouts(wm);
     ctx.display.get_focus_window.mockReturnValue(windows[1]);
     windows[1].emit("focus", windows[1]);
-    captured.find((e) => e.name === "focus-update").callback();
+    captured.get("focus-update")();
 
     expect(monitor.lastTabFocus).toBe(windows[1]);
   });

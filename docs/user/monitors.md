@@ -1,7 +1,9 @@
 # Multi-monitor
 
 Each monitor has its own tree per workspace, split to suit its shape: landscape
-monitors split horizontally, portrait ones vertically.
+monitors split horizontally, portrait ones vertically. A monitor whose last
+window closes goes back to that split. Rotating a monitor keeps the split of the
+windows already on it; `Super+g` flips it.
 
 ## Where new windows open
 
@@ -35,7 +37,7 @@ focus and moves across monitors work everywhere.
 
 ## Limitations
 
-- Portrait monitors are not fully supported: focus and navigation across a portrait
-  secondary monitor can misbehave. Excluding that monitor is the workaround.
+- Swap (`Ctrl+Super+h/j/k/l`) works within one monitor and does nothing at its edge. Move
+  (`Super+Shift+h/j/k/l`) takes a window across.
 - After a display change, if a layout looks wrong, disable and re-enable Forge to
   rebuild the tree.

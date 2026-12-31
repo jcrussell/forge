@@ -13,7 +13,7 @@ import {
  * _removeSignals() loop - every remaining window kept its connections and
  * _signalsBound stayed true, producing the "invalid (NULL) pointer instance /
  * g_signal_handler_disconnect assertion" storm on later disable/destroy
- * passes. A missing target (e.g. global.window_manager already torn down)
+ * passes. A missing target (e.g. the settings already torn down)
  * threw a TypeError with the same effect.
  */
 describe("Bug #328: disconnect on destroyed targets must not abort cleanup", () => {
@@ -63,16 +63,16 @@ describe("Bug #328: disconnect on destroyed targets must not abort cleanup", () 
   it("a torn-down source with handlers tracked is a no-op, not a TypeError", () => {
     ctx.display.get_tab_list = vi.fn(() => []);
     wm()._bindSignals();
-    // Simulate a torn-down global: handlers tracked but the source is gone.
-    const savedWindowManager = global.window_manager;
-    global.window_manager = undefined;
+    // Simulate a torn-down source: handlers tracked but the source is gone.
+    const savedSettings = wm().ext.settings;
+    wm().ext.settings = undefined;
 
     try {
       expect(() => wm()._removeSignals()).not.toThrow();
       expect(wm()._signalsBound).toBe(false);
     } finally {
-      global.window_manager = savedWindowManager;
-      savedWindowManager.disconnectObject(wm());
+      wm().ext.settings = savedSettings;
+      savedSettings.disconnectObject(wm());
     }
   });
 });

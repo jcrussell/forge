@@ -6,8 +6,10 @@
  */
 
 import { vi } from "vitest";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
+import { _parentActor } from "../gnome/St.js";
 import { Workspace, Rectangle } from "../gnome/Meta.js";
-import { addSignalSupport, connectObject, disconnectObject } from "./signalMixin.js";
+import { addSignalSupport, JS_EMITTER } from "./signalMixin.js";
 
 /**
  * Default monitor geometry
@@ -35,7 +37,7 @@ export function createMockDisplay(options = {}) {
       height: DEFAULT_MONITOR_GEOMETRY.height,
     }));
 
-  return addSignalSupport({
+  const display = {
     get_workspace_manager: vi.fn(),
     get_n_monitors: vi.fn(() => monitorCount),
     get_focus_window: vi.fn(getFocusWindow),
@@ -69,11 +71,18 @@ export function createMockDisplay(options = {}) {
     get_monitor_neighbor_index: vi.fn(() => -1),
     get_tab_list: vi.fn(() => []),
     sort_windows_by_stacking: vi.fn((windows) => windows),
-  });
+  };
+  return addSignalSupport(display, "Meta.Display");
 }
 
 /**
  * Create a mock workspace manager
+ *
+ * Its workspaces report their position in its list as their index(), and
+ * append_new_workspace, remove_workspace and reorder_workspace change the list
+ * and emit the manager's signals in the order meta-workspace-manager.c does.
+ * Like every mock emit, they pass the emitter as the first argument.
+ *
  * @param {Object} options - Configuration options
  * @param {number} [options.workspaceCount=1] - Number of workspaces
  * @param {number} [options.activeWorkspaceIndex=0] - Active workspace index
@@ -86,14 +95,52 @@ export function createMockWorkspaceManager(options = {}) {
   // Create workspaces if not provided
   const wsArray =
     workspaces || Array.from({ length: workspaceCount }, (_, i) => new Workspace({ index: i }));
+  for (const ws of wsArray) ws._list = wsArray;
+  let active = wsArray[activeWorkspaceIndex];
 
-  let activeIndex = activeWorkspaceIndex;
-
-  const workspaceManager = addSignalSupport({
+  const workspaceManager = {
     get_n_workspaces: vi.fn(() => wsArray.length),
-    get_workspace_by_index: vi.fn((i) => wsArray[i] || new Workspace({ index: i })),
-    get_active_workspace_index: vi.fn(() => activeIndex),
-    get_active_workspace: vi.fn(() => wsArray[activeIndex]),
+    get_workspace_by_index: vi.fn((i) => wsArray[i] ?? null),
+    get_active_workspace_index: vi.fn(() => wsArray.indexOf(active)),
+    get_active_workspace: vi.fn(() => active),
+    // append_workspace_internal: activating comes before workspace-added
+    append_new_workspace: vi.fn((activate) => {
+      const ws = new Workspace();
+      ws._list = wsArray;
+      wsArray.push(ws);
+      if (activate) {
+        active = ws;
+        workspaceManager.emit("active-workspace-changed", workspaceManager);
+      }
+      workspaceManager.emit("workspace-added", workspaceManager, wsArray.length - 1);
+      return ws;
+    }),
+    // remove_workspace_internal: relocate the windows to a neighbour, activate
+    // it if the removed workspace was active, drop it from the list, emit
+    // active-workspace-changed if the active index shifted, then
+    // workspace-removed with the index it had. Each window it relocates
+    // (set_workspace_state) is added to the neighbour, which emits
+    // window-added (meta_workspace_add_window), then emits workspace-changed.
+    remove_workspace: vi.fn((ws) => {
+      const index = wsArray.indexOf(ws);
+      if (index < 0 || wsArray.length === 1) return;
+      const neighbour = wsArray[index - 1] ?? wsArray[index + 1];
+      for (const metaWindow of [...ws._windows]) {
+        ws._windows.splice(ws._windows.indexOf(metaWindow), 1);
+        metaWindow.change_workspace?.(neighbour);
+        neighbour._windows.push(metaWindow);
+        neighbour.emit("window-added", neighbour, metaWindow);
+        metaWindow.emit?.("workspace-changed", metaWindow);
+      }
+      if (ws === active) {
+        active = neighbour;
+        workspaceManager.emit("active-workspace-changed", workspaceManager);
+      }
+      const activeIndexChanged = index < wsArray.indexOf(active);
+      wsArray.splice(index, 1);
+      if (activeIndexChanged) workspaceManager.emit("active-workspace-changed", workspaceManager);
+      workspaceManager.emit("workspace-removed", workspaceManager, index);
+    }),
     // Mutter's meta_workspace_manager_reorder_workspace: move the workspace,
     // emit active-workspace-changed if the active index moved, then
     // notify::workspace-index on each workspace whose index changed, then
@@ -101,19 +148,19 @@ export function createMockWorkspaceManager(options = {}) {
     reorder_workspace: vi.fn((workspace, newIndex) => {
       const index = wsArray.indexOf(workspace);
       if (index === -1 || newIndex === index) return;
-      const active = wsArray[activeIndex];
+      const activeIndex = wsArray.indexOf(active);
       wsArray.splice(index, 1);
       wsArray.splice(newIndex, 0, workspace);
-      wsArray.forEach((ws, i) => (ws._index = i));
-      const oldActiveIndex = activeIndex;
-      activeIndex = wsArray.indexOf(active);
-      if (activeIndex !== oldActiveIndex) workspaceManager.emit("active-workspace-changed");
+      if (wsArray.indexOf(active) !== activeIndex) {
+        workspaceManager.emit("active-workspace-changed", workspaceManager);
+      }
       for (let i = Math.min(index, newIndex); i <= Math.max(index, newIndex); i++) {
         wsArray[i].emit("notify::workspace-index");
       }
-      workspaceManager.emit("workspaces-reordered");
+      workspaceManager.emit("workspaces-reordered", workspaceManager);
     }),
-  });
+  };
+  addSignalSupport(workspaceManager, "Meta.WorkspaceManager");
 
   return { workspaceManager, workspaces: wsArray };
 }
@@ -125,24 +172,28 @@ export function createMockWorkspaceManager(options = {}) {
 export function createMockWindowGroup() {
   const children = [];
   // Clutter's add/remove_child reparent the actor, so St.Widget.get_parent()
-  // reports the container. Production code relies on that to detach an actor it
-  // only holds a reference to — Node._destroyDecoration removes its St.BoxLayout
-  // via decoration.get_parent().remove_child(), so a mock that never set the
-  // back-reference silently skipped every such removal (forge-21xq).
+  // reports the container. A mock that never set the back-reference
+  // silently skips a removal through get_parent().remove_child() (forge-21xq).
   const group = {
     _children: children,
     get_children: vi.fn(() => [...children]),
     contains: vi.fn((child) => children.includes(child)),
     add_child: vi.fn((child) => {
       if (children.includes(child)) return;
+      _parentActor(child, group);
       children.push(child);
-      if (child) child._parent = group;
+    }),
+    insert_child_above: vi.fn((child, sibling) => {
+      if (children.includes(child)) return;
+      _parentActor(child, group);
+      const index = children.indexOf(sibling);
+      children.splice(index === -1 ? children.length : index + 1, 0, child);
     }),
     insert_child_below: vi.fn((child, sibling) => {
       if (children.includes(child)) return;
+      _parentActor(child, group);
       const index = children.indexOf(sibling);
       children.splice(index === -1 ? children.length : index, 0, child);
-      if (child) child._parent = group;
     }),
     remove_child: vi.fn((child) => {
       const index = children.indexOf(child);
@@ -209,24 +260,7 @@ export function createMockStage(options = {}) {
  */
 export function createMockOverview(options = {}) {
   const { visible = false } = options;
-  const _signals = {};
-  return {
-    visible,
-    _signals,
-    connect: vi.fn((signal, callback) => {
-      if (!_signals[signal]) _signals[signal] = [];
-      const id = Math.random();
-      _signals[signal].push({ id, callback });
-      return id;
-    }),
-    disconnect: vi.fn((id) => {
-      for (const signal in _signals) {
-        _signals[signal] = _signals[signal].filter((s) => s.id !== id);
-      }
-    }),
-    connectObject,
-    disconnectObject,
-  };
+  return addSignalSupport({ visible }, JS_EMITTER);
 }
 
 /**
@@ -268,7 +302,7 @@ export function installGnomeGlobals(options = {}) {
   global.display = display;
   global.workspace_manager = workspaceManager;
   // Shell window-manager (minimize/unminimize/show-tile-preview signals).
-  global.window_manager = addSignalSupport({});
+  global.window_manager = addSignalSupport({}, "Shell.WM");
 
   // Optional globals
   let windowGroup = null;
@@ -285,17 +319,10 @@ export function installGnomeGlobals(options = {}) {
 
   let overview = null;
   if (options.overview !== false) {
-    if (!global.Main) global.Main = {};
-    const fresh = createMockOverview(options.overview || {});
-    if (global.Main.overview) {
-      // Reset the shared overview in place rather than replacing the reference,
-      // so module-namespace readers (window.js:28 `import * as Main`) observe
-      // per-test changes. See forge-7u3.
-      Object.assign(global.Main.overview, fresh);
-    } else {
-      global.Main.overview = fresh;
-    }
-    overview = global.Main.overview;
+    // Reset the overview of the mocked ui/main.js module in place: lib/ reads
+    // it through `import * as Main`, so a new object would not reach it
+    // (forge-7u3).
+    overview = Object.assign(Main.overview, createMockOverview(options.overview || {}));
   }
 
   // Common global functions
@@ -314,9 +341,7 @@ export function installGnomeGlobals(options = {}) {
     delete global.get_current_time;
     delete global.get_pointer;
     delete global.get_window_actors;
-    // Reset visibility in place; do NOT delete — that would sever the shared
-    // reference module readers rely on (forge-7u3).
-    if (global.Main && global.Main.overview) global.Main.overview.visible = false;
+    Main.overview.visible = false;
   };
 
   return {

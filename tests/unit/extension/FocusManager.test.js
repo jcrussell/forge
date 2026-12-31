@@ -5,6 +5,7 @@ import {
   getWorkspaceAndMonitor,
   createWindowNode,
   setPointer,
+  holdFreeze,
 } from "../../mocks/helpers/index.js";
 import { NODE_TYPES, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
 import { Rectangle, WindowType } from "../../mocks/gnome/Meta.js";
@@ -17,7 +18,7 @@ import { mockSeat } from "../../mocks/gnome/Clutter.js";
  * the shared instance) using the same createWindowManagerFixture() helper that
  * WindowManager-focus.test.js uses. This suite targets the guard branches of
  * _focusWindowUnderPointer() that the existing happy-path-only test leaves
- * uncovered, plus the _freezeRender no-op paths of the stacked/tabbed updaters.
+ * uncovered, plus the render-freeze no-op paths of the stacked/tabbed updaters.
  *
  * See forge-q7pa.
  */
@@ -35,7 +36,7 @@ describe("FocusManager", () => {
   const workspace0 = () => ctx.workspaces[0];
 
   afterEach(() => {
-    if (wm()._pointerFocusTimeoutId) {
+    if (wm().timers.has("pointer-focus")) {
       vi.clearAllTimers();
     }
     ctx.cleanup();
@@ -146,30 +147,26 @@ describe("FocusManager", () => {
   });
 
   describe("_focusWindowUnderPointer() - disabling guards (return false)", () => {
-    it("returns false and clears the timeout id when shouldFocusOnHover is false", () => {
+    it("returns false when shouldFocusOnHover is false", () => {
       const { focusSpy, raiseSpy } = placeWindowUnderPointer();
       wm().shouldFocusOnHover = false;
       wm().disabled = false;
-      wm()._pointerFocusTimeoutId = 99;
 
       const result = wm()._focusWindowUnderPointer();
 
       expect(result).toBe(false);
-      expect(wm()._pointerFocusTimeoutId).toBe(0);
       expect(focusSpy).not.toHaveBeenCalled();
       expect(raiseSpy).not.toHaveBeenCalled();
     });
 
-    it("returns false and clears the timeout id when disabled is true", () => {
+    it("returns false when disabled is true", () => {
       const { focusSpy, raiseSpy } = placeWindowUnderPointer();
       wm().shouldFocusOnHover = true;
       wm().disabled = true;
-      wm()._pointerFocusTimeoutId = 99;
 
       const result = wm()._focusWindowUnderPointer();
 
       expect(result).toBe(false);
-      expect(wm()._pointerFocusTimeoutId).toBe(0);
       expect(focusSpy).not.toHaveBeenCalled();
       expect(raiseSpy).not.toHaveBeenCalled();
     });
@@ -253,7 +250,7 @@ describe("FocusManager", () => {
     });
   });
 
-  describe("updateGroupFocus() - _freezeRender no-op", () => {
+  describe("updateGroupFocus() - render-freeze no-op", () => {
     const stackedNode = (layout) => {
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const container = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.CON, null);
@@ -268,11 +265,11 @@ describe("FocusManager", () => {
       return nodeWindow;
     };
 
-    it("is a no-op in a STACKED group when _freezeRender is true", () => {
+    it("is a no-op in a STACKED group when a tile drag freezes the render", () => {
       const nodeWindow = stackedNode(LAYOUT_TYPES.STACKED);
       const raiseSpy = vi.spyOn(nodeWindow.nodeValue, "raise");
-      const queueSpy = vi.spyOn(wm(), "queueEvent");
-      wm()._freezeRender = true;
+      const queueSpy = vi.spyOn(wm().timers, "timeout");
+      holdFreeze(wm());
 
       wm().updateGroupFocus(nodeWindow);
 
@@ -280,10 +277,10 @@ describe("FocusManager", () => {
       expect(queueSpy).not.toHaveBeenCalled();
     });
 
-    it("is a no-op in a TABBED group when _freezeRender is true", () => {
+    it("is a no-op in a TABBED group when a tile drag freezes the render", () => {
       const nodeWindow = stackedNode(LAYOUT_TYPES.TABBED);
       const raiseSpy = vi.spyOn(nodeWindow.nodeValue, "raise");
-      wm()._freezeRender = true;
+      holdFreeze(wm());
 
       wm().updateGroupFocus(nodeWindow);
 

@@ -229,21 +229,6 @@ class ShellProxy:
         self._ensure_bridge()
         return self.eval("globalThis._forgeTestBridge.getWorkspaceRect()")
 
-    def get_forge_node_for_window(self, wm_class: str) -> dict:
-        """
-        Get the Forge tree node for a specific window.
-
-        Args:
-            wm_class: The WM_CLASS of the window to find.
-
-        Returns:
-            Dictionary with node info including layout type.
-        """
-        self._ensure_bridge()
-        return self.eval(
-            "globalThis._forgeTestBridge.getForgeNodeForWindow(%s)" % json.dumps(wm_class)
-        )
-
     def get_container_layout(self) -> str:
         """
         Get the layout type of the container holding the focused window.
@@ -294,8 +279,7 @@ class ShellProxy:
     def count_windows_of_class(self, wm_class: str) -> int:
         """Count windows of a wm_class on the active workspace.
 
-        Unlike is_window_floating/get_forge_node_for_window (first-match only),
-        this counts EVERY window of the class — needed to reason about multiple
+        Unlike is_window_floating (first match only), this counts EVERY window of the class — needed to reason about multiple
         same-class windows (forge-a34.2).
         """
         self._ensure_bridge()
@@ -365,6 +349,34 @@ class ShellProxy:
             "globalThis._forgeTestBridge.moveFocusedWindowToMonitor(%d)" % int(monitor_index)
         )
 
+    def mock_contract_presence(self, real: str, members: list, signals: list) -> dict:
+        """Which of a mock object's members and signals the real object has.
+
+        Args:
+            real: JS expression for the real object, from mock-contract.json. In it `gi`
+                is imports.gi, `window` is a normal Meta.Window (one must be open) and
+                `backend` is the Clutter backend.
+            members: Member names the mock defines.
+            signals: Signal names the mock's kind lists.
+
+        Returns:
+            {"members": {name: bool}, "signals": {name: bool}}
+
+        Raises:
+            ShellProxyError: If `real` cannot be evaluated.
+        """
+        self._ensure_bridge()
+        return self.eval(
+            "(function () {"
+            " const gi = imports.gi;"
+            " const window = global.get_window_actors().map((a) => a.meta_window)"
+            ".find((w) => w.get_window_type() === gi.Meta.WindowType.NORMAL);"
+            " const backend = gi.Clutter.get_default_backend"
+            " ? gi.Clutter.get_default_backend() : global.stage.context.get_backend();"
+            " return globalThis._forgeTestBridge.mockContractPresence((%s), %s, %s);"
+            "})()" % (real, json.dumps(members), json.dumps(signals))
+        )
+
     def count_maximized_windows(self) -> int:
         """Count maximized windows on the active workspace, per Mutter's own state.
 
@@ -394,26 +406,11 @@ class ShellProxy:
 
         Reads ext.extWm.windowProps.overrides — the in-memory copy refreshed only
         by ConfigReload / the prefs reload trigger / startup (window.js
-        reloadWindowOverrides). This is distinct from get_float_overrides (which
-        reads configMgr.windowProps and re-parses rules.json every access), so
-        it's the right probe for "did config reload re-read the file?".
+        reloadWindowOverrides), so it tells whether a config reload re-read
+        rules.json.
         """
         self._ensure_bridge()
         return self.eval("globalThis._forgeTestBridge.getWmOverrideClasses()")
-
-    def get_float_overrides(self) -> list:
-        """Return the live window-property overrides array from the extension.
-
-        Reads forge.stateObj.configMgr.windowProps.overrides — the getter
-        re-parses rules.json on each access (settings.js) and
-        addFloatOverride/removeFloatOverride save synchronously, so this
-        reflects current state right after invoke_forge_action returns. NOTE:
-        the bundled config/windows.json has ~40 default rules, so callers MUST scope
-        assertions to a specific wm_class, never to the total count.
-        """
-        self._ensure_bridge()
-        result = self.eval("globalThis._forgeTestBridge.getFloatOverrides()")
-        return result if isinstance(result, list) else []
 
     def remove_class_float_override(self, wm_class: str) -> int:
         """Strip any class-wide float override (no wmId, no wmTitle) for wm_class.
@@ -677,62 +674,6 @@ class ShellProxy:
 
     # === Tree Query Methods for Regression Test Validation ===
 
-    def get_node_for_window(self, wm_class: str) -> dict:
-        """
-        Get the Forge tree node for a window by WM_CLASS.
-
-        Args:
-            wm_class: The WM_CLASS of the window to find.
-
-        Returns:
-            Dictionary with node info including nodeType, layout, parentLayout,
-            siblingCount, and rect.
-        """
-        self._ensure_bridge()
-        return self.eval("globalThis._forgeTestBridge.getNodeForWindow(%s)" % json.dumps(wm_class))
-
-    def get_parent_layout(self, wm_class: str) -> str:
-        """
-        Get the layout type of a window's parent container.
-
-        Args:
-            wm_class: The WM_CLASS of the window.
-
-        Returns:
-            Layout type string: 'HSPLIT', 'VSPLIT', 'STACKED', 'TABBED', or 'ERROR'.
-        """
-        self._ensure_bridge()
-        return self.eval("globalThis._forgeTestBridge.getParentLayout(%s)" % json.dumps(wm_class))
-
-    def get_sibling_count(self, wm_class: str) -> int:
-        """
-        Get the number of siblings (including self) in the same container.
-
-        Args:
-            wm_class: The WM_CLASS of the window.
-
-        Returns:
-            Number of siblings in the same parent container.
-        """
-        self._ensure_bridge()
-        result = self.eval("globalThis._forgeTestBridge.getSiblingCount(%s)" % json.dumps(wm_class))
-        try:
-            return int(result)
-        except (ValueError, TypeError):
-            # forge-t3bb: ERR_NO_ROOT (extension dead) must not read as 0 siblings.
-            raise RuntimeError(f"getSiblingCount failed (extension dead?): {result!r}")
-
-    def get_tree_structure(self) -> dict:
-        """
-        Get a simplified tree structure for assertions.
-
-        Returns:
-            Dictionary with nested structure showing nodeType, layout,
-            and children for each node in the tree.
-        """
-        self._ensure_bridge()
-        return self.eval("globalThis._forgeTestBridge.getTreeStructure()")
-
     def get_focused_node_path(self) -> list:
         """
         Get the path from root to the focused window node.
@@ -756,19 +697,6 @@ class ShellProxy:
         """
         self._ensure_bridge()
         return self.eval(f'globalThis._forgeTestBridge.activateLastSiblingOf("{layout}")')
-
-    def get_window_siblings(self, wm_class: str) -> list:
-        """
-        Get information about all siblings in the same container as a window.
-
-        Args:
-            wm_class: The WM_CLASS of the window.
-
-        Returns:
-            List of sibling info with nodeType, wmClass, and rect.
-        """
-        self._ensure_bridge()
-        return self.eval("globalThis._forgeTestBridge.getWindowSiblings(%s)" % json.dumps(wm_class))
 
     def verify_tree_integrity(self) -> dict:
         """
@@ -1302,20 +1230,3 @@ class ShellProxy:
             "alt": "Alt_L",
         }
         return mapping.get(key_name.lower(), key_name)
-
-    def get_container_children_count(self, wm_class: str) -> dict:
-        """
-        Get child count info for the container holding a window.
-
-        Useful for verifying nested container structures.
-
-        Args:
-            wm_class: The WM_CLASS of a window in the container.
-
-        Returns:
-            Dictionary with directChildren and totalDescendants counts.
-        """
-        self._ensure_bridge()
-        return self.eval(
-            "globalThis._forgeTestBridge.getContainerChildrenCount(%s)" % json.dumps(wm_class)
-        )

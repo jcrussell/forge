@@ -6,11 +6,12 @@ import {
   finalizeWindow,
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
+  holdDrag,
 } from "../mocks/helpers/index.js";
 
 /**
  * Bug forge-o09u (audit-2026-07 / C7): moveWindowToPointer (from _handleGrabOpEnd)
- * dereferences the cached this.nodeWinAtPointer.nodeValue.get_frame_rect() guarded
+ * dereferences the cached drop target's nodeValue.get_frame_rect() guarded
  * only by nodeValue/parentNode truthiness — no Utils.isWindowAlive (the preview
  * path forge-xom3 has it). A fast Wayland close finalizes the wrapper while the
  * node is still attached, so the drop throws out of _handleGrabOpEnd and the grab
@@ -27,12 +28,11 @@ describe("Bug forge-o09u: grab-end drop probes the cached node's liveness", () =
 
   afterEach(() => ctx.cleanup());
 
-  it("does not throw when the cached nodeWinAtPointer wrapper is finalized", () => {
+  it("does not throw when the drop target's wrapper is finalized", () => {
     const { monitor } = getWorkspaceAndMonitor(ctx);
 
     const draggedWin = createMockWindow({ id: 9301, workspace: ctx.workspaces[0] });
     const draggedNode = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, draggedWin);
-    draggedNode.mode = WINDOW_MODES.GRAB_TILE;
 
     const dead = createMockWindow({ id: 9302, workspace: ctx.workspaces[0] });
     const deadNode = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, dead);
@@ -40,7 +40,7 @@ describe("Bug forge-o09u: grab-end drop probes the cached node's liveness", () =
     finalizeWindow(dead);
 
     // What the last pointer motion cached — now finalized at drop time.
-    ctx.windowManager.nodeWinAtPointer = deadNode;
+    holdDrag(ctx.windowManager, draggedNode, deadNode);
 
     expect(() => ctx.windowManager.moveWindowToPointer(draggedNode)).not.toThrow();
   });

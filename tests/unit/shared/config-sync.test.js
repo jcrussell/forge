@@ -841,5 +841,23 @@ describe("ConfigSync", () => {
 
       expect(configMgr.settingsProps).not.toBeNull();
     });
+
+    it("removes its pending export and import-done sources", () => {
+      configMgr.hasPortableConfig = () => true;
+      configSync.configFilesLoaded = true;
+      configSync._connectSettingsSignals();
+      vi.spyOn(GLib, "timeout_add").mockReturnValue(42);
+      vi.spyOn(GLib, "idle_add").mockReturnValue(7);
+      const removeSpy = vi.spyOn(GLib.Source, "remove");
+      settings._emit("changed", "window-gap-size");
+      configSync.importAll();
+
+      configSync.destroy();
+
+      // Neither may fire into a destroyed ConfigSync
+      expect(removeSpy).toHaveBeenCalledWith(42);
+      expect(removeSpy).toHaveBeenCalledWith(7);
+      vi.restoreAllMocks();
+    });
   });
 });

@@ -11,6 +11,8 @@ import { installGnomeGlobals } from "./globalSetup.js";
 import { addSignalSupport } from "./signalMixin.js";
 import { WindowManager } from "../../../lib/extension/window.js";
 import { Tree, LAYOUT_TYPES } from "../../../lib/extension/tree.js";
+import { Timers } from "../../../lib/shared/timers.js";
+import { Grab } from "../../../lib/extension/grab.js";
 
 /**
  * Default settings values used across tests
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   // Layouts
   "stacked-tiling-mode-enabled": true,
   "tabbed-tiling-mode-enabled": true,
+  "auto-exit-tabbed": true,
   "default-window-layout": "split",
   "stacked-tab-bar-height": 35,
   "tab-position": "top",
@@ -71,7 +74,7 @@ export const DEFAULT_SETTINGS = {
 export function createMockSettings(overrides = {}) {
   const values = { ...DEFAULT_SETTINGS, ...overrides };
 
-  return addSignalSupport({
+  const settings = {
     get_boolean: vi.fn((key) => {
       const value = values[key];
       return typeof value === "boolean" ? value : false;
@@ -95,7 +98,8 @@ export function createMockSettings(overrides = {}) {
     }),
     // Access to internal values for testing
     _values: values,
-  });
+  };
+  return addSignalSupport(settings, "Gio.Settings");
 }
 
 /**
@@ -265,8 +269,10 @@ export function createTreeFixture(options = {}) {
         : LAYOUT_TYPES[defaultLayout] || LAYOUT_TYPES.HSPLIT
     ),
     bindWorkspaceSignals: vi.fn(),
+    timers: new Timers(),
     // Tree's minimum-size math counts the gaps around each window
     calculateGaps: vi.fn(() => 0),
+    borderOf: vi.fn(() => null),
   };
 
   // Add extended methods for operation tests (move, split, etc.)
@@ -277,12 +283,13 @@ export function createTreeFixture(options = {}) {
       movePointerWith: vi.fn(),
       getPointer: vi.fn(() => [100, 100]),
       focusMetaWindow: null,
-      currentMonWsNode: null,
       rectForMonitor: vi.fn(() => ({ x: 0, y: 0, width: 1920, height: 1080 })),
       sameParentMonitor: vi.fn(() => true),
-      floatingWindow: vi.fn(() => false),
     });
   }
+
+  // No grab in progress
+  mockWindowManager.grab = new Grab(mockWindowManager);
 
   // Create Tree
   const tree = new Tree(mockWindowManager);
@@ -304,49 +311,6 @@ export function createTreeFixture(options = {}) {
   };
 }
 
-/**
- * Create a fixture for WorkspaceManager tests
- *
- * @param {Object} options - Configuration options
- * @param {Object} [options.globals] - Options for installGnomeGlobals
- * @returns {Object} Fixture context
- */
-export function createWorkspaceManagerFixture(options = {}) {
-  const { globals = {} } = options;
-
-  // Install GNOME globals
-  const globalCtx = installGnomeGlobals(globals);
-
-  // Create minimal Tree mock
-  const mockTree = {
-    addWorkspace: vi.fn(() => true),
-    removeWorkspace: vi.fn(() => true),
-    nodeWorkpaces: [],
-    findNode: vi.fn(),
-  };
-
-  // Create minimal ExtWm mock
-  const mockExtWm = {
-    tree: mockTree,
-    ext: {
-      settings: createMockSettings(),
-    },
-    renderTree: vi.fn(),
-  };
-
-  return {
-    tree: mockTree,
-    extWm: mockExtWm,
-    display: globalCtx.display,
-    workspaceManager: globalCtx.workspaceManager,
-    workspaces: globalCtx.workspaces,
-
-    cleanup: () => {
-      globalCtx.cleanup();
-    },
-  };
-}
-
 export default {
   DEFAULT_SETTINGS,
   createMockSettings,
@@ -355,5 +319,16 @@ export default {
   createMockExtension,
   createWindowManagerFixture,
   createTreeFixture,
-  createWorkspaceManagerFixture,
 };
+
+/**
+ * Hold what the window manager schedules on `wm.timers.timeout` from now on:
+ * returns a Map of key to callback, for a test to run by hand.
+ */
+export function captureTimeouts(wm) {
+  const captured = new Map();
+  vi.spyOn(wm.timers, "timeout").mockImplementation((key, _delayMs, callback) => {
+    captured.set(key, callback);
+  });
+  return captured;
+}

@@ -6,7 +6,10 @@ import {
   createWindowManagerFixture,
   getWorkspaceAndMonitor,
   createWindowNode,
+  holdResize,
 } from "../../mocks/helpers/index.js";
+import { GrabOp } from "../../mocks/gnome/Meta.js";
+import { peekWindowState } from "../../../lib/extension/utils.js";
 
 /**
  * WindowManager movement and positioning tests
@@ -82,7 +85,7 @@ describe("WindowManager - Movement & Positioning", () => {
       wm()._awaitFirstFrame(metaWindow, () => {});
 
       expect(disconnectSpy).toHaveBeenCalledWith(77);
-      expect(metaWindow.forgeAwaitingFirstFrame).toBe(false);
+      expect(peekWindowState(metaWindow).awaitingFirstFrame).toBe(false);
     });
 
     it("drops the guard when disable() releases the handler before the first frame", () => {
@@ -103,18 +106,37 @@ describe("WindowManager - Movement & Positioning", () => {
       wm().move(metaWindow, rect);
       expect(moveResizeSpy).toHaveBeenCalled();
     });
+
+    it("moves a tracked window once its actor emits first-frame", () => {
+      const metaWindow = createMockWindow({ workspace: ctx.workspaces[0] });
+      const windowActor = metaWindow.get_compositor_private();
+      const renderTreeSpy = vi.spyOn(wm(), "renderTree").mockImplementation(() => {});
+      const moveResizeSpy = vi.spyOn(metaWindow, "move_resize_frame");
+      const rect = { x: 100, y: 100, width: 800, height: 600 };
+
+      // The handler is connected with the mock actor's own connect
+      wm()._awaitFirstFrame(metaWindow, () => wm().trackWindow(null, metaWindow));
+      wm().move(metaWindow, rect);
+      expect(moveResizeSpy).not.toHaveBeenCalled();
+
+      windowActor.emit("first-frame", windowActor);
+
+      expect(renderTreeSpy).toHaveBeenCalledWith("window-first-frame", true);
+      wm().move(metaWindow, rect);
+      expect(moveResizeSpy).toHaveBeenCalled();
+    });
   });
 
   describe("move", () => {
     it("should not move a window under a live interactive grab", () => {
-      // forge-r2k9: the guard reads Forge's own grab state (node.grabMode set by
-      // _handleGrabOpBegin), not the phantom metaWindow.grabbed property that
+      // forge-r2k9: the guard reads Forge's own grab state (the window manager's
+      // grab, held from grab-op-begin), not the phantom metaWindow.grabbed property that
       // production never sets.
       const { monitor } = getWorkspaceAndMonitor(ctx);
       const metaWindow = createMockWindow({ workspace: ctx.workspaces[0] });
       const node = ctx.tree.createNode(monitor.nodeValue, NODE_TYPES.WINDOW, metaWindow);
       node.mode = WINDOW_MODES.TILE;
-      node.grabMode = "RESIZING";
+      holdResize(wm(), node, GrabOp.RESIZING_E);
 
       const moveFrameSpy = vi.spyOn(metaWindow, "move_frame");
       const rect = { x: 100, y: 100, width: 800, height: 600 };
@@ -315,6 +337,21 @@ describe("WindowManager - Movement & Positioning", () => {
   });
 
   describe("rectForMonitor", () => {
+    it("leaves the rect the layout gave the window as it was", () => {
+      const { monitor } = getWorkspaceAndMonitor(ctx);
+      const { nodeWindow, metaWindow } = createWindowNode(ctx.tree, monitor, { mode: "TILE" });
+      metaWindow.get_work_area_for_monitor = () => ({ x: 1920, y: 0, width: 2560, height: 1440 });
+      nodeWindow.rect = { x: 960, y: 0, width: 960, height: 1080 };
+
+      expect(wm().rectForMonitor(nodeWindow, 1)).toEqual({
+        x: 3200,
+        y: 0,
+        width: 1280,
+        height: 1440,
+      });
+      expect(nodeWindow.rect).toEqual({ x: 960, y: 0, width: 960, height: 1080 });
+    });
+
     it("should calculate rect for monitor with same dimensions", () => {
       // Both monitors 1920x1080
       const metaWindow = createMockWindow();

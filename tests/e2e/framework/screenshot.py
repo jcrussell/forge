@@ -196,60 +196,6 @@ class ScreenshotCapture:
             print(f"Failed to capture screenshot: {e}")
             return None
 
-    def capture_window(self, window_id: str, filename: Optional[str] = None) -> Path:
-        """
-        Capture a specific window.
-
-        Args:
-            window_id: X11 window ID.
-            filename: Optional specific filename.
-
-        Returns:
-            Path to the saved screenshot.
-
-        Raises:
-            ScreenshotError: If capture fails.
-        """
-        output_path = self._output_dir / filename if filename else self._generate_filename("window")
-
-        try:
-            subprocess.run(
-                ["import", "-window", window_id, str(output_path)],
-                capture_output=True,
-                check=True,
-                env=self._get_env(),
-                timeout=self._CAPTURE_TIMEOUT,
-            )
-            if output_path.exists():
-                return output_path
-            raise ScreenshotError("Window capture did not create file")
-        except (
-            subprocess.CalledProcessError,
-            subprocess.TimeoutExpired,
-            FileNotFoundError,
-        ) as e:
-            raise ScreenshotError(f"Window capture failed: {e}") from e
-
-    def cleanup_old(self, max_age_hours: int = 24) -> int:
-        """
-        Remove screenshots older than max_age_hours.
-
-        Args:
-            max_age_hours: Maximum age in hours before deletion.
-
-        Returns:
-            Number of files deleted.
-        """
-        cutoff = time.time() - (max_age_hours * 3600)
-        deleted = 0
-
-        for file in self._output_dir.glob("*.png"):
-            if file.stat().st_mtime < cutoff:
-                file.unlink()
-                deleted += 1
-
-        return deleted
-
     @property
     def output_dir(self) -> Path:
         """Get the screenshot output directory."""

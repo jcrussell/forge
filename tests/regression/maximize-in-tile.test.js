@@ -6,6 +6,7 @@ import {
   createHorizontalLayout,
 } from "../mocks/helpers/index.js";
 import { WindowType } from "../mocks/gnome/Meta.js";
+import { windowState } from "../../lib/extension/utils.js";
 
 /**
  * Maximizing a tiled window that has neighbours (title-bar button, double-click,
@@ -92,7 +93,7 @@ describe("maximize in tile", () => {
   it("leaves a window that opens maximized alone until its first frame", () => {
     const [first] = pair();
     first.metaWindow.firstRender = true;
-    first.metaWindow.forgeAwaitingFirstFrame = true;
+    windowState(first.metaWindow).awaitingFirstFrame = true;
     first.metaWindow.maximize();
     ctx.display.get_focus_window.mockReturnValue(first.metaWindow);
     vi.spyOn(wm(), "renderTree").mockImplementation(() => {});
@@ -100,7 +101,7 @@ describe("maximize in tile", () => {
     wm().updateMetaPositionSize(first.metaWindow, "size-changed");
     expect(first.metaWindow.is_maximized()).toBe(true);
 
-    first.metaWindow.forgeAwaitingFirstFrame = false;
+    windowState(first.metaWindow).awaitingFirstFrame = false;
     wm().updateMetaPositionSize(first.metaWindow, "size-changed");
     expect(first.metaWindow.is_maximized()).toBe(false);
   });
